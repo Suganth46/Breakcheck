@@ -1,4 +1,30 @@
-import { createUser } from '../services/users.js';
+import jwt from 'jsonwebtoken';
+import { jwtSecret } from '../config/auth.js';
+import { authenticateUser, createUser } from '../services/users.js';
+
+export async function login(req, res) {
+  const { email, password } = req.body ?? {};
+
+  if (typeof email !== 'string' || email.trim().length > 254
+      || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+      || typeof password !== 'string' || !password
+      || Buffer.byteLength(password, 'utf8') > 72) {
+    throw Object.assign(new Error('A valid email and password are required'), {
+      status: 400,
+      expose: true,
+    });
+  }
+
+  const user = await authenticateUser(email.trim().toLowerCase(), password);
+  const token = jwt.sign({}, jwtSecret, {
+    algorithm: 'HS256',
+    subject: String(user.id),
+    expiresIn: '1h',
+  });
+
+  res.set('Cache-Control', 'no-store');
+  res.json({ token, user });
+}
 
 export async function register(req, res) {
   const { name, email, password } = req.body ?? {};
