@@ -1,43 +1,10 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { apiRequest } from "./api";
 import { useAuth } from "./AuthContext";
+import { useCollection, LoadError } from "./collections";
+import { ClientRegistry } from "./ClientRegistry";
 import { prepareSpecUpload } from "./specUpload";
-
-function useCollection(path, token, property) {
-  const [state, setState] = useState({ loading: true, items: [], error: "" });
-  const [revision, setRevision] = useState(0);
-  useEffect(() => {
-    let active = true;
-    setState({ loading: true, items: [], error: "" });
-    apiRequest(path, { token })
-      .then((data) => {
-        if (active)
-          setState({ loading: false, items: data[property], error: "" });
-      })
-      .catch((error) => {
-        if (active)
-          setState({ loading: false, items: [], error: error.message });
-      });
-    return () => {
-      active = false;
-    };
-  }, [path, token, property, revision]);
-  return { ...state, reload: () => setRevision((value) => value + 1) };
-}
-
-function LoadError({ error, retry }) {
-  return (
-    <div>
-      <p className="error" role="alert">
-        {error}
-      </p>
-      <button className="secondary" onClick={retry}>
-        Try again
-      </button>
-    </div>
-  );
-}
 
 function CreatedDate({ value }) {
   return (
@@ -98,7 +65,7 @@ export function Projects() {
         ) : projects.error ? (
           <LoadError error={projects.error} retry={projects.reload} />
         ) : project ? (
-          <SpecVersions
+          <ProjectDetails
             key={project.id}
             project={project}
             token={session.token}
@@ -182,7 +149,21 @@ export function Projects() {
   );
 }
 
-export function SpecVersions({ project, token }) {
+function ProjectDetails({ project, token }) {
+  const [revision, setRevision] = useState(0);
+  return (
+    <>
+      <SpecVersions
+        project={project}
+        token={token}
+        onUploaded={() => setRevision((value) => value + 1)}
+      />
+      <ClientRegistry project={project} token={token} specRevision={revision} />
+    </>
+  );
+}
+
+export function SpecVersions({ project, token, onUploaded }) {
   const path = `/projects/${project.id}/specs`;
   const specs = useCollection(path, token, "specs");
   const [version, setVersion] = useState("");
@@ -206,6 +187,7 @@ export function SpecVersions({ project, token }) {
       setFile(null);
       setFileKey((value) => value + 1);
       specs.reload();
+      onUploaded?.();
     } catch (error) {
       setError(error.message);
     } finally {

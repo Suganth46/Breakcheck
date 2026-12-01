@@ -43,3 +43,24 @@ Try a file containing `{"openapi":"3.0.3","paths":{}}` with version `1.0.0`.
 Expected result: **Version 1.0.0 uploaded.** and `1.0.0` in the version list.
 Lists show loading, empty, and retryable error states. Projects outside the
 signed-in account are unavailable; the API also enforces ownership.
+
+## Client registry
+
+Each project page has a **Client apps** section. Enter an app name, owner name,
+and contact, then choose an endpoint and check its request or response fields.
+**Add client app** saves the registry entry; **Edit** loads the saved details
+and usage for replacement with **Save client app**. Uncheck a field or use
+**Remove** to stop tracking it. Canceling an edit leaves the saved entry unchanged.
+
+The picker uses the most recently uploaded spec, ordered by upload time and ID,
+not by semantic version. `GET /api/projects/:id/clients/usage-options` is an
+ownership-protected helper endpoint returning that spec's ID/version and field
+choices. It reuses the comparison parser and field notation, including local
+references, nested fields, arrays, and circular schemas. Response statuses and
+media types share choices because usage is tracked per endpoint/location/field.
+`$` tracks the whole body or a schema-free endpoint. Recursive object choices
+cover descendants; expansion stops when a schema repeats.
+
+Saved fields absent from the latest spec remain selected and are labeled until
+explicitly removed. You can save an app with no usage, including before the first
+spec upload. Loading or invalid-spec errors do not erase saved selections.

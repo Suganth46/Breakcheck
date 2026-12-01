@@ -1,3 +1,5 @@
+import { findLatestSpec } from '../services/specs.js';
+import { buildUsageOptions } from '../services/usageOptions.js';
 import { findClients, removeClient, saveClient } from '../services/clients.js';
 import { validateClient } from '../services/validateClient.js';
 
@@ -27,4 +29,10 @@ export async function updateClient(req, res) {
 export async function deleteClient(req, res) {
   await removeClient(req.project.id, req.user.id, req.clientId);
   res.status(204).end();
+}
+
+export async function getUsageOptions(req, res) {
+  const spec = await findLatestSpec(req.project.id, req.user.id);
+  res.json(spec ? { spec: { id: spec.id, version: spec.version }, endpoints: buildUsageOptions(spec.content) }
+    : { spec: null, endpoints: [] });
 }

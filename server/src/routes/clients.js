@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { createClient, deleteClient, getClient, listClients, updateClient } from '../controllers/clients.js';
+import { getUsageOptions, createClient, deleteClient, getClient, listClients, updateClient } from '../controllers/clients.js';
 
 export const clientsRouter = Router();
 clientsRouter.param('clientId', (req, res, next, value) => {
@@ -13,6 +13,7 @@ clientsRouter.param('clientId', (req, res, next, value) => {
 
 clientsRouter.post('/', createClient);
 clientsRouter.get('/', listClients);
+clientsRouter.get('/usage-options', getUsageOptions);
 clientsRouter.get('/:clientId', getClient);
 clientsRouter.put('/:clientId', updateClient);
 clientsRouter.delete('/:clientId', deleteClient);

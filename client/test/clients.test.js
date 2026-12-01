@@ -1,0 +1,135 @@
+import assert from "node:assert/strict";
+import { afterEach, beforeEach, test } from "node:test";
+import React, { act } from "react";
+import { create } from "react-test-renderer";
+import { ClientRegistry } from "../src/ClientRegistry.jsx";
+
+const usage = {
+  method: "GET",
+  path: "/users",
+  location: "response",
+  field: "id",
+};
+const catalog = {
+  spec: { id: 2, version: "2.0" },
+  endpoints: [
+    {
+      method: "GET",
+      path: "/users",
+      fields: [{ location: "response", field: "id" }],
+    },
+  ],
+};
+const client = {
+  id: 3,
+  name: "Mobile",
+  owner_name: "Alex",
+  owner_contact: "alex@example.test",
+  field_usage: [usage],
+};
+let root;
+const originalFetch = globalThis.fetch;
+const text = () => JSON.stringify(root.toJSON());
+async function mount() {
+  await act(async () => {
+    root = create(
+      React.createElement(ClientRegistry, {
+        project: { id: 7 },
+        token: "token",
+      }),
+    );
+  });
+}
+async function change(name, value) {
+  await act(async () =>
+    root.root.findByProps({ name }).props.onChange({ target: { value } }),
+  );
+}
+const submit = () =>
+  act(async () =>
+    root.root.findByType("form").props.onSubmit({ preventDefault() {} }),
+  );
+beforeEach(() => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+});
+afterEach(async () => {
+  if (root) await act(async () => root.unmount());
+  root = null;
+  globalThis.fetch = originalFetch;
+  delete globalThis.IS_REACT_ACT_ENVIRONMENT;
+});
+
+test("adds a client with selected usage and refreshes the registry", async () => {
+  let saved;
+  globalThis.fetch = async (url, options) => {
+    assert.equal(options.headers.get("Authorization"), "Bearer token");
+    if (url.endsWith("usage-options")) return Response.json(catalog);
+    if (options.method === "POST") {
+      saved = JSON.parse(options.body);
+      return Response.json({ client: { id: 3, ...saved } }, { status: 201 });
+    }
+    return Response.json({ clients: saved ? [{ id: 3, ...saved }] : [] });
+  };
+  await mount();
+  assert.match(text(), /No client apps yet/);
+  for (const name of ["name", "owner_name", "owner_contact"])
+    await change(name, client[name]);
+  await change("endpoint", JSON.stringify(["GET", "/users"]));
+  await act(async () =>
+    root.root.findByProps({ type: "checkbox" }).props.onChange(),
+  );
+  await submit();
+  assert.deepEqual(saved.field_usage, [usage]);
+  assert.match(text(), /Saved Mobile/);
+  assert.match(text(), /registered usage entries/);
+});
+
+test("editing preserves old usage unless explicitly removed and uses PUT", async () => {
+  let saved;
+  const old = { ...usage, field: "removedField" };
+  globalThis.fetch = async (url, options) => {
+    if (url.endsWith("usage-options")) return Response.json(catalog);
+    if (options.method === "PUT") {
+      assert.equal(url, "/api/projects/7/clients/3");
+      saved = JSON.parse(options.body);
+      return Response.json({ client: { id: 3, ...saved } });
+    }
+    return Response.json({ clients: [{ ...client, field_usage: [old] }] });
+  };
+  await mount();
+  await act(async () =>
+    root.root.findByProps({ "aria-label": "Edit Mobile" }).props.onClick(),
+  );
+  assert.match(text(), /Not in the latest spec/);
+  await change("owner_name", "Sam");
+  await submit();
+  assert.equal(saved.owner_name, "Sam");
+  assert.deepEqual(saved.field_usage, [old]);
+  await act(async () =>
+    root.root.findByProps({ "aria-label": "Edit Mobile" }).props.onClick(),
+  );
+  await act(async () =>
+    root.root
+      .findByProps({ "aria-label": "Remove GET /users response removedField" })
+      .props.onClick(),
+  );
+  await submit();
+  assert.deepEqual(saved.field_usage, []);
+});
+
+test("no spec is explained and save failures retain the draft", async () => {
+  globalThis.fetch = async (url, options) => {
+    if (url.endsWith("usage-options"))
+      return Response.json({ spec: null, endpoints: [] });
+    if (options.method === "POST")
+      return Response.json({ error: "Unable to save" }, { status: 500 });
+    return Response.json({ clients: [] });
+  };
+  await mount();
+  assert.match(text(), /Upload a spec above/);
+  for (const name of ["name", "owner_name", "owner_contact"])
+    await change(name, client[name]);
+  await submit();
+  assert.match(text(), /Unable to save/);
+  assert.equal(root.root.findByProps({ name: "name" }).props.value, "Mobile");
+});

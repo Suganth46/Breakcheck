@@ -41,3 +41,14 @@ export async function findSpecsByProject(projectId, userId) {
   );
   return result.rows;
 }
+
+export async function findLatestSpec(projectId, userId) {
+  const result = await pool.query(
+    `SELECT s.id, s.version, s.content FROM specs s
+     JOIN projects p ON p.id = s.project_id
+     WHERE p.id = $1 AND p.user_id = $2
+     ORDER BY s.created_at DESC, s.id DESC LIMIT 1`,
+    [projectId, userId],
+  );
+  return result.rows[0];
+}
