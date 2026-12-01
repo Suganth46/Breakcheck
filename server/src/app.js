@@ -1,3 +1,4 @@
+import { ciRouter } from './routes/ci.js';
 import express from 'express';
 import cors from 'cors';
 import { healthRouter } from './routes/health.js';
@@ -11,6 +12,7 @@ app.use(express.json({ limit: '2mb' }));
 app.use(healthRouter);
 app.use('/api/auth', authRouter);
 app.use('/api/projects', projectsRouter);
+app.use('/api/ci', ciRouter);
 app.use((req, res, next) => {
   const error = new Error('Not Found');
   error.status = 404;

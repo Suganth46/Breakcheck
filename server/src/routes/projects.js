@@ -1,3 +1,4 @@
+import { issueKey, revokeKey } from '../controllers/apiKeys.js';
 import { Router } from 'express';
 import { createProject, listProjects } from '../controllers/projects.js';
 import { authenticate } from '../middleware/auth.js';
@@ -15,3 +16,6 @@ projectsRouter.get('/:id/specs', requireOwnedProject, listSpecs);
 projectsRouter.post('/:id/comparisons', requireOwnedProject, compareVersions);
 projectsRouter.get('/:id/comparisons', requireOwnedProject, listComparisons);
 projectsRouter.use('/:id/clients', requireOwnedProject, clientsRouter);
+
+projectsRouter.post('/:id/keys', requireOwnedProject, issueKey);
+projectsRouter.delete('/:id/keys', requireOwnedProject, revokeKey);

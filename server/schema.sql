@@ -63,4 +63,13 @@ CREATE TABLE field_usage (
 
 CREATE INDEX field_usage_client_id_idx ON field_usage(client_id);
 
+CREATE TABLE api_keys (
+  id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  key_hash TEXT NOT NULL UNIQUE,
+  revoked_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX api_keys_project_id_idx ON api_keys(project_id);
+
 COMMIT;
