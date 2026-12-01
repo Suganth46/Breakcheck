@@ -57,8 +57,8 @@ A successful check returns 200:
 ```
 
 The result uses the same comparison and impact logic as saved comparisons.
-Breaking changes also return 200: a CI caller should fail its check when
-`result.summary.breaking > 0`. A GitHub Actions integration is a later issue.
+Breaking changes also return 200. The GitHub Actions integration fails when a
+breaking change affects a registered client; see `../CI.md` for configuration.
 The incoming spec and report are **not saved**. Baseline specs and client usage
 are read from the key's project only.
 

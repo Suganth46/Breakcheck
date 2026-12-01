@@ -1,0 +1,86 @@
+# Required API compatibility check
+
+The `BreakCheck` workflow runs on every pull request and can also be started
+manually. It reads the proposed OpenAPI JSON, sends it to `/api/ci/check`, and
+prints affected apps, owners, contacts, and breaking changes in the job summary.
+It does not install or execute application code from the pull request.
+
+## Configure the consuming repository
+
+1. Deploy BreakCheck with HTTPS and create a project, baseline spec, and client
+   field usage. The service must be reachable from GitHub-hosted runners.
+2. Create a project API key using the owner JWT (see `server/API_KEYS.md`).
+3. Under **Settings → Secrets and variables → Actions**, set:
+   - Secret `BREAKCHECK_API_KEY`: the returned project key.
+   - Variable `BREAKCHECK_URL`: the HTTPS origin, such as `https://breakcheck.example.com`.
+   - Variable `BREAKCHECK_SPEC_PATH`: the repository-relative OpenAPI JSON path;
+     the default is `openapi.json`. Use a normal file in the repository.
+   - Optional variable `BREAKCHECK_FROM`: the saved baseline spec ID. Without it,
+     the latest uploaded spec is the baseline. Pin an ID for reproducible checks.
+4. Keep `.github/workflows/breakcheck.yml` and `scripts/check-api.mjs` on the base
+   branch. To use this in a different API repository, copy both files there.
+   The first PR adding the workflow may fail until the trusted script exists
+   on its base branch. This repository does not include a default API spec.
+5. Run the workflow once with valid configuration so its check is discoverable.
+6. Under **Settings → Rules → Rulesets** (or branch protection), require the
+   **API compatibility** status check for your base branch and require pull
+   requests. Select the exact check shown by the first workflow run. Do not
+   configure bypass permissions if all changes must pass this check.
+
+No repository secret, hosted URL, spec selection, or branch rule is created by
+committing this workflow. Those require your deployed project and repository
+settings. Protect workflow/script changes with reviews. Existing authorization
+to commit directly to `main` does not imply enabling a rule that forbids it.
+
+## Policy and exit codes
+
+- `0`: no breaking change matched registered client usage. Safe changes pass.
+  Unmatched breaking changes also pass, with an explicit warning in the summary;
+  this is not proof of compatibility. Keep the client registry complete.
+- `1`: at least one breaking change affects a registered client.
+- `2`: missing configuration, invalid spec/report, oversized request, auth error,
+  network timeout, redirect, or other check failure. Errors never pass silently.
+
+The check uses a 30-second request timeout and a five-minute job timeout. API keys
+are sent only to the configured HTTPS origin, never through redirects. Loopback
+HTTP is allowed for local tests. The full JSON request limit is 2 MB.
+
+Fork and Dependabot PRs normally cannot access repository secrets. This workflow
+therefore fails closed for those runs; it does not use `pull_request_target` or
+expose a key to fork code. A maintainer can review and bring a trusted spec change
+to a same-repository branch for testing. Do not weaken secret protections merely
+to get a green status.
+
+The proposed spec is read from the PR head, while the executable check script is
+read from the trusted base commit. No candidate dependencies or scripts run.
+Checks against a newer base/baseline should be rerun when needed. Enable GitHub's
+up-to-date-branch requirement if required by your merge policy.
+
+## Local verification
+
+From the repository root with Node.js 22:
+
+```sh
+node --test scripts/check-api.test.mjs
+```
+
+Expected: four passing tests, including child-process checks of exit codes and
+HTTP upload/summary handling. To check your own spec, set `BREAKCHECK_API_KEY`,
+`BREAKCHECK_URL`, `BREAKCHECK_SPEC` (a local JSON path), and optionally
+`BREAKCHECK_FROM` in your environment, then run:
+
+```sh
+node scripts/check-api.mjs
+```
+
+`GITHUB_STEP_SUMMARY` is supplied by Actions; locally, the summary prints to the
+terminal. A missing key fails with exit code 2.
+
+## Verify merge blocking
+
+After deployment/configuration and enabling the required check, open a PR that
+removes a field registered to a client. Expect **API compatibility** to fail and
+the merge button to be blocked by the required check. Restore the field and
+rerun: expect success if no other changes affect clients. Check the job summary
+for the affected app and owner. Local script tests cannot verify GitHub branch
+rule enforcement; this must be checked in the configured repository.
