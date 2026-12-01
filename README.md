@@ -1,32 +1,256 @@
 # BreakCheck
 
-Pull requests run the server and client tests, build the client, and build both
-Docker images. The same workflow runs on pushes to `main`.
+**Know which apps an API change could break before you merge it.**
+
+An API diff tells you what changed. BreakCheck also connects breaking changes
+to the client apps that registered usage of those endpoints and fields, with
+owner contact details so you know whom to involve.
+
+Upload OpenAPI versions, register client usage, compare versions, and review
+impact in a React dashboard. A GitHub Actions check can reject changes that
+break registered clients.
+
+![Rename report showing a removed id, added userId, and affected Mobile App](docs/screenshots/rename-impact.png)
+
+## Features
+
+- JWT sign-in, owner-scoped projects, and OpenAPI JSON uploads (2 MB request limit).
+- Breaking-change detection: removed endpoints or response fields, changed field
+  types, new required inputs, and optional inputs made required.
+- Local `$ref` resolution, including recursive schemas, and nested field paths.
+- Client registry with owner details and field choices from the latest upload.
+- Comparison history with saved impact snapshots and breaking/safe change groups.
+- Revocable project API keys stored only as hashes.
+- CI checks that compare an incoming spec without saving a version or report.
+- GitHub Actions summaries listing affected apps and owners. The supplied policy
+  fails when a breaking change affects a registered client; setup is required.
+
+A rename is a removal plus an addition. In the included demo, `id` becomes
+`userId`: removing `id` is breaking, adding `userId` is safe, and the Mobile App
+that reads `id` is affected.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  Developer[Developer] --> UI[React + Vite dashboard]
+  UI -->|JWT / JSON| API[Express 5 API]
+  CI[GitHub Actions] -->|Project API key + candidate spec| API
+  API --> Auth[JWT / API-key authentication and ownership checks]
+  Auth --> Services[Project, spec, registry and comparison services]
+  Services --> Engine[Pure OpenAPI parser + comparison + impact functions]
+  Services --> DB[(PostgreSQL via pg)]
+  Engine --> Reports[Breaking/safe changes + affected apps]
+  Reports --> UI
+  Reports --> CI
+```
+
+The backend uses Node.js ES modules and parameterized SQL with `pg`, without an
+ORM. Passwords use bcrypt; JWTs expire after one hour. API keys contain 256 random
+bits and are stored as SHA-256 hashes. The frontend keeps its JWT in tab-scoped
+sessionStorage and clears it on sign-out, expiry, or an authenticated 401.
+
+```text
+client/                  React dashboard and component tests
+server/src/config/       PostgreSQL and auth configuration
+server/src/middleware/   Authentication, ownership and error handling
+server/src/routes/       HTTP routes
+server/src/controllers/  Input validation and responses
+server/src/services/     SQL services and pure comparison logic
+server/schema.sql        Complete schema for a fresh database
+server/migrations/       Incremental changes for existing databases
+samples/                 Before/after OpenAPI rename demo
+scripts/                 Demo setup, CI checker and tests
+.github/workflows/       GitHub Actions compatibility check
+```
 
 ## Run with Docker Compose
 
-With Docker Compose installed, start the application from the repository root:
+Docker Compose is available in `docker-compose.yml`. From the repository root:
 
 ```sh
+export JWT_SECRET=$(openssl rand -hex 32)
 docker compose up --build
 ```
 
-Open [http://localhost:8080](http://localhost:8080). Compose starts PostgreSQL,
-initializes a new database from `server/schema.sql`, starts the API after the
-database is healthy, and serves the client with API requests proxied to the
-server. Database data is kept in the `postgres-data` volume.
+In PowerShell, set the secret with
+`$env:JWT_SECRET = [guid]::NewGuid().ToString("N") + [guid]::NewGuid().ToString("N")`
+before running the same Compose command.
 
-The default database credentials and JWT secret are for local development only.
-Do not expose this configuration publicly as-is. For other environments, use
-deployment-appropriate credentials and a strong `JWT_SECRET` of at least 32
-bytes. For example, in PowerShell:
+Open `http://localhost:8080`. Compose runs PostgreSQL, the API, and the built
+React client behind nginx. It initializes a fresh database from `server/schema.sql`
+and preserves data in its `postgres-data` volume. Existing volumes need missing
+migrations applied separately. The configured database password and fallback JWT
+secret are local-development defaults; do not expose this stack publicly as-is.
+Use deployment-appropriate credentials for other environments.
 
-```powershell
-$env:JWT_SECRET = [guid]::NewGuid().ToString("N") + [guid]::NewGuid().ToString("N")
-docker compose up --build
+To seed this stack from the host, use Node.js 22.12+, set your demo credentials
+as described below, and run:
+
+```sh
+DEMO_API_URL=http://localhost:8080 node scripts/demo.mjs
 ```
 
-The schema initialization runs only when PostgreSQL creates an empty data
-directory. Existing databases require applying the relevant migrations. To
-recreate a local database from scratch, run `docker compose down -v`; this
-deletes the database volume and all data in it.
+The manual setup below uses the same code and is the path exercised for this
+demo's screenshots. Pull requests and pushes to `main` also run the existing
+CI workflow's server/client tests, client build, and Docker image builds.
+
+## Run locally
+
+Prerequisites: Node.js **22.12+**, npm, Git, and Docker for the PostgreSQL command
+below. You can use your own PostgreSQL instance instead. Commands assume Bash
+and a fresh local database. A Docker Compose option is also available below. AWS deployment is separate
+from this local demo.
+
+### 1. Install dependencies
+
+```sh
+git clone https://github.com/Suganth46/Breakcheck.git
+cd Breakcheck
+npm ci --prefix server
+npm ci --prefix client
+```
+
+### 2. Start PostgreSQL and initialize the schema
+
+Use an unused local port 5432 and a new database/volume. `schema.sql` is a fresh
+install, not a repeatable migration. Do not run it over existing tables.
+
+```sh
+DB_PASSWORD=$(openssl rand -hex 24)
+docker run --name breakcheck-postgres -d \
+  -e POSTGRES_USER=postgres \
+  -e POSTGRES_PASSWORD="$DB_PASSWORD" \
+  -e POSTGRES_DB=breakcheck \
+  -p 127.0.0.1:5432:5432 \
+  -v breakcheck-postgres:/var/lib/postgresql/data \
+  postgres:17-alpine
+
+until docker exec breakcheck-postgres pg_isready -U postgres -d breakcheck; do
+  sleep 1
+done
+
+docker exec -i breakcheck-postgres psql -U postgres -d breakcheck \
+  -v ON_ERROR_STOP=1 < server/schema.sql
+
+printf 'PORT=3000\nDATABASE_URL=postgresql://postgres:%s@127.0.0.1:5432/breakcheck\nJWT_SECRET=%s\n' \
+  "$DB_PASSWORD" "$(openssl rand -hex 32)" > server/.env
+unset DB_PASSWORD
+```
+
+Keep `server/.env` private; it is ignored by Git. See
+[server/.env.example](server/.env.example) for the configuration names. With an
+existing PostgreSQL database, configure its URL and apply only the missing
+migrations in numeric order; do not also reapply the complete schema.
+
+### 3. Start the API and dashboard
+
+In one terminal, from the repository root:
+
+```sh
+npm --prefix server start
+```
+
+Expected: `BreakCheck listening on port 3000`.
+
+In another terminal:
+
+```sh
+npm --prefix client run dev
+```
+
+Open the URL Vite prints, normally `http://localhost:5173`. Vite proxies `/api`
+to port 3000. `curl http://localhost:3000/health` should return HTTP 200 when the
+database is ready. The API also works with Postman, but the demo requires none.
+
+### 4. Prepare the demo
+
+In a third terminal at the repository root, choose a password of at least eight
+characters (at most 72 UTF-8 bytes):
+
+```sh
+export DEMO_EMAIL=demo@example.test
+read -rsp 'Demo password: ' DEMO_PASSWORD; echo
+export DEMO_PASSWORD
+node scripts/demo.mjs
+```
+
+The script registers or signs in the demo user, creates a new project, uploads
+both sample specs, registers the Mobile App's `id` usage, saves a comparison,
+and runs the actual CI checker with a temporary key. It revokes that key afterward.
+Expected output includes:
+
+```text
+CI correctly rejected the affected breaking change (exit 1).
+Demo ready: project 1; 1 breaking change, 1 safe change, 1 affected app.
+The temporary CI key was revoked. Existing projects were not changed.
+```
+
+The project ID varies. The setup script itself exits **0** when the expected CI
+rejection is verified. Sign in to the dashboard with your demo email/password,
+open the printed project, and select **1.0.0 to 2.0.0** in comparison history.
+Do not run the setup script against production: each successful run intentionally
+creates another project. If a run fails partway, partial demo data may remain;
+it does not delete or reset existing data. A reused email requires its original
+password. Optional `DEMO_API_URL` selects a different API origin.
+
+Use the [two-minute presenter script](docs/DEMO.md) for the walkthrough.
+Afterward, `unset DEMO_PASSWORD` removes the password from that shell's environment.
+
+![Project list after the demo setup](docs/screenshots/projects.png)
+
+These screenshots were captured from the running app with the sample data.
+Dates and project IDs will differ on your machine.
+
+## Tests and production build
+
+From the repository root:
+
+```sh
+npm --prefix server test
+npm --prefix client test
+node --test scripts/*.test.mjs
+npm --prefix client run build
+```
+
+Tests cover authentication, parsing, comparison rules, impact matching, registry
+and dashboard state, API-key/CI behavior, the CI executable, and the sample rename.
+The frontend suite uses React's deprecated test renderer; it does not substitute
+for browser verification. The production build is written to `client/dist`.
+Production hosting must serve SPA routes and proxy `/api` to the backend;
+`vite preview` alone does not supply the API.
+
+The optional comparison cross-check against `oasdiff` is documented by
+[server/scripts/check-oasdiff.js](server/scripts/check-oasdiff.js).
+
+## CI and API references
+
+- [Configure GitHub Actions and a required status check](CI.md).
+- [Create/revoke API keys and call the CI endpoint](server/API_KEYS.md).
+- [Frontend behavior and routes](client/README.md).
+
+The workflow needs a deployed HTTPS origin, an uploaded baseline, client usage,
+and a project key in GitHub Secrets. Committing it alone does **not** enable
+merge protection. The required status check must be configured in GitHub.
+
+## Limitations
+
+**The usage registry can become outdated.** Apps may start using fields that were
+never registered, or stop using fields that remain registered. Missing usage can
+hide real impact; stale usage can overstate it. Keep registrations aligned with
+client releases. A report with no affected apps is not a guarantee of safety.
+Saved reports preserve the registry snapshot from when they were created.
+
+- Only the implemented OpenAPI compatibility rules are checked; semantic behavior,
+  latency, authentication changes and every JSON Schema constraint are not covered.
+- Only local references are supported. External/network references are rejected.
+- Usage is keyed by method, path, request/response location and field; response
+  statuses and media types share usage entries. Recursive picker expansion stops
+  at repeated schema objects; selecting an object covers its descendants.
+- The default CI policy passes unmatched breaking changes while warning about
+  them. Fork/Dependabot runs without secrets fail closed; see the CI guide.
+- The project has local demo instructions, not a claim of production hardening or
+  a completed AWS deployment.
+
+To stop the demo database without deleting its data, run
+`docker stop breakcheck-postgres`; restart it with `docker start breakcheck-postgres`.

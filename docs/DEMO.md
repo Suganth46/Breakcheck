@@ -1,0 +1,39 @@
+# BreakCheck: two-minute demo
+
+## Before presenting
+
+Follow the root README and run `node scripts/demo.mjs`. Sign in, open the printed
+project, and select **1.0.0 to 2.0.0** from comparison history. Keep the setup
+terminal open with the CI rejection summary. The sample files are
+[`users-v1.json`](../samples/users-v1.json) and
+[`users-v2.json`](../samples/users-v2.json).
+
+If preparing the same scenario manually: upload v1, register Mobile App with
+owner Alex Chen and response field `id` on `GET /users/{id}`, then upload v2.
+The picker uses the latest uploaded spec, so register `id` before uploading v2.
+
+## Presenter timeline
+
+| Time | Show | Say |
+| --- | --- | --- |
+| 0:00–0:20 | Project and uploaded versions | “An API change can look harmless to the API team but break a client. BreakCheck combines spec changes with registered client usage.” |
+| 0:20–0:40 | The two sample files | “Version 1 returns `id`. Version 2 renames it to `userId`. The endpoint and `name` field stay the same.” |
+| 0:40–1:00 | Client apps, then Edit Mobile App | “Mobile App reads response field `id`. Alex owns it. The registry keeps this old field even though the latest spec removed it.” Cancel the edit without changing anything. |
+| 1:00–1:25 | Choose From 1.0.0 and To 2.0.0; Compare versions | “A rename is two changes: removing `id` is breaking, adding `userId` is safe. BreakCheck flags Mobile App and gives us its owner and contact.” Expand matched usage. |
+| 1:25–1:45 | Saved history and setup terminal | “Reports are saved snapshots. The same engine runs in CI without saving the incoming spec. This affected breaking change produces exit code 1.” Point to the temporary key's revocation message. |
+| 1:45–2:00 | Return to the report | “With the GitHub check configured as required, this failure blocks merging. The important limit is registry freshness: unregistered usage can hide impact, so no matched apps does not prove safety.” |
+
+Do not claim GitHub merge blocking is active until the deployed service, secret,
+and required branch check have been configured and tested. The terminal demo
+verifies the real CI script's exit code against the API; it is not a hosted
+GitHub Actions run.
+
+## Expected result
+
+- One breaking response-field removal: `id`.
+- One safe response-field addition: `userId`.
+- One affected client: Mobile App, owned by Alex Chen (`alex@example.test`).
+- The setup command succeeds after observing the CI check's expected exit 1.
+- The temporary key is revoked and the incoming CI spec is not saved.
+
+![Actual rename impact report](screenshots/rename-impact.png)

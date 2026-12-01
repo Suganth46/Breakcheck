@@ -35,6 +35,9 @@ jobs:
       - name: Run server tests
         run: npm test --prefix server
 
+      - name: Test CI script and demo specs
+        run: node --test scripts/*.test.mjs
+
       - name: Install client dependencies
         run: npm ci --prefix client
 
