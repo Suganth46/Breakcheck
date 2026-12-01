@@ -1,5 +1,7 @@
 import { pool } from '../config/db.js';
 import { compareSpecs } from './compareSpecs.js';
+import { findClients } from './clients.js';
+import { addImpactReport } from './impactReport.js';
 
 export async function createComparison(projectId, userId, fromSpecId, toSpecId) {
   const client = await pool.connect();
@@ -19,7 +21,8 @@ export async function createComparison(projectId, userId, fromSpecId, toSpecId) 
     const to = specs.rows.find(spec => spec.id === toSpecId);
     if (!from || !to) throw Object.assign(new Error('Not Found'), { status: 404 });
 
-    const result = compareSpecs(from.content, to.content);
+    const clients = await findClients(projectId, userId, null, client);
+    const result = addImpactReport(compareSpecs(from.content, to.content), clients);
     const saved = await client.query(
       `INSERT INTO comparisons (project_id, from_spec_id, to_spec_id, result)
        VALUES ($1, $2, $3, $4::jsonb)

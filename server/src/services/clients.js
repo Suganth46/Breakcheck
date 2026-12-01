@@ -53,8 +53,8 @@ export async function saveClient(projectId, userId, details, clientId = null) {
   }
 }
 
-export async function findClients(projectId, userId, clientId = null) {
-  const result = await pool.query(
+export async function findClients(projectId, userId, clientId = null, connection = pool) {
+  const result = await connection.query(
     `SELECT c.id, c.project_id, c.name, c.owner_name, c.owner_contact,
        COALESCE(jsonb_agg(jsonb_build_object(
          'id', u.id, 'client_id', u.client_id, 'method', u.method,
