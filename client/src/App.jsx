@@ -1,4 +1,4 @@
-import { useState } from "react";
+import React, { useState } from "react";
 import {
   Link,
   Navigate,
@@ -9,6 +9,7 @@ import {
 } from "react-router-dom";
 import { apiRequest } from "./api";
 import { useAuth } from "./AuthContext";
+import { Projects } from "./Projects";
 
 function Brand() {
   return (
@@ -161,7 +162,7 @@ function AuthPage({ register = false }) {
   );
 }
 
-function Account() {
+function Workspace() {
   const auth = useAuth();
   if (!auth.session) return <Navigate to="/login" replace />;
   return (
@@ -172,7 +173,7 @@ function Account() {
           Sign out
         </button>
       </header>
-      <main className="account-card">
+      <div className={auth.checking || auth.error ? "account-card" : undefined}>
         {auth.checking ? (
           <p role="status">Checking your session…</p>
         ) : auth.error ? (
@@ -186,19 +187,9 @@ function Account() {
             </button>
           </>
         ) : (
-          <>
-            <div className="avatar" aria-hidden="true">
-              {auth.session.user.name?.slice(0, 1).toUpperCase()}
-            </div>
-            <h1>Welcome, {auth.session.user.name}</h1>
-            <p>You’re signed in to BreakCheck.</p>
-            <dl>
-              <dt>Email address</dt>
-              <dd>{auth.session.user.email}</dd>
-            </dl>
-          </>
+          <Projects />
         )}
-      </main>
+      </div>
     </div>
   );
 }
@@ -208,7 +199,8 @@ export default function App() {
     <Routes>
       <Route path="/login" element={<AuthPage key="login" />} />
       <Route path="/register" element={<AuthPage key="register" register />} />
-      <Route path="/" element={<Account />} />
+      <Route path="/" element={<Workspace />} />
+      <Route path="/projects/:projectId" element={<Workspace />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

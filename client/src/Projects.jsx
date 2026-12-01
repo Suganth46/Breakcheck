@@ -1,0 +1,297 @@
+import React, { useEffect, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { apiRequest } from "./api";
+import { useAuth } from "./AuthContext";
+import { prepareSpecUpload } from "./specUpload";
+
+function useCollection(path, token, property) {
+  const [state, setState] = useState({ loading: true, items: [], error: "" });
+  const [revision, setRevision] = useState(0);
+  useEffect(() => {
+    let active = true;
+    setState({ loading: true, items: [], error: "" });
+    apiRequest(path, { token })
+      .then((data) => {
+        if (active)
+          setState({ loading: false, items: data[property], error: "" });
+      })
+      .catch((error) => {
+        if (active)
+          setState({ loading: false, items: [], error: error.message });
+      });
+    return () => {
+      active = false;
+    };
+  }, [path, token, property, revision]);
+  return { ...state, reload: () => setRevision((value) => value + 1) };
+}
+
+function LoadError({ error, retry }) {
+  return (
+    <div>
+      <p className="error" role="alert">
+        {error}
+      </p>
+      <button className="secondary" onClick={retry}>
+        Try again
+      </button>
+    </div>
+  );
+}
+
+function CreatedDate({ value }) {
+  return (
+    <time dateTime={value}>
+      {new Date(value).toLocaleDateString(undefined, {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+      })}
+    </time>
+  );
+}
+
+export function Projects() {
+  const { session } = useAuth();
+  const { projectId } = useParams();
+  const projects = useCollection("/projects", session.token, "projects");
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  async function createProject(event) {
+    event.preventDefault();
+    if (busy) return;
+    setError("");
+    setNotice("");
+    if (!name.trim()) {
+      setError("Enter a project name.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const { project } = await apiRequest("/projects", {
+        token: session.token,
+        method: "POST",
+        body: { name: name.trim() },
+      });
+      setName("");
+      setNotice(`Created ${project.name}.`);
+      projects.reload();
+    } catch (error) {
+      setError(error.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (projectId) {
+    const project = projects.items.find(
+      (item) => String(item.id) === projectId,
+    );
+    return (
+      <main className="dashboard">
+        <Link to="/">All projects</Link>
+        {projects.loading ? (
+          <p role="status">Loading project…</p>
+        ) : projects.error ? (
+          <LoadError error={projects.error} retry={projects.reload} />
+        ) : project ? (
+          <SpecVersions
+            key={project.id}
+            project={project}
+            token={session.token}
+          />
+        ) : (
+          <>
+            <h1>Project not found</h1>
+            <p>
+              This project is unavailable or does not belong to your account.
+            </p>
+          </>
+        )}
+      </main>
+    );
+  }
+
+  return (
+    <main className="dashboard">
+      <div className="page-heading">
+        <p className="eyebrow">Your workspace</p>
+        <h1>Projects</h1>
+        <p>Organize your APIs and keep their spec versions in one place.</p>
+      </div>
+      <div className="dashboard-grid">
+        <section className="panel" aria-labelledby="projects-heading">
+          <h2 id="projects-heading">Your projects</h2>
+          {projects.loading ? (
+            <p role="status">Loading projects…</p>
+          ) : projects.error ? (
+            <LoadError error={projects.error} retry={projects.reload} />
+          ) : projects.items.length === 0 ? (
+            <div className="empty-state">
+              <h3>No projects yet</h3>
+              <p>Create your first project to start uploading API specs.</p>
+            </div>
+          ) : (
+            <ul className="resource-list">
+              {projects.items.map((project) => (
+                <li key={project.id}>
+                  <Link to={`/projects/${project.id}`}>{project.name}</Link>
+                  <span>
+                    Created <CreatedDate value={project.created_at} />
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+        <section className="panel" aria-labelledby="create-heading">
+          <h2 id="create-heading">Create a project</h2>
+          <form onSubmit={createProject}>
+            <label>
+              Project name
+              <input
+                name="name"
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                maxLength={100}
+                required
+                disabled={busy}
+                placeholder="e.g. Payments API"
+              />
+            </label>
+            {error && (
+              <p role="alert" className="error">
+                {error}
+              </p>
+            )}
+            {notice && (
+              <p role="status" className="notice">
+                {notice}
+              </p>
+            )}
+            <button className="primary" disabled={busy}>
+              {busy ? "Creating…" : "Create project"}
+            </button>
+          </form>
+        </section>
+      </div>
+    </main>
+  );
+}
+
+export function SpecVersions({ project, token }) {
+  const path = `/projects/${project.id}/specs`;
+  const specs = useCollection(path, token, "specs");
+  const [version, setVersion] = useState("");
+  const [file, setFile] = useState(null);
+  const [fileKey, setFileKey] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  async function upload(event) {
+    event.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const body = await prepareSpecUpload(version, file);
+      const { spec } = await apiRequest(path, { token, method: "POST", body });
+      setNotice(`Version ${spec.version} uploaded.`);
+      setVersion("");
+      setFile(null);
+      setFileKey((value) => value + 1);
+      specs.reload();
+    } catch (error) {
+      setError(error.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <div className="page-heading">
+        <p className="eyebrow">API project</p>
+        <h1>{project.name}</h1>
+        <p>Upload an OpenAPI JSON file for each version of your API.</p>
+      </div>
+      <div className="dashboard-grid">
+        <section className="panel" aria-labelledby="versions-heading">
+          <h2 id="versions-heading">Spec versions</h2>
+          {specs.loading ? (
+            <p role="status">Loading versions…</p>
+          ) : specs.error ? (
+            <LoadError error={specs.error} retry={specs.reload} />
+          ) : specs.items.length === 0 ? (
+            <div className="empty-state">
+              <h3>No versions uploaded</h3>
+              <p>Upload your first spec to build this API’s version history.</p>
+            </div>
+          ) : (
+            <ul className="resource-list">
+              {specs.items.map((spec) => (
+                <li key={spec.id}>
+                  <strong>{spec.version}</strong>
+                  <span>
+                    Uploaded <CreatedDate value={spec.created_at} />
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+        <section className="panel" aria-labelledby="upload-heading">
+          <h2 id="upload-heading">Upload a spec</h2>
+          <form onSubmit={upload}>
+            <label>
+              Version
+              <input
+                name="version"
+                value={version}
+                onChange={(event) => setVersion(event.target.value)}
+                maxLength={100}
+                required
+                disabled={busy}
+                placeholder="e.g. 1.0.0"
+              />
+            </label>
+            <label>
+              OpenAPI JSON file
+              <input
+                key={fileKey}
+                name="spec"
+                type="file"
+                accept=".json,application/json"
+                onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+                required
+                disabled={busy}
+                aria-describedby="upload-help"
+              />
+            </label>
+            <p className="help" id="upload-help">
+              JSON only. Maximum request size: 2 MB, including the version.
+            </p>
+            {error && (
+              <p role="alert" className="error">
+                {error}
+              </p>
+            )}
+            {notice && (
+              <p role="status" className="notice">
+                {notice}
+              </p>
+            )}
+            <button className="primary" disabled={busy}>
+              {busy ? "Uploading…" : "Upload spec"}
+            </button>
+          </form>
+        </section>
+      </div>
+    </>
+  );
+}
