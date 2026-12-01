@@ -1,0 +1,215 @@
+import { useState } from "react";
+import {
+  Link,
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
+import { apiRequest } from "./api";
+import { useAuth } from "./AuthContext";
+
+function Brand() {
+  return (
+    <Link className="brand" to="/">
+      <span className="brand-mark" aria-hidden="true">
+        B
+      </span>
+      BreakCheck
+    </Link>
+  );
+}
+
+function AuthPage({ register = false }) {
+  const auth = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  if (auth.session) return <Navigate to="/" replace />;
+
+  async function submit(event) {
+    event.preventDefault();
+    setError("");
+    const form = new FormData(event.currentTarget);
+    const body = { email: form.get("email"), password: form.get("password") };
+    if (register) body.name = form.get("name");
+    if (new TextEncoder().encode(body.password).length > 72) {
+      setError("Password must be at most 72 UTF-8 bytes.");
+      return;
+    }
+    setBusy(true);
+    try {
+      if (register) {
+        await apiRequest("/auth/register", { method: "POST", body });
+        navigate("/login", {
+          replace: true,
+          state: { message: "Account created. Sign in to continue." },
+        });
+      } else {
+        auth.signIn(await apiRequest("/auth/login", { method: "POST", body }));
+        navigate("/", { replace: true });
+      }
+    } catch (error) {
+      setError(error.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main className="auth-layout">
+      <section className="intro">
+        <Brand />
+        <div className="intro-content">
+          <h1>
+            Ship API changes.
+            <br />
+            <span>Keep apps working.</span>
+          </h1>
+          <p>
+            See breaking changes and the client apps they affect before you
+            release.
+          </p>
+          <div className="example" aria-label="Example API change">
+            <div className="example-heading">
+              Example API change <span>GET /users</span>
+            </div>
+            <pre>
+              <span className="removed">− "id": 42,</span>
+              {"\n"} "name": "Alex"
+            </pre>
+            <div className="example-note">
+              Response field removed <span>Breaking</span>
+            </div>
+          </div>
+        </div>
+        <p className="intro-footer">
+          API compatibility, with your consumers in view.
+        </p>
+      </section>
+      <section className="form-panel">
+        <div className="auth-form">
+          <h2>{register ? "Create your account" : "Welcome back"}</h2>
+          <p>
+            {register
+              ? "Start checking your API changes."
+              : "Sign in to your BreakCheck workspace."}
+          </p>
+          {location.state?.message && (
+            <p className="notice" role="status">
+              {location.state.message}
+            </p>
+          )}
+          <form onSubmit={submit}>
+            {register && (
+              <label>
+                Name
+                <input
+                  name="name"
+                  autoComplete="name"
+                  maxLength={100}
+                  required
+                />
+              </label>
+            )}
+            <label>
+              Email address
+              <input
+                name="email"
+                type="email"
+                autoComplete="email"
+                maxLength={254}
+                required
+              />
+            </label>
+            <label>
+              Password
+              <input
+                name="password"
+                type="password"
+                autoComplete={register ? "new-password" : "current-password"}
+                minLength={register ? 8 : undefined}
+                required
+                aria-describedby={register ? "password-help" : undefined}
+              />
+            </label>
+            {register && (
+              <p className="help" id="password-help">
+                At least 8 characters, up to 72 UTF-8 bytes.
+              </p>
+            )}
+            {error && (
+              <p className="error" role="alert">
+                {error}
+              </p>
+            )}
+            <button className="primary" disabled={busy}>
+              {busy ? "Please wait…" : register ? "Create account" : "Sign in"}
+            </button>
+          </form>
+          <p className="switch">
+            {register ? "Already have an account? " : "New to BreakCheck? "}
+            <Link to={register ? "/login" : "/register"}>
+              {register ? "Sign in" : "Create an account"}
+            </Link>
+          </p>
+        </div>
+      </section>
+    </main>
+  );
+}
+
+function Account() {
+  const auth = useAuth();
+  if (!auth.session) return <Navigate to="/login" replace />;
+  return (
+    <div className="workspace">
+      <header>
+        <Brand />
+        <button className="secondary" onClick={auth.signOut}>
+          Sign out
+        </button>
+      </header>
+      <main className="account-card">
+        {auth.checking ? (
+          <p role="status">Checking your session…</p>
+        ) : auth.error ? (
+          <>
+            <h1>Unable to load your account</h1>
+            <p role="alert" className="error">
+              {auth.error}
+            </p>
+            <button className="primary" onClick={auth.retry}>
+              Try again
+            </button>
+          </>
+        ) : (
+          <>
+            <div className="avatar" aria-hidden="true">
+              {auth.session.user.name?.slice(0, 1).toUpperCase()}
+            </div>
+            <h1>Welcome, {auth.session.user.name}</h1>
+            <p>You’re signed in to BreakCheck.</p>
+            <dl>
+              <dt>Email address</dt>
+              <dd>{auth.session.user.email}</dd>
+            </dl>
+          </>
+        )}
+      </main>
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/login" element={<AuthPage key="login" />} />
+      <Route path="/register" element={<AuthPage key="register" register />} />
+      <Route path="/" element={<Account />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}
