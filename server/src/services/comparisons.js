@@ -1,0 +1,52 @@
+import { pool } from '../config/db.js';
+import { compareSpecs } from './compareSpecs.js';
+
+export async function createComparison(projectId, userId, fromSpecId, toSpecId) {
+  const client = await pool.connect();
+  let discardClient = false;
+  try {
+    await client.query('BEGIN');
+    // Keep ownership and both source versions stable until the report is saved.
+    const specs = await client.query(
+      `SELECT s.id, s.content FROM specs s
+       JOIN projects p ON p.id = s.project_id
+       WHERE p.id = $1 AND p.user_id = $2 AND s.id = ANY($3::integer[])
+       ORDER BY s.id
+       FOR SHARE OF s, p`,
+      [projectId, userId, [fromSpecId, toSpecId]],
+    );
+    const from = specs.rows.find(spec => spec.id === fromSpecId);
+    const to = specs.rows.find(spec => spec.id === toSpecId);
+    if (!from || !to) throw Object.assign(new Error('Not Found'), { status: 404 });
+
+    const result = compareSpecs(from.content, to.content);
+    const saved = await client.query(
+      `INSERT INTO comparisons (project_id, from_spec_id, to_spec_id, result)
+       VALUES ($1, $2, $3, $4::jsonb)
+       RETURNING id, project_id, from_spec_id, to_spec_id, result, created_at`,
+      [projectId, fromSpecId, toSpecId, JSON.stringify(result)],
+    );
+    await client.query('COMMIT');
+    return saved.rows[0];
+  } catch (error) {
+    try {
+      await client.query('ROLLBACK');
+    } catch {
+      discardClient = true;
+    }
+    throw error;
+  } finally {
+    client.release(discardClient);
+  }
+}
+
+export async function findComparisonsByProject(projectId, userId) {
+  const result = await pool.query(
+    `SELECT c.id, c.project_id, c.from_spec_id, c.to_spec_id, c.result, c.created_at
+     FROM comparisons c JOIN projects p ON p.id = c.project_id
+     WHERE p.id = $1 AND p.user_id = $2
+     ORDER BY c.created_at DESC, c.id DESC`,
+    [projectId, userId],
+  );
+  return result.rows;
+}

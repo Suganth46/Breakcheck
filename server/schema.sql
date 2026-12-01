@@ -23,7 +23,23 @@ CREATE TABLE specs (
   version TEXT NOT NULL,
   content JSONB NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  UNIQUE (project_id, version)
+  UNIQUE (project_id, version),
+  UNIQUE (project_id, id)
 );
+
+CREATE TABLE comparisons (
+  id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  from_spec_id INTEGER NOT NULL,
+  to_spec_id INTEGER NOT NULL,
+  result JSONB NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (project_id, from_spec_id) REFERENCES specs(project_id, id) ON DELETE CASCADE,
+  FOREIGN KEY (project_id, to_spec_id) REFERENCES specs(project_id, id) ON DELETE CASCADE
+);
+
+CREATE INDEX comparisons_project_history_idx ON comparisons(project_id, created_at DESC, id DESC);
+CREATE INDEX comparisons_from_spec_id_idx ON comparisons(from_spec_id);
+CREATE INDEX comparisons_to_spec_id_idx ON comparisons(to_spec_id);
 
 COMMIT;
