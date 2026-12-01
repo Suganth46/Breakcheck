@@ -1,5 +1,8 @@
 # BreakCheck
 
+Pull requests run the server and client tests, build the client, and build both
+Docker images. The same workflow runs on pushes to `main`.
+
 ## Run with Docker Compose
 
 With Docker Compose installed, start the application from the repository root:
