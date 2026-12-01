@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { apiRequest } from "./api";
 import { useAuth } from "./AuthContext";
 import { useCollection, LoadError } from "./collections";
+import { Comparisons } from "./Comparisons";
 import { ClientRegistry } from "./ClientRegistry";
 import { prepareSpecUpload } from "./specUpload";
 
@@ -158,6 +159,7 @@ function ProjectDetails({ project, token }) {
         token={token}
         onUploaded={() => setRevision((value) => value + 1)}
       />
+      <Comparisons project={project} token={token} specRevision={revision} />
       <ClientRegistry project={project} token={token} specRevision={revision} />
     </>
   );

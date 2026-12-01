@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { apiRequest } from "./api";
-export function useCollection(path, token, property) {
+export function useCollection(path, token, property, refreshKey = 0) {
   const [state, setState] = useState({ loading: true, items: [], error: "" });
   const [revision, setRevision] = useState(0);
   useEffect(() => {
@@ -18,7 +18,7 @@ export function useCollection(path, token, property) {
     return () => {
       active = false;
     };
-  }, [path, token, property, revision]);
+  }, [path, token, property, revision, refreshKey]);
   return { ...state, reload: () => setRevision((value) => value + 1) };
 }
 

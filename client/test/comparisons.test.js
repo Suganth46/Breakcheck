@@ -1,0 +1,225 @@
+import assert from "node:assert/strict";
+import { afterEach, beforeEach, test } from "node:test";
+import React, { act } from "react";
+import { create } from "react-test-renderer";
+import { Comparisons, ComparisonReport } from "../src/Comparisons.jsx";
+
+const specs = [
+  { id: 2, version: "2.0" },
+  { id: 1, version: "1.0" },
+];
+const comparison = {
+  id: 9,
+  from_spec_id: 1,
+  to_spec_id: 2,
+  created_at: "2026-12-01T00:00:00Z",
+  result: {
+    summary: { total: 2, breaking: 1, safe: 1 },
+    impact: { affected_clients: 1, unmatched_breaking_changes: 0 },
+    changes: [
+      {
+        severity: "breaking",
+        method: "GET",
+        path: "/users",
+        location: "response",
+        field: "id",
+        message: "Response id was removed",
+        affected_clients: [
+          {
+            id: 3,
+            name: "Mobile",
+            owner_name: "Alex",
+            owner_contact: "alex@example.test",
+            reason: "Response id was removed",
+            field_usage: [
+              {
+                method: "GET",
+                path: "/users",
+                location: "response",
+                field: "id",
+              },
+            ],
+          },
+        ],
+      },
+      {
+        severity: "safe",
+        method: "GET",
+        path: "/health",
+        message: "Endpoint was added",
+        affected_clients: [],
+      },
+    ],
+  },
+};
+let root;
+const originalFetch = globalThis.fetch;
+const text = () => JSON.stringify(root.toJSON());
+async function mount() {
+  await act(async () => {
+    root = create(
+      React.createElement(Comparisons, { project: { id: 7 }, token: "token" }),
+    );
+  });
+}
+async function choose(from = "1", to = "2") {
+  await act(async () => {
+    root.root
+      .findByProps({ name: "from" })
+      .props.onChange({ target: { value: from } });
+    root.root
+      .findByProps({ name: "to" })
+      .props.onChange({ target: { value: to } });
+  });
+}
+const submit = () =>
+  act(async () =>
+    root.root.findByType("form").props.onSubmit({ preventDefault() {} }),
+  );
+beforeEach(() => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+});
+afterEach(async () => {
+  if (root) await act(async () => root.unmount());
+  root = null;
+  globalThis.fetch = originalFetch;
+  delete globalThis.IS_REACT_ACT_ENVIRONMENT;
+});
+
+test("runs a directional comparison and displays both severities, affected app and owner", async () => {
+  let saved = false;
+  globalThis.fetch = async (url, options) => {
+    assert.equal(options.headers.get("Authorization"), "Bearer token");
+    if (url.endsWith("/specs")) return Response.json({ specs });
+    if (options.method === "POST") {
+      assert.equal(url, "/api/projects/7/comparisons");
+      assert.deepEqual(JSON.parse(options.body), { from: 1, to: 2 });
+      saved = true;
+      return Response.json({ comparison }, { status: 201 });
+    }
+    return Response.json({ comparisons: saved ? [comparison] : [] });
+  };
+  await mount();
+  assert.match(text(), /No comparisons yet/);
+  await choose();
+  await submit();
+  for (const value of [
+    "Response id was removed",
+    "Endpoint was added",
+    "Mobile",
+    "Alex",
+    "alex@example.test",
+    "Matched usage",
+  ])
+    assert.ok(text().includes(value), value);
+  assert.equal(root.root.findByProps({ "aria-pressed": true }).type, "button");
+});
+
+test("same-version selection is blocked without a POST", async () => {
+  let posts = 0;
+  globalThis.fetch = async (url, options) => {
+    if (options.method === "POST") posts++;
+    return Response.json(
+      url.endsWith("/specs") ? { specs } : { comparisons: [] },
+    );
+  };
+  await mount();
+  await choose("1", "1");
+  await submit();
+  assert.equal(posts, 0);
+  assert.match(text(), /Choose two different spec versions/);
+});
+
+test("history displays the saved snapshot without creating another comparison", async () => {
+  globalThis.fetch = async (url, options) => {
+    assert.notEqual(options.method, "POST");
+    return Response.json(
+      url.endsWith("/specs") ? { specs } : { comparisons: [comparison] },
+    );
+  };
+  await mount();
+  await act(async () =>
+    root.root.findByProps({ "aria-pressed": false }).props.onClick(),
+  );
+  assert.match(text(), /alex@example.test/);
+  assert.match(text(), /reflect the time this comparison was run/);
+});
+
+test("comparison errors preserve version selections and clear a previous report", async () => {
+  globalThis.fetch = async (url, options) =>
+    options.method === "POST"
+      ? Response.json({ error: "Spec cannot be compared" }, { status: 400 })
+      : Response.json(
+          url.endsWith("/specs") ? { specs } : { comparisons: [comparison] },
+        );
+  await mount();
+  await act(async () =>
+    root.root.findByProps({ "aria-pressed": false }).props.onClick(),
+  );
+  await choose();
+  await submit();
+  assert.match(text(), /Spec cannot be compared/);
+  assert.doesNotMatch(text(), /alex@example.test/);
+  assert.equal(root.root.findByProps({ name: "from" }).props.value, "1");
+});
+
+test("fewer than two specs explains the prerequisite", async () => {
+  globalThis.fetch = async (url) =>
+    Response.json(url.endsWith("/specs") ? { specs: [] } : { comparisons: [] });
+  await mount();
+  assert.match(text(), /Upload at least two spec versions/);
+  assert.equal(root.root.findAllByType("form").length, 0);
+});
+
+test("list failures can be retried", async () => {
+  globalThis.fetch = async () => {
+    throw new Error("offline");
+  };
+  await mount();
+  assert.match(text(), /Could not reach/);
+  globalThis.fetch = async (url) =>
+    Response.json(url.endsWith("/specs") ? { specs } : { comparisons: [] });
+  await act(async () => {
+    for (const button of root.root.findAllByType("button"))
+      button.props.onClick();
+  });
+  assert.match(text(), /No comparisons yet/);
+  assert.equal(root.root.findAllByType("select").length, 2);
+});
+
+test("empty results and missing impact data are explained", async () => {
+  const empty = {
+    ...comparison,
+    result: { summary: { total: 0, breaking: 0, safe: 0 }, changes: [] },
+  };
+  await act(async () => {
+    root = create(
+      React.createElement(ComparisonReport, {
+        comparison: empty,
+        versionName: (id) => `Version ${id}`,
+      }),
+    );
+  });
+  assert.match(text(), /No changes detected/);
+  assert.match(text(), /no impact data/);
+  assert.match(text(), /Unavailable/);
+});
+
+test("unmatched breaking changes do not claim no apps are affected", async () => {
+  const unmatched = structuredClone(comparison);
+  unmatched.result.impact = {
+    affected_clients: 0,
+    unmatched_breaking_changes: 1,
+  };
+  unmatched.result.changes[0].affected_clients = [];
+  await act(async () => {
+    root = create(
+      React.createElement(ComparisonReport, {
+        comparison: unmatched,
+        versionName: (id) => String(id),
+      }),
+    );
+  });
+  assert.match(text(), /does not prove that no apps are affected/);
+  assert.match(text(), /No registered app usage matches/);
+});

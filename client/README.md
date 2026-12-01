@@ -64,3 +64,20 @@ cover descendants; expansion stops when a schema repeats.
 Saved fields absent from the latest spec remain selected and are labeled until
 explicitly removed. You can save an app with no usage, including before the first
 spec upload. Loading or invalid-spec errors do not erase saved selections.
+
+## Comparisons and impact
+
+In a project, use **Compare versions** to choose a baseline (**From**) and a
+proposed (**To**) spec. Choose distinct versions, then run the comparison.
+The saved report groups breaking and safe changes, shows affected app owners
+and contacts, and lets you expand the matched usage. Comparison history opens
+saved snapshots; it does not recompute impact using today's registry.
+
+For a demo, upload two specs with a `GET /users` response: version 1 has an
+integer `id` field and version 2 removes it and adds `GET /health`. Register a
+client using `GET /users`, response field `id`. Compare version 1 to version 2.
+Expected: a breaking removal affecting that client and its owner, a safe endpoint
+addition, and a saved history entry. Open the history entry to view the report
+again. No matching usage is reported explicitly and is not treated as proof of
+compatibility. Older reports without impact data explain that a new comparison
+is needed. These checks can be repeated through the UI when a browser is available.
