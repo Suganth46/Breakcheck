@@ -1,0 +1,80 @@
+import { pool } from '../config/db.js';
+
+export async function saveClient(projectId, userId, details, clientId = null) {
+  const connection = await pool.connect();
+  let discardConnection = false;
+  try {
+    await connection.query('BEGIN');
+    const project = await connection.query(
+      'SELECT id FROM projects WHERE id = $1 AND user_id = $2 FOR SHARE',
+      [projectId, userId],
+    );
+    if (!project.rows[0]) throw Object.assign(new Error('Not Found'), { status: 404 });
+
+    let saved;
+    if (clientId === null) {
+      saved = await connection.query(
+        `INSERT INTO clients (project_id, name, owner_name, owner_contact)
+         VALUES ($1, $2, $3, $4)
+         RETURNING id, project_id, name, owner_name, owner_contact`,
+        [projectId, details.name, details.owner_name, details.owner_contact],
+      );
+    } else {
+      // UPDATE locks this client until its entire usage list is replaced.
+      saved = await connection.query(
+        `UPDATE clients SET name = $3, owner_name = $4, owner_contact = $5
+         WHERE id = $1 AND project_id = $2
+         RETURNING id, project_id, name, owner_name, owner_contact`,
+        [clientId, projectId, details.name, details.owner_name, details.owner_contact],
+      );
+      if (!saved.rows[0]) throw Object.assign(new Error('Not Found'), { status: 404 });
+      await connection.query('DELETE FROM field_usage WHERE client_id = $1', [clientId]);
+    }
+
+    const client = saved.rows[0];
+    const usage = await connection.query(
+      `INSERT INTO field_usage (client_id, method, path, location, field)
+       SELECT $1, usage.method, usage.path, usage.location, usage.field
+       FROM jsonb_to_recordset($2::jsonb) AS usage(method text, path text, location text, field text)
+       RETURNING id, client_id, method, path, location, field`,
+      [client.id, JSON.stringify(details.field_usage)],
+    );
+    await connection.query('COMMIT');
+    return { ...client, field_usage: usage.rows };
+  } catch (error) {
+    try {
+      await connection.query('ROLLBACK');
+    } catch {
+      discardConnection = true;
+    }
+    throw error;
+  } finally {
+    connection.release(discardConnection);
+  }
+}
+
+export async function findClients(projectId, userId, clientId = null) {
+  const result = await pool.query(
+    `SELECT c.id, c.project_id, c.name, c.owner_name, c.owner_contact,
+       COALESCE(jsonb_agg(jsonb_build_object(
+         'id', u.id, 'client_id', u.client_id, 'method', u.method,
+         'path', u.path, 'location', u.location, 'field', u.field
+       ) ORDER BY u.id) FILTER (WHERE u.id IS NOT NULL), '[]'::jsonb) AS field_usage
+     FROM clients c JOIN projects p ON p.id = c.project_id
+     LEFT JOIN field_usage u ON u.client_id = c.id
+     WHERE p.id = $1 AND p.user_id = $2 AND ($3::integer IS NULL OR c.id = $3)
+     GROUP BY c.id ORDER BY c.id DESC`,
+    [projectId, userId, clientId],
+  );
+  return result.rows;
+}
+
+export async function removeClient(projectId, userId, clientId) {
+  const result = await pool.query(
+    `DELETE FROM clients c USING projects p
+     WHERE c.project_id = p.id AND p.id = $1 AND p.user_id = $2 AND c.id = $3
+     RETURNING c.id`,
+    [projectId, userId, clientId],
+  );
+  if (!result.rows[0]) throw Object.assign(new Error('Not Found'), { status: 404 });
+}
