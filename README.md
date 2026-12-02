@@ -18,7 +18,8 @@ break registered clients.
 - Breaking-change detection: removed endpoints or response fields, changed field
   types, new required inputs, and optional inputs made required.
 - Local `$ref` resolution, including recursive schemas, and nested field paths.
-- Client registry with owner details and field choices from the latest upload.
+- Client registry with owner details, field choices from the latest upload, and
+  reviewed request-usage suggestions from HAR logs.
 - Comparison history with saved impact snapshots and breaking/safe change groups.
 - Project sharing with owner, editor, and viewer roles.
 - Optional HTTPS webhook notifications for affected owners after each comparison.

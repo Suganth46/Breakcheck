@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { apiRequest } from "./api";
 import { useCollection, LoadError } from "./collections";
+import { suggestHarUsage } from "./harUsage";
 
 const usageKey = (entry) =>
   JSON.stringify([entry.method, entry.path, entry.location, entry.field]);
@@ -28,6 +29,19 @@ export function ClientRegistry({ project, token, specRevision, role = project.ro
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [harSuggestions, setHarSuggestions] = useState([]);
+  const [selectedHarSuggestions, setSelectedHarSuggestions] = useState([]);
+  const [harSummary, setHarSummary] = useState("");
+  const [harError, setHarError] = useState("");
+  const [harAlreadySelected, setHarAlreadySelected] = useState(false);
+
+  function clearHarImport() {
+    setHarSuggestions([]);
+    setSelectedHarSuggestions([]);
+    setHarSummary("");
+    setHarError("");
+    setHarAlreadySelected(false);
+  }
 
   useEffect(() => {
     let active = true;
@@ -80,12 +94,14 @@ export function ClientRegistry({ project, token, specRevision, role = project.ro
     setError("");
     setNotice("");
     setEndpointKey("");
+    clearHarImport();
   }
   function reset() {
     setEditing(null);
     setDraft(emptyClient);
     setError("");
     setEndpointKey("");
+    clearHarImport();
   }
   function toggle(entry) {
     const key = usageKey(entry);
@@ -127,6 +143,59 @@ export function ClientRegistry({ project, token, specRevision, role = project.ro
     } finally {
       setBusy(false);
     }
+  }
+
+  async function importHar(event) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    clearHarImport();
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) {
+      setHarError("Choose a HAR file no larger than 10 MB.");
+      return;
+    }
+    if (catalog.loading || catalog.error) {
+      setHarError("Wait for the OpenAPI request-field options to load, then try again.");
+      return;
+    }
+    try {
+      const result = suggestHarUsage(await file.text(), catalog.endpoints);
+      const existing = new Set(draft.field_usage.map(usageKey));
+      const suggestions = result.suggestions.filter((entry) => !existing.has(usageKey(entry)));
+      setHarSuggestions(suggestions);
+      setSelectedHarSuggestions(suggestions.map(usageKey));
+      setHarAlreadySelected(result.suggestions.length > 0 && suggestions.length === 0);
+      setHarSummary(
+        `Analyzed ${result.matchedRequests} matching requests; ${result.unmatchedRequests} unmatched entries skipped.`
+        + (result.skippedBodies
+          ? ` Skipped ${result.skippedBodies} unsupported or oversized request bodies.`
+          : ""),
+      );
+    } catch (error) {
+      setHarError(error.message);
+    }
+  }
+
+  function acceptHarSuggestions() {
+    const selected = new Set(selectedHarSuggestions);
+    const existing = new Set(draft.field_usage.map(usageKey));
+    const additions = harSuggestions.filter((entry) =>
+      selected.has(usageKey(entry)) && !existing.has(usageKey(entry)));
+    setDraft((current) => {
+      const existing = new Set(current.field_usage.map(usageKey));
+      return {
+        ...current,
+        field_usage: [
+          ...current.field_usage,
+          ...additions.filter((entry) => !existing.has(usageKey(entry))),
+        ],
+      };
+    });
+    setNotice(`Added ${additions.length} request usage suggestion${additions.length === 1 ? "" : "s"} to the draft.`);
+    setHarSuggestions([]);
+    setSelectedHarSuggestions([]);
+    setHarSummary("");
+    setHarAlreadySelected(false);
   }
 
   return (
@@ -201,6 +270,63 @@ export function ClientRegistry({ project, token, specRevision, role = project.ro
                   />
                 </label>
               ))}
+              <section className="panel" aria-label="Import HAR request logs">
+                <h4>Suggest request usage from HAR</h4>
+                <p className="help">
+                  HAR files are analyzed in this browser; only accepted field
+                  paths are saved. Logs cannot show which response fields a
+                  client reads, so response usage is never inferred.
+                </p>
+                <label>
+                  HAR file
+                  <input
+                    type="file"
+                    name="har"
+                    accept=".har,.json,application/json"
+                    disabled={catalog.loading || Boolean(catalog.error) || !catalog.spec}
+                    onChange={importHar}
+                  />
+                </label>
+                {harError && <p role="alert" className="error">{harError}</p>}
+                {harSummary && <p role="status">{harSummary}</p>}
+                {harSuggestions.length > 0 ? (
+                  <>
+                    <fieldset className="field-options">
+                      <legend>Review request-field suggestions</legend>
+                      {harSuggestions.map((entry) => {
+                        const key = usageKey(entry);
+                        return (
+                          <label className="checkbox-label" key={key}>
+                            <input
+                              type="checkbox"
+                              checked={selectedHarSuggestions.includes(key)}
+                              onChange={() => setSelectedHarSuggestions((current) =>
+                                current.includes(key)
+                                  ? current.filter((value) => value !== key)
+                                  : [...current, key])}
+                            />
+                            <span>{entry.method} {entry.path} · request · {entry.field}</span>
+                          </label>
+                        );
+                      })}
+                    </fieldset>
+                    <button
+                      type="button"
+                      className="secondary"
+                      disabled={selectedHarSuggestions.length === 0}
+                      onClick={acceptHarSuggestions}
+                    >
+                      Accept selected suggestions
+                    </button>
+                  </>
+                ) : harSummary && !harError ? (
+                  <p>
+                    {harAlreadySelected
+                      ? "All matching request fields are already in this draft."
+                      : "No request fields in this HAR matched the current spec."}
+                  </p>
+                ) : null}
+              </section>
               <h4>Field usage</h4>
               {catalog.loading ? (
                 <p role="status">Loading fields…</p>

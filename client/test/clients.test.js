@@ -145,3 +145,67 @@ test("viewers can read clients but cannot edit or add them", async () => {
   assert.equal(root.root.findAllByType("form").length, 0);
   assert.equal(root.root.findAllByProps({ "aria-label": "Edit Mobile" }).length, 0);
 });
+
+test("HAR suggestions can be reviewed and accepted into the client draft", async () => {
+  const requestCatalog = {
+    spec: { id: 2, version: "2.0" },
+    endpoints: [{
+      method: "POST",
+      path: "/users",
+      fields: [
+        { location: "request", field: "email" },
+        { location: "request", field: "name" },
+        { location: "response", field: "id" },
+      ],
+    }],
+  };
+  const har = {
+    log: {
+      version: "1.2",
+      entries: [{
+        request: {
+          method: "POST",
+          url: "https://api.example.test/users",
+          postData: { mimeType: "application/json", text: '{"name":"Sam","email":"private@example.test"}' },
+        },
+        response: { content: { text: '{"id":7}' } },
+      }],
+    },
+  };
+  let saved;
+  globalThis.fetch = async (url, options) => {
+    if (url.endsWith("usage-options")) return Response.json(requestCatalog);
+    if (options.method === "POST") {
+      saved = JSON.parse(options.body);
+      return Response.json({ client: { id: 4, ...saved } }, { status: 201 });
+    }
+    return Response.json({ clients: [] });
+  };
+  await mount();
+  const file = new File([JSON.stringify(har)], "requests.har", { type: "application/json" });
+  await act(async () => root.root.findByProps({ name: "har" }).props.onChange({
+    target: { files: [file], value: "requests.har" },
+  }));
+  assert.match(text(), /1 matching requests/);
+  assert.match(text(), /request.*email/);
+  assert.match(text(), /POST.*\/users.*request.*name/);
+  assert.doesNotMatch(text(), /response · id/);
+  const checkboxes = root.root.findAllByType("input")
+    .filter((input) => input.props.type === "checkbox");
+  await act(async () => checkboxes[0].props.onChange());
+  assert.equal(checkboxes[0].props.checked, false);
+  const acceptButton = root.root.findAllByType("button")
+    .find((button) => button.children.includes("Accept selected suggestions"));
+  await act(async () => acceptButton.props.onClick());
+  assert.match(text(), /POST.*\/users.*request.*name/);
+  assert.doesNotMatch(text(), /request.*email/);
+  for (const [name, value] of [
+    ["name", "Mobile"],
+    ["owner_name", "Sam"],
+    ["owner_contact", "sam@example.test"],
+  ]) await change(name, value);
+  await submit();
+  assert.deepEqual(saved.field_usage, [
+    { method: "POST", path: "/users", location: "request", field: "name" },
+  ]);
+});

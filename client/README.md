@@ -61,13 +61,20 @@ and usage for replacement with **Save client app**. Uncheck a field or use
 **Remove** to stop tracking it. Canceling an edit leaves the saved entry unchanged.
 
 The picker uses the most recently uploaded spec, ordered by upload time and ID,
-not by semantic version. `GET /api/projects/:id/clients/usage-options` is an
-ownership-protected helper endpoint returning that spec's ID/version and field
+not by semantic version. `GET /api/projects/:id/clients/usage-options` is a
+project-access-protected helper endpoint returning that spec's ID/version and field
 choices. It reuses the comparison parser and field notation, including local
 references, nested fields, arrays, and circular schemas. Response statuses and
 media types share choices because usage is tracked per endpoint/location/field.
 `$` tracks the whole body or a schema-free endpoint. Recursive object choices
 cover descendants; expansion stops when a schema repeats.
+
+Owners and editors can import HAR request logs to suggest fields declared by
+the current OpenAPI spec. Suggestions are matched by HTTP method and path, then
+reviewed before they are added to the unsaved client draft. The HAR is analyzed
+in the browser; request values and response data are never saved from it. Logs
+cannot show which response fields a client reads, so response usage is never
+inferred.
 
 Saved fields absent from the latest spec remain selected and are labeled until
 explicitly removed. You can save an app with no usage, including before the first
