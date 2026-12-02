@@ -97,7 +97,14 @@ test("upload sends parsed JSON with the JWT, refreshes versions and resets the f
     }
     return Response.json({
       specs: saved
-        ? [{ id: 1, version: "1.0.0", created_at: project.created_at }]
+        ? [
+            {
+              id: 1,
+              project_id: 7,
+              version: "1.0.0",
+              created_at: project.created_at,
+            },
+          ]
         : [],
     });
   };
@@ -248,4 +255,32 @@ test("project routes refuse unknown projects without requesting their specs", as
   });
   assert.match(text(), /Project not found/);
   assert.doesNotMatch(text(), /Upload spec/);
+});
+
+test("version history renders metadata without fetching full specs", async () => {
+  const calls = [];
+  globalThis.fetch = async (url) => {
+    calls.push(url);
+    return Response.json({
+      specs: [
+        {
+          id: 2,
+          project_id: 7,
+          version: "2.0.0",
+          created_at: project.created_at,
+        },
+        {
+          id: 1,
+          project_id: 7,
+          version: "1.0.0",
+          created_at: project.created_at,
+        },
+      ],
+    });
+  };
+  await mountSpecs();
+  assert.match(text(), /2.0.0/);
+  assert.match(text(), /1.0.0/);
+  assert.equal(root.root.findAllByType("time").length, 2);
+  assert.deepEqual(calls, ["/api/projects/7/specs"]);
 });

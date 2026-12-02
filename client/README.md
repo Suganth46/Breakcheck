@@ -81,3 +81,12 @@ addition, and a saved history entry. Open the history entry to view the report
 again. No matching usage is reported explicitly and is not treated as proof of
 compatibility. Older reports without impact data explain that a new comparison
 is needed. These checks can be repeated through the UI when a browser is available.
+
+The spec list API (`GET /api/projects/:id/specs`) returns metadata only:
+`id`, `project_id`, `version`, and `created_at`. Version history and comparison
+selectors do not download spec content. To retrieve one complete spec, an
+owner-authenticated caller can use `GET /api/projects/:id/specs/:specId`, which
+returns `{ spec: { id, project_id, version, content, created_at } }`. Unknown
+or foreign specs return 404; invalid spec IDs return 400. Upload responses still
+include the uploaded content. The client registry's field picker continues to
+use its dedicated usage-options endpoint.

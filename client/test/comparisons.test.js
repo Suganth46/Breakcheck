@@ -5,8 +5,8 @@ import { create } from "react-test-renderer";
 import { Comparisons, ComparisonReport } from "../src/Comparisons.jsx";
 
 const specs = [
-  { id: 2, version: "2.0" },
-  { id: 1, version: "1.0" },
+  { id: 2, project_id: 7, version: "2.0", created_at: "2026-12-02T00:00:00Z" },
+  { id: 1, project_id: 7, version: "1.0", created_at: "2026-12-01T00:00:00Z" },
 ];
 const comparison = {
   id: 9,
@@ -86,10 +86,13 @@ afterEach(async () => {
   delete globalThis.IS_REACT_ACT_ENVIRONMENT;
 });
 
-test("runs a directional comparison and displays both severities, affected app and owner", async () => {
+test("runs a comparison using metadata-only versions and displays impact", async () => {
   let saved = false;
   globalThis.fetch = async (url, options) => {
     assert.equal(options.headers.get("Authorization"), "Bearer token");
+    assert.ok(
+      ["/api/projects/7/specs", "/api/projects/7/comparisons"].includes(url),
+    );
     if (url.endsWith("/specs")) return Response.json({ specs });
     if (options.method === "POST") {
       assert.equal(url, "/api/projects/7/comparisons");

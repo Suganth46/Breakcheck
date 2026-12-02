@@ -33,7 +33,7 @@ export async function insertSpec(projectId, userId, version, content) {
 
 export async function findSpecsByProject(projectId, userId) {
   const result = await pool.query(
-    `SELECT s.id, s.project_id, s.version, s.content, s.created_at
+    `SELECT s.id, s.project_id, s.version, s.created_at
      FROM specs s JOIN projects p ON p.id = s.project_id
      WHERE p.id = $1 AND p.user_id = $2
      ORDER BY s.created_at DESC, s.id DESC`,
@@ -49,6 +49,16 @@ export async function findLatestSpec(projectId, userId) {
      WHERE p.id = $1 AND p.user_id = $2
      ORDER BY s.created_at DESC, s.id DESC LIMIT 1`,
     [projectId, userId],
+  );
+  return result.rows[0];
+}
+
+export async function findSpecById(projectId, userId, specId) {
+  const result = await pool.query(
+    `SELECT s.id, s.project_id, s.version, s.content, s.created_at
+     FROM specs s JOIN projects p ON p.id = s.project_id
+     WHERE p.id = $1 AND p.user_id = $2 AND s.id = $3`,
+    [projectId, userId, specId],
   );
   return result.rows[0];
 }
