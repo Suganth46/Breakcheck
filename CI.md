@@ -5,6 +5,10 @@ manually. Its **API compatibility** job runs only when the repository variable
 `BREAKCHECK_URL` is non-empty. It reads the proposed OpenAPI JSON or YAML, sends it to `/api/ci/check`, and
 prints affected apps, owners, contacts, and breaking changes in the job summary.
 It does not install or execute application code from the pull request.
+For pull requests, it also creates or updates one bot comment with the report;
+manual runs only write the job summary. The compatibility job grants
+`contents: read` for checkout and `pull-requests: write` only for maintaining
+that comment.
 
 When `BREAKCHECK_URL` is unset or empty, the job is skipped cleanly, including
 manual runs. This lets this repository accept PRs without a deployed service,

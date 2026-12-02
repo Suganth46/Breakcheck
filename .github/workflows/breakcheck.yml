@@ -7,9 +7,16 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: breakcheck-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   compatibility:
     name: API compatibility
+    permissions:
+      contents: read
+      pull-requests: write
     # Opt in with a repository variable; configured checks still fail closed.
     if: ${{ vars.BREAKCHECK_URL != '' }}
     runs-on: ubuntu-latest
@@ -44,4 +51,6 @@ jobs:
           BREAKCHECK_FAIL_ON: ${{ vars.BREAKCHECK_FAIL_ON || 'affected' }}
           BREAKCHECK_FROM: ${{ vars.BREAKCHECK_FROM }}
           BREAKCHECK_SPEC: candidate/${{ vars.BREAKCHECK_SPEC_PATH || 'openapi.json' }}
+          BREAKCHECK_GITHUB_TOKEN: ${{ github.token }}
+          BREAKCHECK_PR_NUMBER: ${{ github.event.pull_request.number }}
         run: node runner/scripts/check-api.mjs

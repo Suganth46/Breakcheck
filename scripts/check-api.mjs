@@ -65,6 +65,74 @@ export function renderSummary(report, decision) {
   return lines.join('\n') + '\n';
 }
 
+const pullRequestCommentMarker = '<!-- breakcheck-impact-report -->';
+
+export async function updatePullRequestComment(summary, env, fetchImpl = fetch) {
+  const pullNumber = env.BREAKCHECK_PR_NUMBER;
+  if (!pullNumber) return null;
+
+  const repository = env.GITHUB_REPOSITORY;
+  const token = env.BREAKCHECK_GITHUB_TOKEN;
+  if (!/^[1-9]\d*$/.test(pullNumber) || !Number.isSafeInteger(Number(pullNumber))) {
+    throw new Error('BREAKCHECK_PR_NUMBER must be a positive pull request number.');
+  }
+  if (!repository || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository)) {
+    throw new Error('GITHUB_REPOSITORY must identify the current repository.');
+  }
+  if (!token) throw new Error('BREAKCHECK_GITHUB_TOKEN is required to update the pull request comment.');
+
+  const [owner, name] = repository.split('/');
+  const commentsUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/issues/${pullNumber}/comments`;
+  const headers = {
+    Accept: 'application/vnd.github+json',
+    Authorization: `Bearer ${token}`,
+    'X-GitHub-Api-Version': '2022-11-28',
+  };
+  async function request(url, method, body) {
+    let response;
+    try {
+      response = await fetchImpl(url, {
+        method,
+        redirect: 'error',
+        signal: AbortSignal.timeout(30000),
+        headers: { ...headers, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+        ...(body ? { body: JSON.stringify(body) } : {}),
+      });
+    } catch {
+      throw new Error('Could not reach GitHub to update the pull request comment.');
+    }
+    if (!response.ok) {
+      throw new Error(`GitHub API comment request failed with HTTP ${response.status}.`);
+    }
+    if (method !== 'GET') return null;
+    try {
+      return await response.json();
+    } catch {
+      throw new Error('GitHub returned invalid pull request comment data.');
+    }
+  }
+
+  let existing;
+  for (let page = 1; ; page += 1) {
+    const comments = await request(`${commentsUrl}?per_page=100&page=${page}`, 'GET');
+    if (!Array.isArray(comments)) {
+      throw new Error('GitHub returned an invalid pull request comment list.');
+    }
+    existing = comments.find(comment =>
+      comment?.user?.login === 'github-actions[bot]'
+      && Number.isSafeInteger(comment.id) && comment.id > 0
+      && typeof comment.body === 'string'
+      && comment.body.includes(pullRequestCommentMarker));
+    if (existing || comments.length < 100) break;
+  }
+
+  const url = existing ? `${commentsUrl}/${existing.id}` : commentsUrl;
+  await request(url, existing ? 'PATCH' : 'POST', {
+    body: `${pullRequestCommentMarker}\n${summary}`,
+  });
+  return existing ? 'updated' : 'created';
+}
+
 export async function runCheck(env = process.env, args = []) {
   const key = env.BREAKCHECK_API_KEY;
   const redact = value => key ? value.split(key).join('[REDACTED]').split(escapeMarkdown(key)).join('[REDACTED]') : value;
@@ -117,13 +185,24 @@ export async function runCheck(env = process.env, args = []) {
     let report;
     try { report = await response.json(); } catch { invalidReport(); }
     const decision = evaluateReport(report, failOn);
-    await publish(renderSummary(report, decision));
+    const summary = renderSummary(report, decision);
+    await publish(summary);
+    if (env.BREAKCHECK_PR_NUMBER) {
+      await updatePullRequestComment(redact(summary), env);
+    }
     return decision.failed ? 1 : 0;
   } catch (error) {
     // Do not echo file contents, HTTP error bodies, URLs, or credentials.
     const message = ['ENOENT', 'EACCES', 'EISDIR'].includes(error.code) ? 'Could not read the candidate file or write the job summary.' : error.message;
-    try { await publish(`## BreakCheck\n\n**Check failed:** ${escapeMarkdown(message)}\n`); }
+    const summary = `## BreakCheck\n\n**Check failed:** ${escapeMarkdown(message)}\n`;
+    try { await publish(summary); }
     catch { console.error('BreakCheck failed to write the job summary.'); }
+    if (env.BREAKCHECK_PR_NUMBER) {
+      try { await updatePullRequestComment(redact(summary), env); }
+      catch (commentError) {
+        console.error(`BreakCheck could not update the pull request comment: ${commentError.message}`);
+      }
+    }
     return 2;
   }
 }

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
-import { evaluateReport, renderSummary } from './check-api.mjs';
+import { evaluateReport, renderSummary, updatePullRequestComment } from './check-api.mjs';
 
 function report(severity = 'breaking', clients = []) {
   return { result: { summary: { total: 1, breaking: severity === 'breaking' ? 1 : 0, safe: severity === 'safe' ? 1 : 0 }, changes: [
@@ -42,6 +42,37 @@ test('summary explains the policy and unmatched strict failures', () => {
   assert.match(defaultSummary, /not proof of compatibility/);
   const safe = report('safe');
   assert.match(renderSummary(safe, evaluateReport(safe, 'breaking')), /Passed: no breaking changes detected/);
+});
+test('pull request report comments are created once and updated on later runs', async () => {
+  const calls = [];
+  let comment;
+  const fetchMock = async (url, options) => {
+    calls.push({ url, options });
+    assert.equal(options.headers.Authorization, 'Bearer test-token');
+    if (options.method === 'GET') return Response.json(comment ? [comment] : []);
+    const body = JSON.parse(options.body).body;
+    assert.match(body, /<!-- breakcheck-impact-report -->/);
+    if (options.method === 'POST') {
+      comment = { id: 42, user: { login: 'github-actions[bot]' }, body };
+      return Response.json(comment, { status: 201 });
+    }
+    assert.equal(options.method, 'PATCH');
+    comment.body = body;
+    return Response.json(comment);
+  };
+  const env = {
+    GITHUB_REPOSITORY: 'owner/repo',
+    BREAKCHECK_PR_NUMBER: '23',
+    BREAKCHECK_GITHUB_TOKEN: 'test-token',
+  };
+
+  assert.equal(await updatePullRequestComment('First report', env, fetchMock), 'created');
+  assert.equal(await updatePullRequestComment('Updated report', env, fetchMock), 'updated');
+  assert.deepEqual(calls.map(({ options }) => options.method), [
+    'GET', 'POST', 'GET', 'PATCH',
+  ]);
+  assert.match(comment.body, /Updated report/);
+  assert.equal(new Set(calls.map(({ url }) => url.split('?')[0])).size, 2);
 });
 test('rejects missing impact arrays and inconsistent counts', () => {
   const invalid = report();
