@@ -4,7 +4,15 @@ import { pathToFileURL } from 'node:url';
 
 function invalidReport() { throw new Error('BreakCheck returned an invalid report.'); }
 
-export function evaluateReport(report) {
+function validatePolicy(failOn) {
+  if (!['affected', 'breaking'].includes(failOn)) {
+    throw new Error('fail-on must be affected or breaking.');
+  }
+  return failOn;
+}
+
+export function evaluateReport(report, failOn = 'affected') {
+  validatePolicy(failOn);
   const result = report?.result;
   if (!result || !Array.isArray(result.changes) || !result.summary) invalidReport();
   const counts = { total: result.changes.length, breaking: 0, safe: 0 };
@@ -23,7 +31,7 @@ export function evaluateReport(report) {
   for (const name of ['total', 'breaking', 'safe']) {
     if (result.summary[name] !== counts[name]) invalidReport();
   }
-  return { counts, clients: [...affected.values()], failed: affected.size > 0 };
+  return { counts, clients: [...affected.values()], failOn, failed: failOn === 'breaking' ? counts.breaking > 0 : affected.size > 0 };
 }
 
 function escapeMarkdown(value) {
@@ -32,27 +40,32 @@ function escapeMarkdown(value) {
 }
 
 export function renderSummary(report, decision) {
-  const lines = ['## BreakCheck', '', decision.failed
-    ? '**Failed: breaking changes affect registered apps.**'
-    : '**Passed: no breaking changes matched registered app usage.**', '',
-  `Changes: ${decision.counts.breaking} breaking, ${decision.counts.safe} safe.`, ''];
+  const strict = decision.failOn === 'breaking';
+  const outcome = strict
+    ? (decision.failed ? 'Failed: breaking changes detected.' : 'Passed: no breaking changes detected.')
+    : (decision.failed ? 'Failed: breaking changes affect registered apps.' : 'Passed: no breaking changes matched registered app usage.');
+  const lines = ['## BreakCheck', '', `**${outcome}**`, '',
+    `Policy (fail-on): **${decision.failOn}** — ${strict ? 'fail on any breaking change.' : 'fail on breaking changes affecting registered apps.'}`, '',
+    `Changes: ${decision.counts.breaking} breaking, ${decision.counts.safe} safe.`, ''];
   if (decision.counts.breaking && !decision.failed) {
     lines.push('Breaking changes exist without matched app usage. This is not proof of compatibility.', '');
   }
   if (decision.clients.length) {
     lines.push('### Affected apps', '', '| App | Owner | Contact |', '| --- | --- | --- |');
     for (const client of decision.clients) lines.push(`| ${escapeMarkdown(client.name)} | ${escapeMarkdown(client.owner_name)} | ${escapeMarkdown(client.owner_contact)} |`);
-    lines.push('', '### Breaking changes affecting apps', '');
+  }
+  if (decision.failed) {
+    lines.push('', strict ? '### Breaking changes' : '### Breaking changes affecting apps', '');
     for (const change of report.result.changes) {
-      if (change.severity === 'breaking' && change.affected_clients.length) {
-        lines.push(`- ${escapeMarkdown(change.method)} ${escapeMarkdown(change.path)}: ${escapeMarkdown(change.message)} (${change.affected_clients.map(client => escapeMarkdown(client.name)).join(', ')})`);
+      if (change.severity === 'breaking' && (strict || change.affected_clients.length)) {
+        lines.push(`- ${escapeMarkdown(change.method)} ${escapeMarkdown(change.path)}: ${escapeMarkdown(change.message)} (${change.affected_clients.map(client => escapeMarkdown(client.name)).join(', ') || 'No matched app usage'})`);
       }
     }
   }
   return lines.join('\n') + '\n';
 }
 
-export async function runCheck(env = process.env) {
+export async function runCheck(env = process.env, args = []) {
   const key = env.BREAKCHECK_API_KEY;
   const redact = value => key ? value.split(key).join('[REDACTED]').split(escapeMarkdown(key)).join('[REDACTED]') : value;
   async function publish(summary) {
@@ -61,6 +74,10 @@ export async function runCheck(env = process.env) {
     if (env.GITHUB_STEP_SUMMARY) await appendFile(env.GITHUB_STEP_SUMMARY, output);
   }
   try {
+    if (args.length && (args.length !== 2 || args[0] !== '--fail-on')) {
+      throw new Error('Usage: node scripts/check-api.mjs [--fail-on affected|breaking]');
+    }
+    const failOn = validatePolicy(args.length ? args[1] : (env.BREAKCHECK_FAIL_ON ?? 'affected'));
     if (!key || !/^bc_[a-f0-9]{64}$/.test(key)) throw new Error('Set BREAKCHECK_API_KEY to a project API key in GitHub Secrets.');
     if (!env.BREAKCHECK_URL) throw new Error('Set BREAKCHECK_URL to your deployed BreakCheck origin.');
     let url;
@@ -94,7 +111,7 @@ export async function runCheck(env = process.env) {
     if (!response.ok) throw new Error(`BreakCheck request failed with HTTP ${response.status}.`);
     let report;
     try { report = await response.json(); } catch { invalidReport(); }
-    const decision = evaluateReport(report);
+    const decision = evaluateReport(report, failOn);
     await publish(renderSummary(report, decision));
     return decision.failed ? 1 : 0;
   } catch (error) {
@@ -107,5 +124,5 @@ export async function runCheck(env = process.env) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  process.exitCode = await runCheck();
+  process.exitCode = await runCheck(process.env, process.argv.slice(2));
 }

@@ -18,6 +18,31 @@ test('fails only for breaking changes with affected clients', () => {
   assert.equal(evaluateReport(report('breaking')).failed, false);
   assert.equal(evaluateReport(report('safe')).failed, false);
 });
+test('strict policy fails every breaking change, including unmatched changes', () => {
+  for (const clients of [[], [client]]) {
+    assert.equal(evaluateReport(report('breaking', clients), 'breaking').failed, true);
+    assert.equal(evaluateReport(report('safe', clients), 'breaking').failed, false);
+  }
+  const empty = { result: { summary: { total: 0, breaking: 0, safe: 0 }, changes: [] } };
+  for (const policy of ['affected', 'breaking']) {
+    assert.equal(evaluateReport(empty, policy).failed, false);
+  }
+  for (const policy of ['', 'all', 'BREAKING', null]) {
+    assert.throws(() => evaluateReport(report(), policy), /fail-on must be affected or breaking/);
+  }
+});
+test('summary explains the policy and unmatched strict failures', () => {
+  const value = report();
+  const strict = renderSummary(value, evaluateReport(value, 'breaking'));
+  assert.match(strict, /Policy \(fail-on\): \*\*breaking\*\*/);
+  assert.match(strict, /Failed: breaking changes detected/);
+  assert.match(strict, /Field removed \(No matched app usage\)/);
+  const defaultSummary = renderSummary(value, evaluateReport(value));
+  assert.match(defaultSummary, /Policy \(fail-on\): \*\*affected\*\*/);
+  assert.match(defaultSummary, /not proof of compatibility/);
+  const safe = report('safe');
+  assert.match(renderSummary(safe, evaluateReport(safe, 'breaking')), /Passed: no breaking changes detected/);
+});
 test('rejects missing impact arrays and inconsistent counts', () => {
   const invalid = report();
   delete invalid.result.changes[0].affected_clients;
@@ -54,10 +79,10 @@ test('CLI uploads authenticated JSON and returns real exit codes with a summary'
   const spec = join(directory, 'spec.json');
   const summary = join(directory, 'summary.md');
   await writeFile(spec, JSON.stringify({ openapi: '3.0.3', paths: {} }));
-  const env = { ...process.env, BREAKCHECK_API_KEY: key, BREAKCHECK_URL: `http://127.0.0.1:${server.address().port}`, BREAKCHECK_SPEC: spec, BREAKCHECK_FROM: '7', GITHUB_STEP_SUMMARY: summary };
-  async function run(overrides = {}) {
+  const env = { ...process.env, BREAKCHECK_API_KEY: key, BREAKCHECK_URL: `http://127.0.0.1:${server.address().port}`, BREAKCHECK_SPEC: spec, BREAKCHECK_FROM: '7', BREAKCHECK_FAIL_ON: undefined, GITHUB_STEP_SUMMARY: summary };
+  async function run(overrides = {}, args = []) {
     return new Promise((resolve, reject) => {
-      const child = spawn(process.execPath, ['scripts/check-api.mjs'], { env: { ...env, ...overrides } });
+      const child = spawn(process.execPath, ['scripts/check-api.mjs', ...args], { env: { ...env, ...overrides } });
       let output = '';
       child.stdout.on('data', chunk => { output += chunk; });
       child.stderr.on('data', chunk => { output += chunk; });
@@ -68,10 +93,18 @@ test('CLI uploads authenticated JSON and returns real exit codes with a summary'
   try {
     assert.equal((await run()).code, 1);
     assert.match(await readFile(summary, 'utf8'), /Mobile/);
+    assert.equal((await run({ BREAKCHECK_FAIL_ON: 'breaking' })).code, 1);
     response = report('safe');
     assert.equal((await run()).code, 0);
+    assert.equal((await run({ BREAKCHECK_FAIL_ON: 'breaking' })).code, 0);
     response = report('breaking');
     assert.equal((await run()).code, 0);
+    const strict = await run({ BREAKCHECK_FAIL_ON: 'breaking' });
+    assert.equal(strict.code, 1);
+    assert.match(strict.output, /No matched app usage/);
+    assert.match(await readFile(summary, 'utf8'), /Policy \(fail-on\): \*\*breaking\*\*/);
+    assert.equal((await run({}, ['--fail-on', 'breaking'])).code, 1);
+    assert.equal((await run({ BREAKCHECK_FAIL_ON: 'breaking' }, ['--fail-on', 'affected'])).code, 0);
     response = report('breaking', [{ ...client, name: key }]);
     const reflected = await run();
     assert.equal(reflected.code, 1);
@@ -85,7 +118,14 @@ test('CLI uploads authenticated JSON and returns real exit codes with a summary'
     status = 200;
     response = { result: {} };
     assert.equal((await run()).code, 2);
+    assert.equal((await run({ BREAKCHECK_FAIL_ON: 'breaking' })).code, 2);
     const before = requests;
+    for (const policy of ['', 'all', 'BREAKING']) {
+      assert.equal((await run({ BREAKCHECK_FAIL_ON: policy })).code, 2);
+    }
+    for (const args of [['--fail-on'], ['--fail-on', 'all'], ['--unknown', 'breaking'], ['--fail-on', 'breaking', 'extra']]) {
+      assert.equal((await run({}, args)).code, 2);
+    }
     for (const content of [{ openapi: 'banana', paths: {} }, { swagger: '2.0', paths: {} }, { openapi: '3.2.0', paths: {} }]) {
       await writeFile(spec, JSON.stringify(content));
       const invalidVersion = await run();

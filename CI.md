@@ -18,6 +18,8 @@ It does not install or execute application code from the pull request.
    - Optional variable `BREAKCHECK_FROM`: the saved baseline spec ID. Without it,
      CI uses the project’s explicitly selected baseline. Select it on the project
      page with **Use as CI baseline**. A new upload does not change it.
+   - Optional variable `BREAKCHECK_FAIL_ON`: `affected` (default) or `breaking`.
+     Choose `breaking` to reject breaking changes even with no matched client usage.
 4. Keep `.github/workflows/breakcheck.yml`, `scripts/check-api.mjs`, and
    `server/src/services/openapi.mjs` on the base branch. To use this in a different
    API repository, copy all three files there with the same directory layout.
@@ -36,12 +38,23 @@ to commit directly to `main` does not imply enabling a rule that forbids it.
 
 ## Policy and exit codes
 
-- `0`: no breaking change matched registered client usage. Safe changes pass.
-  Unmatched breaking changes also pass, with an explicit warning in the summary;
-  this is not proof of compatibility. Keep the client registry complete.
-- `1`: at least one breaking change affects a registered client.
-- `2`: missing configuration, invalid spec/report, oversized request, auth error,
-  network timeout, redirect, or other check failure. Errors never pass silently.
+The `fail-on` policy controls which valid reports fail:
+
+| Policy | Failure condition |
+| --- | --- |
+| `affected` (default) | A breaking change affects a registered client. |
+| `breaking` | Any breaking change, including changes with no matched client usage. |
+
+Both policies pass safe-only reports and reports with no changes. With `affected`,
+unmatched breaking changes pass with a warning; this is not proof of compatibility.
+Keep the registry complete, or use `breaking` if registry coverage is uncertain.
+The job summary names the policy and lists the breaking changes that caused failure.
+The API still returns the same report; the script applies the policy locally.
+
+- `0`: the report passes the selected policy.
+- `1`: the report fails the selected policy.
+- `2`: missing configuration, invalid policy/spec/report, oversized request, auth
+  error, network timeout, redirect, or other check failure. Errors never pass silently.
 
 The check uses a 30-second request timeout and a five-minute job timeout. API keys
 are sent only to the configured HTTPS origin, never through redirects. Loopback
@@ -66,14 +79,22 @@ From the repository root with Node.js 22:
 node --test scripts/check-api.test.mjs
 ```
 
-Expected: four passing tests, including child-process checks of exit codes and
+Expected: six passing tests, including child-process checks of exit codes and
 HTTP upload/summary handling. To check your own spec, set `BREAKCHECK_API_KEY`,
 `BREAKCHECK_URL`, `BREAKCHECK_SPEC` (a local JSON path), and optionally
 `BREAKCHECK_FROM` in your environment, then run:
 
 ```sh
 node scripts/check-api.mjs
+# Strict mode, even when no registered client matches:
+node scripts/check-api.mjs --fail-on breaking
 ```
+
+Set `BREAKCHECK_FAIL_ON=breaking` as an alternative to the CLI option. The
+`--fail-on` argument takes precedence over the environment variable. Omitting
+both defaults to `affected`; invalid values (including an explicitly empty local
+value) exit with code 2 before an HTTP request. The workflow uses `affected` when
+the repository variable is unset or empty.
 
 `GITHUB_STEP_SUMMARY` is supplied by Actions; locally, the summary prints to the
 terminal. A missing key fails with exit code 2.
@@ -84,7 +105,9 @@ After deployment/configuration and enabling the required check, open a PR that
 removes a field registered to a client. Expect **API compatibility** to fail and
 the merge button to be blocked by the required check. Restore the field and
 rerun: expect success if no other changes affect clients. Check the job summary
-for the affected app and owner. Local script tests cannot verify GitHub branch
+for the affected app and owner. With `BREAKCHECK_FAIL_ON=breaking`, also remove
+a field with no registered usage: the check must fail and show that unmatched
+breaking change. Local script tests cannot verify GitHub branch
 rule enforcement; this must be checked in the configured repository.
 
 Candidate specs must use OpenAPI `3.0.x` or `3.1.x` (numeric patch version).

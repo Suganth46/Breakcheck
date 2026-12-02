@@ -39,6 +39,7 @@ jobs:
         env:
           BREAKCHECK_API_KEY: ${{ secrets.BREAKCHECK_API_KEY }}
           BREAKCHECK_URL: ${{ vars.BREAKCHECK_URL }}
+          BREAKCHECK_FAIL_ON: ${{ vars.BREAKCHECK_FAIL_ON || 'affected' }}
           BREAKCHECK_FROM: ${{ vars.BREAKCHECK_FROM }}
           BREAKCHECK_SPEC: candidate/${{ vars.BREAKCHECK_SPEC_PATH || 'openapi.json' }}
         run: node runner/scripts/check-api.mjs

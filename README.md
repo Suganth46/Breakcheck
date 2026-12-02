@@ -23,8 +23,9 @@ break registered clients.
 - Explicit project CI baselines that stay pinned when new specs are uploaded.
 - Revocable project API keys stored only as hashes.
 - CI checks that compare an incoming spec without saving a version or report.
-- GitHub Actions summaries listing affected apps and owners. The supplied policy
-  fails when a breaking change affects a registered client; setup is required.
+- GitHub Actions summaries listing affected apps and owners. The default policy
+  fails when a breaking change affects a registered client; optional strict mode
+  fails on any breaking change. Setup is required (see [CI.md](CI.md)).
 
 A rename is a removal plus an addition. In the included demo, `id` becomes
 `userId`: removing `id` is breaking, adding `userId` is safe, and the Mobile App
@@ -249,7 +250,8 @@ Saved reports preserve the registry snapshot from when they were created.
   statuses and media types share usage entries. Recursive picker expansion stops
   at repeated schema objects; selecting an object covers its descendants.
 - The default CI policy passes unmatched breaking changes while warning about
-  them. Fork/Dependabot runs without secrets fail closed; see the CI guide.
+  them; select `BREAKCHECK_FAIL_ON=breaking` to reject all breaking changes.
+  Fork/Dependabot runs without secrets fail closed; see the CI guide.
 - The project has local demo instructions, not a claim of production hardening or
   a completed AWS deployment.
 
