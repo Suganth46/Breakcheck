@@ -1,6 +1,9 @@
 import bcrypt from 'bcrypt';
 import { pool } from '../config/db.js';
 
+// Public dummy hash, not a credential; cost 12 matches registration.
+const dummyPasswordHash = '$2b$12$oRckXOOOXzA/kSU8hjdbxOhq1va4IiZwAu7MjiQHdgHvSRHfDBRDa';
+
 export async function authenticateUser(email, password) {
   const result = await pool.query(
     'SELECT id, name, email, password_hash, created_at FROM users WHERE email = $1',
@@ -8,7 +11,9 @@ export async function authenticateUser(email, password) {
   );
   const user = result.rows[0];
 
-  if (!user || !(await bcrypt.compare(password, user.password_hash))) {
+  const passwordMatches = await bcrypt.compare(password, user?.password_hash ?? dummyPasswordHash);
+
+  if (!user || !passwordMatches) {
     throw Object.assign(new Error('Invalid email or password'), {
       status: 401,
       expose: true,
