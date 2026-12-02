@@ -52,6 +52,7 @@ test('malformed, duplicate, cyclic, and non-JSON YAML values return a client err
     'openapi: 3.0.3\nopenapi: 3.1.0\npaths: {}',
     'openapi: 3.0.3\npaths: &paths\n  /users: *paths',
     'openapi: 3.0.3\npaths: {}\nexample: .nan',
+    'openapi: 3.0.3\npaths: {}\nexample: !!set\n  key: null',
   ]) {
     assert.throws(() => parseOpenApiInput(content), { status: 400, expose: true });
   }

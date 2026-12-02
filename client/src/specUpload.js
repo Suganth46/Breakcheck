@@ -11,8 +11,8 @@ export async function prepareSpecUpload(version, file) {
   if (file.size > maxBytes)
     throw new Error("The OpenAPI file must be 2 MB or smaller.");
   const fileType = (file.type ?? "").toLowerCase();
-  const isYaml = fileType === "application/yaml" || fileType === "text/yaml"
-    || (!fileType && /\.(?:yaml|yml)$/i.test(file.name ?? ""));
+  const isYaml = /\.(?:yaml|yml)$/i.test(file.name ?? "")
+    || fileType === "application/yaml" || fileType === "text/yaml";
   const text = await file.text();
   let content;
   if (isYaml) {

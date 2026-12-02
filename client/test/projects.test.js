@@ -90,6 +90,13 @@ test("upload validation preserves YAML text for server-side parsing", async () =
     await prepareSpecUpload(" 1.0 ", new File([yaml], "api.yml")),
     { version: "1.0", content: yaml },
   );
+  assert.deepEqual(
+    await prepareSpecUpload(
+      " 1.0 ",
+      new File([yaml], "api.yaml", { type: "application/octet-stream" }),
+    ),
+    { version: "1.0", content: yaml },
+  );
 });
 
 test("upload validation enforces both the file and complete UTF-8 request size", async () => {
