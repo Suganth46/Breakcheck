@@ -1,3 +1,4 @@
+import { validateOpenApi } from '../server/src/services/openapi.mjs';
 import { readFile, appendFile, stat } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 
@@ -74,11 +75,7 @@ export async function runCheck(env = process.env) {
     let content;
     try { content = JSON.parse(await readFile(env.BREAKCHECK_SPEC, 'utf8')); }
     catch { throw new Error('Candidate spec could not be read as JSON.'); }
-    if (!content || typeof content !== 'object' || Array.isArray(content)
-        || typeof content.openapi !== 'string' || !content.openapi.trim()
-        || !content.paths || typeof content.paths !== 'object' || Array.isArray(content.paths)) {
-      throw new Error('Candidate spec must contain an openapi string and a paths object.');
-    }
+    validateOpenApi(content);
     const body = { content };
     if (env.BREAKCHECK_FROM) {
       const from = Number(env.BREAKCHECK_FROM);

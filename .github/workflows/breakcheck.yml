@@ -20,7 +20,9 @@ jobs:
           ref: ${{ github.event.pull_request.base.sha || github.sha }}
           path: runner
           persist-credentials: false
-          sparse-checkout: scripts/check-api.mjs
+          sparse-checkout: |
+            scripts/check-api.mjs
+            server/src/services/openapi.mjs
           sparse-checkout-cone-mode: false
       - name: Check out proposed spec
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2

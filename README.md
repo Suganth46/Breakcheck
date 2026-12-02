@@ -14,7 +14,7 @@ break registered clients.
 
 ## Features
 
-- JWT sign-in, owner-scoped projects, and OpenAPI JSON uploads (2 MB request limit).
+- JWT sign-in, owner-scoped projects, and OpenAPI 3.0.x/3.1.x JSON uploads (2 MB request limit).
 - Breaking-change detection: removed endpoints or response fields, changed field
   types, new required inputs, and optional inputs made required.
 - Local `$ref` resolution, including recursive schemas, and nested field paths.

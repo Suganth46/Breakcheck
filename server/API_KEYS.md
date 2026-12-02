@@ -78,3 +78,8 @@ read-only CI behavior, baseline selection, and impact reports. For an HTTP check
 create a key, call `/api/ci/check` against an uploaded baseline (expect 200), revoke
 it, then repeat the call (expect 401). Verify the counts in `specs` and
 `comparisons` remain unchanged by both CI calls.
+
+Both spec uploads and CI checks accept only OpenAPI `3.0.x` or `3.1.x` with a
+numeric patch version. Swagger 2.0 and unknown versions return a clear 400 error.
+Saved comparisons require distinct `from` and `to` spec IDs; comparing the same
+ID returns 400. CI can still compare identical content against its baseline.

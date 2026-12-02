@@ -86,6 +86,13 @@ test('CLI uploads authenticated JSON and returns real exit codes with a summary'
     response = { result: {} };
     assert.equal((await run()).code, 2);
     const before = requests;
+    for (const content of [{ openapi: 'banana', paths: {} }, { swagger: '2.0', paths: {} }, { openapi: '3.2.0', paths: {} }]) {
+      await writeFile(spec, JSON.stringify(content));
+      const invalidVersion = await run();
+      assert.equal(invalidVersion.code, 2);
+      assert.match(invalidVersion.output, /OpenAPI 3/);
+    }
+    await writeFile(spec, JSON.stringify({ openapi: '3.0.3', paths: {} }));
     assert.equal((await run({ BREAKCHECK_API_KEY: '' })).code, 2);
     assert.equal((await run({ BREAKCHECK_FROM: 'invalid' })).code, 2);
     assert.equal((await run({ BREAKCHECK_URL: 'http://example.com' })).code, 2);

@@ -17,8 +17,9 @@ It does not install or execute application code from the pull request.
      the default is `openapi.json`. Use a normal file in the repository.
    - Optional variable `BREAKCHECK_FROM`: the saved baseline spec ID. Without it,
      the latest uploaded spec is the baseline. Pin an ID for reproducible checks.
-4. Keep `.github/workflows/breakcheck.yml` and `scripts/check-api.mjs` on the base
-   branch. To use this in a different API repository, copy both files there.
+4. Keep `.github/workflows/breakcheck.yml`, `scripts/check-api.mjs`, and
+   `server/src/services/openapi.mjs` on the base branch. To use this in a different
+   API repository, copy all three files there with the same directory layout.
    The first PR adding the workflow may fail until the trusted script exists
    on its base branch. This repository does not include a default API spec.
 5. Run the workflow once with valid configuration so its check is discoverable.
@@ -84,3 +85,7 @@ the merge button to be blocked by the required check. Restore the field and
 rerun: expect success if no other changes affect clients. Check the job summary
 for the affected app and owner. Local script tests cannot verify GitHub branch
 rule enforcement; this must be checked in the configured repository.
+
+Candidate specs must use OpenAPI `3.0.x` or `3.1.x` (numeric patch version).
+Swagger 2.0, other versions, and prerelease suffixes are rejected locally before
+an HTTP request. The server and CI script use the same validator.

@@ -9,6 +9,12 @@ export async function compareVersions(req, res) {
     });
   }
 
+  if (from === to) {
+    throw Object.assign(new Error('from and to must be different spec IDs'), {
+      status: 400, expose: true,
+    });
+  }
+
   const comparison = await createComparison(req.project.id, req.user.id, from, to);
   res.status(201).json({ comparison });
 }
