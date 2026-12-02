@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { getUsageOptions, createClient, deleteClient, getClient, listClients, updateClient } from '../controllers/clients.js';
+import { validateBody } from '../middleware/validateBody.js';
 
 export const clientsRouter = Router();
 clientsRouter.param('clientId', (req, res, next, value) => {
@@ -11,9 +12,15 @@ clientsRouter.param('clientId', (req, res, next, value) => {
   next();
 });
 
-clientsRouter.post('/', createClient);
+clientsRouter.post('/', validateBody({
+  properties: { name: 'string', owner_name: 'string', owner_contact: 'string', field_usage: 'array' },
+  required: ['name', 'owner_name', 'owner_contact'],
+}), createClient);
 clientsRouter.get('/', listClients);
 clientsRouter.get('/usage-options', getUsageOptions);
 clientsRouter.get('/:clientId', getClient);
-clientsRouter.put('/:clientId', updateClient);
+clientsRouter.put('/:clientId', validateBody({
+  properties: { name: 'string', owner_name: 'string', owner_contact: 'string', field_usage: 'array' },
+  required: ['name', 'owner_name', 'owner_contact', 'field_usage'],
+}), updateClient);
 clientsRouter.delete('/:clientId', deleteClient);

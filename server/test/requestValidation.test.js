@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import test from 'node:test';
+import bcrypt from 'bcrypt';
+
+process.env.DATABASE_URL = 'postgresql://localhost/breakcheck_unit_test';
+process.env.JWT_SECRET = 'test-secret-for-security-middleware';
+const { pool } = await import('../src/config/db.js');
+const { app } = await import('../src/app.js');
+
+test('security headers are set and failed login attempts are rate limited', async t => {
+  const query = t.mock.method(pool, 'query', async (_sql, values) => {
+    assert.deepEqual(values, ['missing@example.test']);
+    return { rows: [] };
+  });
+  const compare = t.mock.method(bcrypt, 'compare', async () => false);
+  const server = app.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  let response;
+  for (let attempt = 0; attempt < 11; attempt += 1) {
+    response = await fetch(`${origin}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'missing@example.test', password: 'wrong-password' }),
+    });
+    if (attempt === 0) {
+      assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
+      assert.ok(response.headers.has('content-security-policy'));
+      assert.equal(response.status, 401);
+    }
+  }
+  assert.equal(response.status, 429);
+  assert.equal(query.mock.callCount(), 10);
+  assert.equal(compare.mock.callCount(), 10);
+  assert.deepEqual(await response.json(), {
+    error: 'Too many authentication attempts. Please try again later.',
+  });
+});
+
+test('request body schemas reject missing and invalid field types', async () => {
+  const { validateBody } = await import('../src/middleware/validateBody.js');
+  for (const body of [null, [], {}, { content: null }, { content: [] }]) {
+    let error;
+    validateBody({ properties: { content: 'object' }, required: ['content'] })(
+      { body }, {}, value => { error = value; },
+    );
+    assert.equal(error.status, 400);
+  }
+
+  let called = false;
+  validateBody({ properties: { field_usage: 'array' }, required: ['field_usage'] })(
+    { body: { field_usage: [] } }, {}, error => {
+      assert.equal(error, undefined);
+      called = true;
+    },
+  );
+  assert.equal(called, true);
+});
