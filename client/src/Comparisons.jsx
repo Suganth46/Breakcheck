@@ -230,6 +230,7 @@ export function Comparisons({ project, token, specRevision }) {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [report, setReport] = useState(null);
+  const [notifications, setNotifications] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const versionName = (id) =>
@@ -253,13 +254,18 @@ export function Comparisons({ project, token, specRevision }) {
     }
     setBusy(true);
     setReport(null);
+    setNotifications(null);
     try {
-      const { comparison } = await apiRequest(`${path}/comparisons`, {
+      const {
+        comparison,
+        notifications: delivery,
+      } = await apiRequest(`${path}/comparisons`, {
         token,
         method: "POST",
         body: { from: Number(from), to: Number(to) },
       });
       setReport(comparison);
+      setNotifications(delivery ?? null);
       history.reload();
     } catch (error) {
       setError(error.message);
@@ -333,6 +339,25 @@ export function Comparisons({ project, token, specRevision }) {
               {error}
             </p>
           )}
+          {notifications?.status === "sent" && (
+            <p role="status">
+              The notification webhook accepted updates for{" "}
+              {notifications.owner_count} affected owner(s).
+            </p>
+          )}
+          {notifications?.status === "not_configured" && (
+            <p role="status">
+              No owner notifications were sent. Set{" "}
+              <code>BREAKCHECK_OWNER_WEBHOOK_URL</code> on the server to enable
+              delivery.
+            </p>
+          )}
+          {notifications?.status === "failed" && (
+            <p role="alert" className="error">
+              The comparison was saved, but owner notifications failed
+              ({notifications.reason}). Check the server configuration and logs.
+            </p>
+          )}
         </section>
         <section className="panel" aria-label="Comparison history">
           <h3>Comparison history</h3>
@@ -355,6 +380,7 @@ export function Comparisons({ project, token, specRevision }) {
                     aria-pressed={report?.id === item.id}
                     onClick={() => {
                       setReport(item);
+                      setNotifications(null);
                       setError("");
                     }}
                   >

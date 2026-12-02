@@ -139,6 +139,25 @@ test("same-version selection is blocked without a POST", async () => {
   assert.match(text(), /Choose two different spec versions/);
 });
 
+test("reports a webhook failure while keeping the saved comparison visible", async () => {
+  globalThis.fetch = async (url, options) => {
+    if (options.method === "POST") {
+      return Response.json(
+        { comparison, notifications: { status: "failed", reason: "timeout" } },
+        { status: 201 },
+      );
+    }
+    return Response.json(
+      url.endsWith("/specs") ? { specs } : { comparisons: [] },
+    );
+  };
+  await mount();
+  await choose();
+  await submit();
+  assert.match(text(), /comparison was saved, but owner notifications failed/);
+  assert.match(text(), /Response id was removed/);
+});
+
 test("history displays the saved snapshot without creating another comparison", async () => {
   globalThis.fetch = async (url, options) => {
     assert.notEqual(options.method, "POST");

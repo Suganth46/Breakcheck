@@ -75,6 +75,11 @@ and contacts, and lets you expand the matched usage. Comparison history opens
 saved snapshots; it does not recompute impact using today's registry. The impact
 map links each breaking change to affected apps and their owners. Use the
 severity filters to narrow both the map and change list.
+After a comparison, the dashboard reports whether the configured owner
+notification webhook accepted the event or whether notifications were not
+configured or failed. Configure `BREAKCHECK_OWNER_WEBHOOK_URL` on the server to
+enable delivery; the webhook receiver routes one notification per distinct
+owner contact in the event.
 
 For a demo, upload two specs with a `GET /users` response: version 1 has an
 integer `id` field and version 2 removes it and adds `GET /health`. Register a

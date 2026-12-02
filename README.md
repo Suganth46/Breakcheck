@@ -20,6 +20,7 @@ break registered clients.
 - Local `$ref` resolution, including recursive schemas, and nested field paths.
 - Client registry with owner details and field choices from the latest upload.
 - Comparison history with saved impact snapshots and breaking/safe change groups.
+- Optional HTTPS webhook notifications for affected owners after each comparison.
 - Explicit project CI baselines that stay pinned when new specs are uploaded.
 - Revocable project API keys stored only as hashes.
 - CI checks that compare an incoming spec without saving a version or report.
@@ -30,6 +31,22 @@ break registered clients.
 A rename is a removal plus an addition. In the included demo, `id` becomes
 `userId`: removing `id` is breaking, adding `userId` is safe, and the Mobile App
 that reads `id` is affected.
+
+## Owner notification webhook
+
+Set `BREAKCHECK_OWNER_WEBHOOK_URL` in the server environment to an HTTPS endpoint.
+When a saved comparison affects registered clients, BreakCheck sends one JSON
+event for that comparison. Its `owners` array has one entry per distinct
+`owner_contact`, with the affected clients and their breaking changes. The
+receiver should deliver one notification for each owner entry and can use the
+`Idempotency-Key` header to deduplicate retries. A successful 2xx response means
+the webhook accepted the event; downstream delivery is the receiver's
+responsibility.
+
+Owner names and contacts are already stored with each registered client; no
+database migration is required. With no webhook configured, comparisons still
+save and the API/UI report that notifications were not configured. Delivery
+failures are logged and surfaced without discarding the saved comparison.
 
 ## Architecture
 
@@ -45,6 +62,7 @@ flowchart LR
   Engine --> Reports[Breaking/safe changes + affected apps]
   Reports --> UI
   Reports --> CI
+  Reports -->|Optional HTTPS event| Webhook[Owner notification webhook]
 ```
 
 The backend uses Node.js ES modules and parameterized SQL with `pg`, without an
