@@ -58,4 +58,13 @@ test('request body schemas reject missing and invalid field types', async () => 
     },
   );
   assert.equal(called, true);
+
+  called = false;
+  validateBody({ properties: { content: ['object', 'string'] }, required: ['content'] })(
+    { body: { content: 'openapi: 3.0.3\npaths: {}' } }, {}, error => {
+      assert.equal(error, undefined);
+      called = true;
+    },
+  );
+  assert.equal(called, true);
 });

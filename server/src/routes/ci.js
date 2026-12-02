@@ -5,7 +5,7 @@ import { checkSpec } from '../services/ci.js';
 
 export const ciRouter = Router();
 ciRouter.post('/check', authenticateApiKey,
-  validateBody({ properties: { content: 'object', from: 'integer' }, required: ['content'] }),
+  validateBody({ properties: { content: ['object', 'string'], from: 'integer' }, required: ['content'] }),
   async (req, res) => {
     res.set('Cache-Control', 'no-store');
     res.json(await checkSpec(req.apiKey, req.body));

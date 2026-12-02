@@ -1,5 +1,5 @@
 import { pool } from '../config/db.js';
-import { validateOpenApi } from './openapi.js';
+import { parseOpenApiInput } from './parseOpenApiInput.js';
 import { compareSpecs } from './compareSpecs.js';
 import { addImpactReport } from './impactReport.js';
 import { findClients } from './clients.js';
@@ -9,7 +9,7 @@ export async function checkSpec(apiKey, body) {
   if (from !== undefined && (!Number.isInteger(from) || from < 1 || from > 2147483647)) {
     throw Object.assign(new Error('from must be a positive integer spec ID'), { status: 400, expose: true });
   }
-  const candidate = validateOpenApi(content);
+  const candidate = parseOpenApiInput(content);
   const result = await pool.query(
     `SELECT s.id, s.version, s.content FROM specs s
      JOIN projects p ON p.id = s.project_id

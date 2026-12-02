@@ -37,6 +37,8 @@ The JSON request is:
 }
 ```
 
+`content` may also be a YAML string; both forms use the same OpenAPI validation.
+
 `from` is an optional saved spec ID in the key's project. If omitted, the
 project’s selected `baseline_spec_id` is used. There is no latest-upload fallback.
 If no baseline has been selected, the check returns 404 with instructions to

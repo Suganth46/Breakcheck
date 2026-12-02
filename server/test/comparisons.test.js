@@ -16,7 +16,12 @@ test('same-spec comparison returns 400 without accessing the database', async t 
 
 test('uploads and CI reject unsupported OpenAPI versions before database access', async t => {
   const query = t.mock.method(pool, 'query', async () => { throw new Error('Unexpected database call'); });
-  for (const content of [{ openapi: 'banana', paths: {} }, { swagger: '2.0', paths: {} }, { openapi: '3.2.0', paths: {} }]) {
+  for (const content of [
+    { openapi: 'banana', paths: {} },
+    { swagger: '2.0', paths: {} },
+    { openapi: '3.2.0', paths: {} },
+    'openapi: 3.2.0\npaths: {}',
+  ]) {
     const req = { body: { version: '1.0', content }, project: { id: 7 }, user: { id: 8 } };
     await assert.rejects(uploadSpec(req, {}), { status: 400, expose: true });
     await assert.rejects(checkSpec({ project_id: 7, user_id: 8 }, { content }), { status: 400, expose: true });

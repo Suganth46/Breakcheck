@@ -13,7 +13,7 @@ projectsRouter.use(authenticate);
 projectsRouter.post('/', validateBody({ properties: { name: 'string' }, required: ['name'] }), createProject);
 projectsRouter.get('/', listProjects);
 projectsRouter.post('/:id/specs', requireOwnedProject,
-  validateBody({ properties: { version: 'string', content: 'object' }, required: ['version', 'content'] }), uploadSpec);
+  validateBody({ properties: { version: 'string', content: ['object', 'string'] }, required: ['version', 'content'] }), uploadSpec);
 projectsRouter.get('/:id/specs', requireOwnedProject, listSpecs);
 projectsRouter.get('/:id/specs/:specId', requireOwnedProject, getSpec);
 projectsRouter.post('/:id/comparisons', requireOwnedProject,

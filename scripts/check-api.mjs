@@ -87,12 +87,17 @@ export async function runCheck(env = process.env, args = []) {
         || (url.protocol !== 'https:' && !(url.protocol === 'http:' && local))) {
       throw new Error('BREAKCHECK_URL must be an HTTPS origin (HTTP is allowed only on loopback for local testing).');
     }
-    if (!env.BREAKCHECK_SPEC) throw new Error('Set BREAKCHECK_SPEC to the candidate OpenAPI JSON file.');
+    if (!env.BREAKCHECK_SPEC) throw new Error('Set BREAKCHECK_SPEC to the candidate OpenAPI JSON or YAML file.');
     if ((await stat(env.BREAKCHECK_SPEC)).size > 2 * 1024 * 1024) throw new Error('Candidate spec exceeds 2 MB.');
     let content;
-    try { content = JSON.parse(await readFile(env.BREAKCHECK_SPEC, 'utf8')); }
-    catch { throw new Error('Candidate spec could not be read as JSON.'); }
-    validateOpenApi(content);
+    const source = await readFile(env.BREAKCHECK_SPEC, 'utf8');
+    if (/\.(?:yaml|yml)$/i.test(env.BREAKCHECK_SPEC)) {
+      content = source;
+    } else {
+      try { content = JSON.parse(source); }
+      catch { throw new Error('Candidate spec could not be read as JSON.'); }
+      validateOpenApi(content);
+    }
     const body = { content };
     if (env.BREAKCHECK_FROM) {
       const from = Number(env.BREAKCHECK_FROM);

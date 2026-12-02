@@ -34,12 +34,13 @@ must route `/api` to the backend and serve `index.html` for client routes.
 ## Projects and spec versions
 
 After signing in, create a project and select its name. On `/projects/:id`,
-enter a version and choose an OpenAPI JSON file, then select **Upload spec**.
+enter a version and choose an OpenAPI JSON or YAML file, then select **Upload spec**.
 A successful upload appears in the version list and clears the form. Reusing
 a version shows an error and preserves the selected file for correction.
 The entire JSON request, including the version wrapper, must fit within 2 MB.
 
-Try a file containing `{"openapi":"3.0.3","paths":{}}` with version `1.0.0`.
+Try a JSON file containing `{"openapi":"3.0.3","paths":{}}` or a YAML file
+containing `openapi: "3.0.3"` and `paths: {}` with version `1.0.0`.
 Expected result: **Version 1.0.0 uploaded.** and `1.0.0` in the version list.
 Lists show loading, empty, and retryable error states. Projects outside the
 signed-in account are unavailable; the API also enforces ownership.

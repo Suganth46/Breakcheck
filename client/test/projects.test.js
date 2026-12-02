@@ -9,8 +9,10 @@ import { Projects, SpecVersions } from "../src/Projects.jsx";
 import { prepareSpecUpload } from "../src/specUpload.js";
 
 const spec = { openapi: "3.0.3", paths: {} };
-const file = (text = JSON.stringify(spec)) =>
-  new File([text], "api.json", { type: "application/json" });
+const file = (text = JSON.stringify(spec), name = "api.json") =>
+  new File([text], name, {
+    type: name.endsWith(".json") ? "application/json" : "application/yaml",
+  });
 const project = {
   id: 7,
   name: "Payments API",
@@ -68,6 +70,28 @@ test("upload validation rejects missing files, invalid JSON and invalid OpenAPI"
   });
 });
 
+test("upload validation preserves YAML text for server-side parsing", async () => {
+  const yaml = 'openapi: "3.0.3"\npaths: {}\n';
+  assert.deepEqual(await prepareSpecUpload(" 1.0 ", file(yaml, "api.yaml")), {
+    version: "1.0",
+    content: yaml,
+  });
+  assert.deepEqual(await prepareSpecUpload(" 1.0 ", file(yaml, "api.yml")), {
+    version: "1.0",
+    content: yaml,
+  });
+  for (const type of ["application/yaml", "text/yaml"]) {
+    assert.deepEqual(
+      await prepareSpecUpload(" 1.0 ", new File([yaml], "api", { type })),
+      { version: "1.0", content: yaml },
+    );
+  }
+  assert.deepEqual(
+    await prepareSpecUpload(" 1.0 ", new File([yaml], "api.yml")),
+    { version: "1.0", content: yaml },
+  );
+});
+
 test("upload validation enforces both the file and complete UTF-8 request size", async () => {
   await assert.rejects(
     prepareSpecUpload("1", { size: 2097153 }),
@@ -115,6 +139,29 @@ test("upload sends parsed JSON with the JWT, refreshes versions and resets the f
   assert.match(text(), /Version 1.0.0 uploaded/);
   assert.doesNotMatch(text(), /No versions uploaded/);
   assert.equal(root.root.findByProps({ name: "version" }).props.value, "");
+});
+
+test("upload sends YAML text and offers YAML file types", async () => {
+  const yaml = 'openapi: "3.0.3"\npaths: {}\n';
+  let uploaded = false;
+  globalThis.fetch = async (url, options) => {
+    if (options.method === "POST") {
+      assert.deepEqual(JSON.parse(options.body), {
+        version: "1.0.0",
+        content: yaml,
+      });
+      uploaded = true;
+      return Response.json({ spec: { version: "1.0.0" } }, { status: 201 });
+    }
+    return Response.json({ specs: [] });
+  };
+  await mountSpecs();
+  const uploadInput = root.root.findByProps({ name: "spec" });
+  assert.match(uploadInput.props.accept, /\.yaml/);
+  await fillUpload("1.0.0", file(yaml, "api.yaml"));
+  await submit();
+  assert.equal(uploaded, true);
+  assert.match(text(), /Version 1.0.0 uploaded/);
 });
 
 test("duplicate versions keep the selected inputs and show the server error", async () => {

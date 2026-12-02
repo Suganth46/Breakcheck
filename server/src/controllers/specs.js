@@ -1,4 +1,4 @@
-import { validateOpenApi } from '../services/openapi.js';
+import { parseOpenApiInput } from '../services/parseOpenApiInput.js';
 import { renameSpec, removeSpec, findSpecById, findSpecsByProject, insertSpec } from '../services/specs.js';
 
 export async function uploadSpec(req, res) {
@@ -13,7 +13,7 @@ export async function uploadSpec(req, res) {
   }
 
   const spec = await insertSpec(
-    req.project.id, req.user.id, version.trim(), validateOpenApi(content),
+    req.project.id, req.user.id, version.trim(), parseOpenApiInput(content),
   );
   res.status(201).json({ spec });
 }

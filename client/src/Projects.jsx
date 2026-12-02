@@ -266,7 +266,7 @@ export function SpecVersions({ project, token, onUploaded }) {
       <div className="page-heading">
         <p className="eyebrow">API project</p>
         <h1>{project.name}</h1>
-        <p>Upload an OpenAPI JSON file for each version of your API.</p>
+        <p>Upload an OpenAPI JSON or YAML file for each version of your API.</p>
       </div>
       <div className="dashboard-grid">
         <section className="panel" aria-labelledby="versions-heading">
@@ -358,12 +358,12 @@ export function SpecVersions({ project, token, onUploaded }) {
               />
             </label>
             <label>
-              OpenAPI JSON file
+              OpenAPI JSON or YAML file
               <input
                 key={fileKey}
                 name="spec"
                 type="file"
-                accept=".json,application/json"
+                accept=".json,.yaml,.yml,application/json,application/yaml,text/yaml"
                 onChange={(event) => setFile(event.target.files?.[0] ?? null)}
                 required
                 disabled={busy}
@@ -371,7 +371,7 @@ export function SpecVersions({ project, token, onUploaded }) {
               />
             </label>
             <p className="help" id="upload-help">
-              JSON only. Maximum request size: 2 MB, including the version.
+              Maximum request size: 2 MB, including the version.
             </p>
             {error && (
               <p role="alert" className="error">

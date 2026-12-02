@@ -59,7 +59,7 @@ test('job summary contains owners and escapes untrusted Markdown', () => {
   assert.ok(summary.includes('&lt;script&gt;\\|\\[link\\]\\(bad\\) hello'));
 });
 
-test('CLI uploads authenticated JSON and returns real exit codes with a summary', async () => {
+test('CLI uploads authenticated JSON and YAML and returns real exit codes with a summary', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'breakcheck-ci-'));
   const key = 'bc_' + 'a'.repeat(64);
   let status = 200;
@@ -71,14 +71,23 @@ test('CLI uploads authenticated JSON and returns real exit codes with a summary'
     assert.equal(req.headers.authorization, `Bearer ${key}`);
     let input = '';
     for await (const chunk of req) input += chunk;
-    assert.deepEqual(JSON.parse(input), { from: 7, content: { openapi: '3.0.3', paths: {} } });
+    const body = JSON.parse(input);
+    assert.equal(body.from, 7);
+    if (typeof body.content === 'string') {
+      assert.equal(body.content, yamlContent);
+    } else {
+      assert.deepEqual(body.content, { openapi: '3.0.3', paths: {} });
+    }
     res.writeHead(status, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify(response));
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const spec = join(directory, 'spec.json');
+  const yamlSpec = join(directory, 'spec.yaml');
+  const yamlContent = 'openapi: "3.0.3"\npaths: {}\n';
   const summary = join(directory, 'summary.md');
   await writeFile(spec, JSON.stringify({ openapi: '3.0.3', paths: {} }));
+  await writeFile(yamlSpec, yamlContent);
   const env = { ...process.env, BREAKCHECK_API_KEY: key, BREAKCHECK_URL: `http://127.0.0.1:${server.address().port}`, BREAKCHECK_SPEC: spec, BREAKCHECK_FROM: '7', BREAKCHECK_FAIL_ON: undefined, GITHUB_STEP_SUMMARY: summary };
   async function run(overrides = {}, args = []) {
     return new Promise((resolve, reject) => {
@@ -110,6 +119,10 @@ test('CLI uploads authenticated JSON and returns real exit codes with a summary'
     assert.equal(reflected.code, 1);
     assert.ok(!reflected.output.includes(key));
     assert.ok(!reflected.output.includes(key.replace('_', '\\_')));
+    response = report('breaking', [client]);
+    const yamlResult = await run({ BREAKCHECK_SPEC: yamlSpec });
+    assert.equal(yamlResult.code, 1);
+    assert.match(yamlResult.output, /Field removed/);
     status = 401;
     response = { error: key };
     const unauthorized = await run();

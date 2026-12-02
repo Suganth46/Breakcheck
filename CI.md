@@ -2,7 +2,7 @@
 
 The `BreakCheck` workflow is triggered on pull requests and can also be started
 manually. Its **API compatibility** job runs only when the repository variable
-`BREAKCHECK_URL` is non-empty. It reads the proposed OpenAPI JSON, sends it to `/api/ci/check`, and
+`BREAKCHECK_URL` is non-empty. It reads the proposed OpenAPI JSON or YAML, sends it to `/api/ci/check`, and
 prints affected apps, owners, contacts, and breaking changes in the job summary.
 It does not install or execute application code from the pull request.
 
@@ -25,8 +25,9 @@ compatibility even if its status is required by branch protection.
 3. Under **Settings → Secrets and variables → Actions**, set:
    - Secret `BREAKCHECK_API_KEY`: the returned project key.
    - Variable `BREAKCHECK_URL`: the HTTPS origin, such as `https://breakcheck.example.com`.
-   - Variable `BREAKCHECK_SPEC_PATH`: the repository-relative OpenAPI JSON path;
-     the default is `openapi.json`. Use a normal file in the repository.
+   - Variable `BREAKCHECK_SPEC_PATH`: the repository-relative OpenAPI JSON or YAML path;
+     use a `.yaml` or `.yml` extension for YAML. The default is `openapi.json`.
+     Use a normal file in the repository.
    - Optional variable `BREAKCHECK_FROM`: the saved baseline spec ID. Without it,
      CI uses the project’s explicitly selected baseline. Select it on the project
      page with **Use as CI baseline**. A new upload does not change it.
@@ -91,9 +92,9 @@ From the repository root with Node.js 22:
 node --test scripts/check-api.test.mjs
 ```
 
-Expected: six passing tests, including child-process checks of exit codes and
+Expected: seven passing tests, including child-process checks of exit codes and
 HTTP upload/summary handling. To check your own spec, set `BREAKCHECK_API_KEY`,
-`BREAKCHECK_URL`, `BREAKCHECK_SPEC` (a local JSON path), and optionally
+`BREAKCHECK_URL`, `BREAKCHECK_SPEC` (a local JSON or YAML path), and optionally
 `BREAKCHECK_FROM` in your environment, then run:
 
 ```sh
