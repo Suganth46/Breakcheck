@@ -100,3 +100,36 @@ A failed update preserves the displayed baseline and shows an error. Projects
 without a selected baseline must choose one before CI checks that omit `from`.
 Explicit `from` IDs still override the default; manual dashboard comparisons keep
 their own From/To choices. The client registry picker still uses the latest upload.
+
+## Rename and delete
+
+Project cards and the project detail page offer **Rename** and **Delete**.
+Each spec version has the same actions. Saving a new name asks for confirmation;
+Cancel leaves the existing label unchanged. Version labels must be unique within
+a project. Renaming changes only the label, not the spec content or IDs.
+
+Deletion asks for confirmation and explains the records that will be removed:
+
+- Deleting a project removes its versions, comparisons, clients, field usage,
+  and API keys, then returns to the project list.
+- Deleting a version removes comparisons involving it and clears the CI baseline
+  if it points to that version. Other specs, clients, usage, and keys remain.
+  CI then needs a new baseline or an explicit `from` ID.
+
+The comparison panel and field picker refresh after a version changes; removed
+reports are no longer displayed. Failed mutations keep the resource visible
+and display an error. These actions cannot be undone.
+
+Owner-authenticated routes:
+
+| Route | Request | Success |
+| --- | --- | --- |
+| `PATCH /api/projects/:id` | `{ "name": "New name" }` | 200 `{ project }` |
+| `DELETE /api/projects/:id` | No body | 204 |
+| `PATCH /api/projects/:id/specs/:specId` | `{ "version": "1.0.1" }` | 200 `{ spec }` metadata |
+| `DELETE /api/projects/:id/specs/:specId` | No body | 204 |
+
+Invalid labels/IDs return 400; unknown or foreign resources return 404;
+a conflicting version label returns 409. All queries scope mutations to the
+JWT owner and, for specs, the specified project. Existing schema foreign keys
+handle deletion; this feature needs no new migration.

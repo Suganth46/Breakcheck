@@ -569,3 +569,16 @@ summary {
   display: block;
   margin-top: 12px;
 }
+.resource-actions {
+  margin: 16px 0;
+}
+.action-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+.danger {
+  color: #a32130;
+  border-color: #dba3aa;
+}

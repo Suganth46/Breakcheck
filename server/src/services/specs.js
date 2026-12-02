@@ -62,3 +62,30 @@ export async function findSpecById(projectId, userId, specId) {
   );
   return result.rows[0];
 }
+
+export async function renameSpec(projectId, userId, specId, version) {
+  try {
+    const result = await pool.query(
+      `UPDATE specs s SET version = $4 FROM projects p
+       WHERE s.project_id = p.id AND p.id = $1 AND p.user_id = $2 AND s.id = $3
+       RETURNING s.id, s.project_id, s.version, s.created_at`,
+      [projectId, userId, specId, version],
+    );
+    if (!result.rows[0]) throw Object.assign(new Error('Not Found'), { status: 404 });
+    return result.rows[0];
+  } catch (error) {
+    if (error.code === '23505' && error.constraint === 'specs_project_id_version_key') {
+      throw Object.assign(new Error('Version already exists in this project'), { status: 409, expose: true });
+    }
+    throw error;
+  }
+}
+
+export async function removeSpec(projectId, userId, specId) {
+  const result = await pool.query(
+    `DELETE FROM specs s USING projects p
+     WHERE s.project_id = p.id AND p.id = $1 AND p.user_id = $2 AND s.id = $3 RETURNING s.id`,
+    [projectId, userId, specId],
+  );
+  if (!result.rows[0]) throw Object.assign(new Error('Not Found'), { status: 404 });
+}

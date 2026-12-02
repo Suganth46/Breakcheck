@@ -1,9 +1,9 @@
 import { issueKey, revokeKey } from '../controllers/apiKeys.js';
 import { Router } from 'express';
-import { updateBaseline, createProject, listProjects } from '../controllers/projects.js';
+import { updateProject, deleteProject, updateBaseline, createProject, listProjects } from '../controllers/projects.js';
 import { authenticate } from '../middleware/auth.js';
 import { requireOwnedProject } from '../middleware/project.js';
-import { getSpec, listSpecs, uploadSpec } from '../controllers/specs.js';
+import { updateSpec, deleteSpec, getSpec, listSpecs, uploadSpec } from '../controllers/specs.js';
 import { compareVersions, listComparisons } from '../controllers/comparisons.js';
 import { clientsRouter } from './clients.js';
 
@@ -22,3 +22,8 @@ projectsRouter.post('/:id/keys', requireOwnedProject, issueKey);
 projectsRouter.delete('/:id/keys', requireOwnedProject, revokeKey);
 
 projectsRouter.put('/:id/baseline', requireOwnedProject, updateBaseline);
+
+projectsRouter.patch('/:id', requireOwnedProject, updateProject);
+projectsRouter.delete('/:id', requireOwnedProject, deleteProject);
+projectsRouter.patch('/:id/specs/:specId', requireOwnedProject, updateSpec);
+projectsRouter.delete('/:id/specs/:specId', requireOwnedProject, deleteSpec);

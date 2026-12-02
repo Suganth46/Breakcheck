@@ -46,3 +46,18 @@ export async function setProjectBaseline(projectId, userId, specId) {
     throw error;
   }
 }
+
+export async function renameProject(projectId, userId, name) {
+  const result = await pool.query(
+    `UPDATE projects SET name = $3 WHERE id = $1 AND user_id = $2
+     RETURNING id, user_id, name, baseline_spec_id, created_at`,
+    [projectId, userId, name],
+  );
+  if (!result.rows[0]) throw Object.assign(new Error('Not Found'), { status: 404 });
+  return result.rows[0];
+}
+
+export async function removeProject(projectId, userId) {
+  const result = await pool.query('DELETE FROM projects WHERE id = $1 AND user_id = $2 RETURNING id', [projectId, userId]);
+  if (!result.rows[0]) throw Object.assign(new Error('Not Found'), { status: 404 });
+}

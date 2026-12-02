@@ -1,0 +1,130 @@
+import React, { useState } from "react";
+import { apiRequest } from "./api";
+
+export function ResourceActions({
+  kind,
+  value,
+  path,
+  field,
+  token,
+  onChanged,
+  onDeleted,
+  deleteMessage,
+}) {
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(value);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function rename(event) {
+    event.preventDefault();
+    if (busy) return;
+    const trimmed = name.trim();
+    if (!trimmed) {
+      setError("Enter a name.");
+      return;
+    }
+    if (!window.confirm(`Rename ${kind} "${value}" to "${trimmed}"?`)) return;
+    setBusy(true);
+    setError("");
+    try {
+      await apiRequest(path, {
+        token,
+        method: "PATCH",
+        body: { [field]: trimmed },
+      });
+      setEditing(false);
+      onChanged();
+    } catch (error) {
+      setError(error.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove() {
+    if (
+      busy ||
+      !window.confirm(
+        `Delete ${kind} "${value}"? ${deleteMessage} This cannot be undone.`,
+      )
+    )
+      return;
+    setBusy(true);
+    setError("");
+    try {
+      await apiRequest(path, { token, method: "DELETE" });
+      onDeleted();
+    } catch (error) {
+      setError(error.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="resource-actions">
+      {editing ? (
+        <form onSubmit={rename}>
+          <label>
+            New {kind} name
+            <input
+              name={field}
+              value={name}
+              required
+              maxLength={100}
+              disabled={busy}
+              onChange={(event) => setName(event.target.value)}
+            />
+          </label>
+          <div className="action-buttons">
+            <button className="secondary" disabled={busy}>
+              Save name
+            </button>
+            <button
+              type="button"
+              className="secondary"
+              disabled={busy}
+              onClick={() => {
+                setEditing(false);
+                setError("");
+              }}
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      ) : (
+        <div className="action-buttons">
+          <button
+            type="button"
+            className="secondary"
+            disabled={busy}
+            aria-label={`Rename ${kind} ${value}`}
+            onClick={() => {
+              setName(value);
+              setEditing(true);
+              setError("");
+            }}
+          >
+            Rename
+          </button>
+          <button
+            type="button"
+            className="secondary danger"
+            disabled={busy}
+            aria-label={`Delete ${kind} ${value}`}
+            onClick={remove}
+          >
+            {busy ? "Deleting…" : "Delete"}
+          </button>
+        </div>
+      )}
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}

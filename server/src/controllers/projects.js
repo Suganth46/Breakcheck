@@ -1,4 +1,4 @@
-import { setProjectBaseline, findProjectsByUser, insertProject } from '../services/projects.js';
+import { renameProject, removeProject, setProjectBaseline, findProjectsByUser, insertProject } from '../services/projects.js';
 
 export async function createProject(req, res) {
   const { name } = req.body ?? {};
@@ -26,4 +26,18 @@ export async function updateBaseline(req, res) {
   }
   const project = await setProjectBaseline(req.project.id, req.user.id, specId);
   res.json({ project });
+}
+
+export async function updateProject(req, res) {
+  const { name } = req.body ?? {};
+  if (typeof name !== 'string' || !name.trim() || name.trim().length > 100 || name.includes('\u0000')) {
+    throw Object.assign(new Error('Project name must contain 1 to 100 characters without null characters'), { status: 400, expose: true });
+  }
+  const project = await renameProject(req.project.id, req.user.id, name.trim());
+  res.json({ project });
+}
+
+export async function deleteProject(req, res) {
+  await removeProject(req.project.id, req.user.id);
+  res.status(204).end();
 }
