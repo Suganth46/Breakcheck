@@ -1,0 +1,178 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { randomBytes } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { once } from 'node:events';
+import pg from 'pg';
+
+// Never fall back to the application's DATABASE_URL or a local .env file.
+const databaseUrl = process.env.TEST_DATABASE_URL;
+if (!databaseUrl) throw new Error('TEST_DATABASE_URL is required; use a disposable PostgreSQL test database.');
+
+test('API and SQL work against PostgreSQL', { timeout: 60000 }, async t => {
+  const schema = `breakcheck_test_${randomBytes(12).toString('hex')}`;
+  const identifier = pg.escapeIdentifier(schema);
+  const admin = new pg.Client({ connectionString: databaseUrl, connectionTimeoutMillis: 3000 });
+  let pool;
+  let server;
+  let created = false;
+  try {
+    await admin.connect();
+    // Identifiers cannot be SQL parameters. This name is generated and quoted.
+    await admin.query(`CREATE SCHEMA ${identifier}`);
+    created = true;
+    const url = new URL(databaseUrl);
+    url.searchParams.set('options', `-c search_path=${schema}`);
+    process.env.DATABASE_URL = url.toString();
+    process.env.JWT_SECRET = randomBytes(32).toString('hex');
+    ({ pool } = await import('../../src/config/db.js'));
+    await pool.query(await readFile(new URL('../../schema.sql', import.meta.url), 'utf8'));
+    const { app } = await import('../../src/app.js');
+    server = app.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const origin = `http://127.0.0.1:${server.address().port}`;
+    async function request(method, path, token, body, expected = 200) {
+      const response = await fetch(origin + path, {
+        method,
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+      const result = response.status === 204 ? null : await response.json();
+      assert.equal(response.status, expected, `${method} ${path}: ${JSON.stringify(result)}`);
+      return result;
+    }
+    const specs = await Promise.all([1, 2].map(async version => JSON.parse(
+      await readFile(new URL(`../../../samples/users-v${version}.json`, import.meta.url), 'utf8'),
+    )));
+    const password = randomBytes(16).toString('hex');
+    const usage = field => ({ method: 'GET', path: '/users/{id}', location: 'response', field });
+    const details = { name: 'Mobile', owner_name: 'Alex', owner_contact: 'alex@example.test', field_usage: [usage('id')] };
+    let alice, bob, project, otherProject, from, to, otherSpec, client, comparison, key;
+    let base;
+
+    await t.test('register/login persist users and enforce unique email', async () => {
+      for (const name of ['Alice', 'Bob']) {
+        const email = `${name.toLowerCase()}@example.test`;
+        const { user } = await request('POST', '/api/auth/register', null, { name, email, password }, 201);
+        assert.equal(user.email, email);
+        assert.equal(user.password_hash, undefined);
+        const login = await request('POST', '/api/auth/login', null, { email, password });
+        assert.equal(login.user.id, user.id);
+        if (name === 'Alice') alice = login; else bob = login;
+      }
+      await request('POST', '/api/auth/register', null, { name: 'Duplicate', email: 'ALICE@example.test', password }, 409);
+      await request('POST', '/api/auth/login', null, { email: 'alice@example.test', password: 'wrong-password' }, 401);
+      const { rows } = await pool.query('SELECT password_hash FROM users WHERE id = $1', [alice.user.id]);
+      assert.notEqual(rows[0].password_hash, password);
+      assert.match(rows[0].password_hash, /^\$2[ab]\$/);
+    });
+
+    await t.test('projects use the JWT owner and specs enforce unique project/version', async () => {
+      ({ project } = await request('POST', '/api/projects', alice.token, { name: 'API', user_id: bob.user.id }, 201));
+      assert.equal(project.user_id, alice.user.id);
+      ({ project: otherProject } = await request('POST', '/api/projects', bob.token, { name: 'Other API' }, 201));
+      base = `/api/projects/${project.id}`;
+      assert.deepEqual((await request('GET', '/api/projects', bob.token)).projects.map(p => p.id), [otherProject.id]);
+      ({ spec: from } = await request('POST', `${base}/specs`, alice.token, { version: 'v1', content: specs[0] }, 201));
+      ({ spec: to } = await request('POST', `${base}/specs`, alice.token, { version: 'v2', content: specs[1] }, 201));
+      await request('POST', `${base}/specs`, alice.token, { version: 'v1', content: specs[1] }, 409);
+      ({ spec: otherSpec } = await request('POST', `/api/projects/${otherProject.id}/specs`, bob.token, { version: 'v1', content: specs[0] }, 201));
+      assert.equal((await request('GET', `${base}/specs`, alice.token)).specs.length, 2);
+      assert.deepEqual((await request('GET', `${base}/specs/${from.id}`, alice.token)).spec.content, specs[0]);
+      await request('PUT', `${base}/baseline`, alice.token, { spec_id: from.id });
+      await request('PUT', `${base}/baseline`, alice.token, { spec_id: otherSpec.id }, 404);
+    });
+
+    await t.test('comparison saves JSONB with registered client impact', async () => {
+      ({ client } = await request('POST', `${base}/clients`, alice.token, details, 201));
+      ({ comparison } = await request('POST', `${base}/comparisons`, alice.token, { from: from.id, to: to.id }, 201));
+      assert.deepEqual(comparison.result.summary, { total: 2, breaking: 1, safe: 1 });
+      assert.equal(comparison.result.impact.affected_clients, 1);
+      assert.equal(comparison.result.changes.find(c => c.type === 'field_removed').affected_clients[0].id, client.id);
+      assert.deepEqual((await request('GET', `${base}/comparisons`, alice.token)).comparisons, [comparison]);
+      await request('POST', `${base}/comparisons`, alice.token, { from: from.id, to: otherSpec.id }, 404);
+      assert.equal((await request('GET', `${base}/comparisons`, alice.token)).comparisons.length, 1);
+      // Exercise the composite FK independently of the service's ownership checks.
+      await assert.rejects(pool.query(
+        'INSERT INTO comparisons (project_id, from_spec_id, to_spec_id, result) VALUES ($1, $2, $3, $4)',
+        [project.id, from.id, otherSpec.id, '{}'],
+      ), { code: '23503' });
+      key = await request('POST', `${base}/keys`, alice.token, { label: 'Integration' }, 201);
+    });
+
+    await t.test('another user cannot read or mutate project resources', async () => {
+      const cases = [
+        ['GET', '/specs'], ['GET', `/specs/${from.id}`],
+        ['POST', '/specs', { version: 'v3', content: specs[0] }],
+        ['PATCH', `/specs/${from.id}`, { version: 'stolen' }], ['DELETE', `/specs/${from.id}`],
+        ['GET', '/comparisons'], ['POST', '/comparisons', { from: from.id, to: to.id }],
+        ['GET', '/clients'], ['GET', `/clients/${client.id}`], ['GET', '/clients/usage-options'],
+        ['POST', '/clients', details], ['PUT', `/clients/${client.id}`, details], ['DELETE', `/clients/${client.id}`],
+        ['GET', '/keys'], ['POST', '/keys', {}], ['DELETE', '/keys', { key_id: key.id }],
+        ['PUT', '/baseline', { spec_id: from.id }], ['PATCH', '', { name: 'stolen' }], ['DELETE', ''],
+      ];
+      for (const [method, path, body] of cases) await request(method, base + path, bob.token, body, 404);
+      await request('GET', `${base}/specs`, null, undefined, 401);
+      await request('GET', `/api/projects/${otherProject.id}/specs/${from.id}`, bob.token, undefined, 404);
+      await request('PUT', `/api/projects/${otherProject.id}/clients/${client.id}`, bob.token, details, 404);
+      await request('DELETE', `/api/projects/${otherProject.id}/keys`, bob.token, { key_id: key.id }, 404);
+    });
+
+    await t.test('client updates replace usage and SQL failures roll back the whole update', async () => {
+      const updated = { ...details, name: 'Mobile v2', field_usage: [usage('userId'), usage('name')] };
+      await request('PUT', `${base}/clients/${client.id}`, alice.token, updated);
+      const saved = (await request('GET', `${base}/clients/${client.id}`, alice.token)).client;
+      assert.deepEqual(saved.field_usage.map(u => u.field), ['userId', 'name']);
+      assert.equal(saved.name, 'Mobile v2');
+      const { saveClient } = await import('../../src/services/clients.js');
+      // Bypass HTTP validation to force a real constraint error after UPDATE/DELETE.
+      await assert.rejects(saveClient(project.id, alice.user.id, {
+        ...updated, name: 'Must roll back', field_usage: [{ ...usage('id'), method: 'INVALID' }],
+      }, client.id), { code: '23514' });
+      assert.deepEqual((await request('GET', `${base}/clients/${client.id}`, alice.token)).client, saved);
+      assert.deepEqual((await request('GET', `${base}/comparisons`, alice.token)).comparisons, [comparison]);
+      await request('PUT', `${base}/clients/${client.id}`, alice.token, { ...updated, field_usage: [] });
+      assert.deepEqual((await request('GET', `${base}/clients/${client.id}`, alice.token)).client.field_usage, []);
+      await request('PUT', `${base}/clients/${client.id}`, alice.token, details);
+    });
+
+    await t.test('API key authenticates CI, records usage, and stops working after revoke', async () => {
+      const report = await request('POST', '/api/ci/check', key.key, { content: specs[1] });
+      assert.equal(report.result.summary.breaking, 1);
+      const { keys } = await request('GET', `${base}/keys`, alice.token);
+      assert.ok(keys[0].last_used_at);
+      assert.equal(keys[0].key, undefined);
+      assert.equal(keys[0].key_hash, undefined);
+      assert.equal((await request('GET', `${base}/specs`, alice.token)).specs.length, 2);
+      assert.equal((await request('GET', `${base}/comparisons`, alice.token)).comparisons.length, 1);
+      await request('DELETE', `${base}/keys`, alice.token, { key_id: key.id }, 204);
+      await request('POST', '/api/ci/check', key.key, { content: specs[1] }, 401);
+      assert.ok((await request('GET', `${base}/keys`, alice.token)).keys[0].revoked_at);
+    });
+
+    await t.test('spec and project deletion enforce baseline and dependent-row cascades', async () => {
+      await request('DELETE', `${base}/specs/${from.id}`, alice.token, undefined, 204);
+      assert.equal((await request('GET', '/api/projects', alice.token)).projects[0].baseline_spec_id, null);
+      assert.deepEqual((await request('GET', `${base}/comparisons`, alice.token)).comparisons, []);
+      await request('DELETE', base, alice.token, undefined, 204);
+      const { rows } = await pool.query(`SELECT
+        (SELECT count(*)::int FROM specs WHERE project_id = $1) AS specs,
+        (SELECT count(*)::int FROM clients WHERE project_id = $1) AS clients,
+        (SELECT count(*)::int FROM field_usage WHERE client_id = $2) AS usage,
+        (SELECT count(*)::int FROM api_keys WHERE project_id = $1) AS keys`, [project.id, client.id]);
+      assert.deepEqual(rows[0], { specs: 0, clients: 0, usage: 0, keys: 0 });
+      assert.equal((await request('GET', `/api/projects/${otherProject.id}/specs`, bob.token)).specs.length, 1);
+    });
+  } finally {
+    if (server) await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+    try {
+      if (pool) await pool.end();
+    } finally {
+      try {
+        if (created) await admin.query(`DROP SCHEMA ${identifier} CASCADE`);
+      } finally {
+        await admin.end();
+      }
+    }
+  }
+});

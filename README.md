@@ -222,6 +222,38 @@ for browser verification. The production build is written to `client/dist`.
 Production hosting must serve SPA routes and proxy `/api` to the backend;
 `vite preview` alone does not supply the API.
 
+### PostgreSQL integration tests
+
+CI starts PostgreSQL 16 and runs the real Express API against it after applying
+`server/schema.sql`. This suite covers login/registration, ownership across two
+users, unique spec versions, saved comparisons, client usage replacement and
+transaction rollback, API key revocation, and foreign-key cascades. No database
+queries are mocked. The normal `npm --prefix server test` command remains the
+fast suite without a database.
+
+To run the integration suite locally with Docker and installed server dependencies:
+
+```sh
+docker run --rm -d --name breakcheck-test-db \
+  -e POSTGRES_DB=breakcheck_test -e POSTGRES_HOST_AUTH_METHOD=trust \
+  -p 127.0.0.1:55439:5432 postgres:16-alpine
+# Wait until PostgreSQL reports that it is accepting connections:
+docker exec breakcheck-test-db pg_isready -U postgres -d breakcheck_test
+TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:55439/breakcheck_test \
+  npm --prefix server run test:integration
+docker stop breakcheck-test-db
+```
+
+If `pg_isready` reports startup is still in progress, run it again before testing.
+Expected: seven passing scenarios (eight tests including their parent suite).
+The suite fails instead of skipping if `TEST_DATABASE_URL` is missing or the
+database is unavailable. Use a disposable test database with permission to create
+schemas. Each run creates a randomly named schema, applies the real schema there,
+and drops only that schema afterward, including on test failure. Repeated runs
+need no manual reset. JWT secrets and account passwords are generated per run;
+application `DATABASE_URL` and `.env` credentials are not used. Trust authentication
+in this example is for the temporary, loopback-only test container.
+
 The optional comparison cross-check against `oasdiff` is documented by
 [server/scripts/check-oasdiff.js](server/scripts/check-oasdiff.js).
 
