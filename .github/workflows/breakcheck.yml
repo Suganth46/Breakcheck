@@ -10,6 +10,8 @@ permissions:
 jobs:
   compatibility:
     name: API compatibility
+    # Opt in with a repository variable; configured checks still fail closed.
+    if: ${{ vars.BREAKCHECK_URL != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

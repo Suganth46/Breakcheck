@@ -263,7 +263,8 @@ The optional comparison cross-check against `oasdiff` is documented by
 - [Create/revoke API keys and call the CI endpoint](server/API_KEYS.md).
 - [Frontend behavior and routes](client/README.md).
 
-The workflow needs a deployed HTTPS origin, an uploaded baseline, client usage,
+The compatibility job skips cleanly until `BREAKCHECK_URL` is configured.
+Once enabled, the workflow needs a deployed HTTPS origin, an uploaded baseline, client usage,
 and a project key in GitHub Secrets. Committing it alone does **not** enable
 merge protection. The required status check must be configured in GitHub.
 
@@ -283,7 +284,7 @@ Saved reports preserve the registry snapshot from when they were created.
   at repeated schema objects; selecting an object covers its descendants.
 - The default CI policy passes unmatched breaking changes while warning about
   them; select `BREAKCHECK_FAIL_ON=breaking` to reject all breaking changes.
-  Fork/Dependabot runs without secrets fail closed; see the CI guide.
+  Configured Fork/Dependabot runs without secrets fail closed; see the CI guide.
 - The project has local demo instructions, not a claim of production hardening or
   a completed AWS deployment.
 

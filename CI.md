@@ -1,9 +1,21 @@
 # Required API compatibility check
 
-The `BreakCheck` workflow runs on every pull request and can also be started
-manually. It reads the proposed OpenAPI JSON, sends it to `/api/ci/check`, and
+The `BreakCheck` workflow is triggered on pull requests and can also be started
+manually. Its **API compatibility** job runs only when the repository variable
+`BREAKCHECK_URL` is non-empty. It reads the proposed OpenAPI JSON, sends it to `/api/ci/check`, and
 prints affected apps, owners, contacts, and breaking changes in the job summary.
 It does not install or execute application code from the pull request.
+
+When `BREAKCHECK_URL` is unset or empty, the job is skipped cleanly, including
+manual runs. This lets this repository accept PRs without a deployed service,
+API key, or default `openapi.json`. The separate `CI` workflow still runs
+`scripts/*.test.mjs`, including the sample-spec comparison self-test.
+
+Setting `BREAKCHECK_URL` opts into the hosted check. It then fails closed for
+missing/invalid keys, missing specs, invalid URLs, and service failures; those
+conditions do not skip the job. Protect access to repository variables: clearing
+`BREAKCHECK_URL` disables the check, and a skipped job does not enforce API
+compatibility even if its status is required by branch protection.
 
 ## Configure the consuming repository
 
@@ -61,7 +73,7 @@ are sent only to the configured HTTPS origin, never through redirects. Loopback
 HTTP is allowed for local tests. The full JSON request limit is 2 MB.
 
 Fork and Dependabot PRs normally cannot access repository secrets. This workflow
-therefore fails closed for those runs; it does not use `pull_request_target` or
+therefore fails closed for those runs when `BREAKCHECK_URL` is configured; it does not use `pull_request_target` or
 expose a key to fork code. A maintainer can review and bring a trusted spec change
 to a same-repository branch for testing. Do not weaken secret protections merely
 to get a green status.
