@@ -7,7 +7,14 @@ import { authRouter } from './routes/auth.js';
 import { projectsRouter } from './routes/projects.js';
 import { errorHandler } from './middleware/errorHandler.js';
 
+const trustProxyHopsText = process.env.TRUST_PROXY_HOPS ?? '0';
+if (!/^(0|[1-9]\d*)$/.test(trustProxyHopsText)
+    || !Number.isSafeInteger(Number(trustProxyHopsText))) {
+  throw new Error('TRUST_PROXY_HOPS must be a non-negative safe integer');
+}
+
 export const app = express();
+app.set('trust proxy', Number(trustProxyHopsText));
 app.use(helmet());
 app.use(cors());
 app.use(express.json({ limit: '2mb' }));

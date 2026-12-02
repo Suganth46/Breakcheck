@@ -120,6 +120,19 @@ migrations applied separately. The configured database password and fallback JWT
 secret are local-development defaults; do not expose this stack publicly as-is.
 Use deployment-appropriate credentials for other environments.
 
+For a database volume created before project sharing, apply migration 038 once
+from PowerShell if it has not already been applied:
+
+```powershell
+docker compose up -d db
+docker compose cp .\server\migrations\038_add_project_members.sql db:/tmp/038_add_project_members.sql
+docker compose exec -T db psql -U breakcheck -d breakcheck -v ON_ERROR_STOP=1 -f /tmp/038_add_project_members.sql
+```
+
+Compose trusts one proxy hop because the API is reached through the bundled
+nginx container. For another deployment, set `TRUST_PROXY_HOPS` only to the
+known number of trusted proxies; the default is zero.
+
 To seed this stack from the host, use Node.js 22.12+, set your demo credentials
 as described below, and run:
 

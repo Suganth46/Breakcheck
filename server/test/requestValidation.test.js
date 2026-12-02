@@ -5,10 +5,12 @@ import bcrypt from 'bcrypt';
 
 process.env.DATABASE_URL = 'postgresql://localhost/breakcheck_unit_test';
 process.env.JWT_SECRET = 'test-secret-for-security-middleware';
+process.env.TRUST_PROXY_HOPS = '1';
 const { pool } = await import('../src/config/db.js');
 const { app } = await import('../src/app.js');
 
 test('security headers are set and failed login attempts are rate limited', async t => {
+  assert.equal(app.get('trust proxy'), 1);
   const query = t.mock.method(pool, 'query', async (_sql, values) => {
     assert.deepEqual(values, ['missing@example.test']);
     return { rows: [] };
@@ -23,7 +25,10 @@ test('security headers are set and failed login attempts are rate limited', asyn
   for (let attempt = 0; attempt < 11; attempt += 1) {
     response = await fetch(`${origin}/api/auth/login`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Forwarded-For': '198.51.100.10',
+      },
       body: JSON.stringify({ email: 'missing@example.test', password: 'wrong-password' }),
     });
     if (attempt === 0) {
@@ -38,6 +43,17 @@ test('security headers are set and failed login attempts are rate limited', asyn
   assert.deepEqual(await response.json(), {
     error: 'Too many authentication attempts. Please try again later.',
   });
+
+  response = await fetch(`${origin}/api/auth/login`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Forwarded-For': '198.51.100.11',
+    },
+    body: JSON.stringify({ email: 'missing@example.test', password: 'wrong-password' }),
+  });
+  assert.equal(response.status, 401);
+  assert.equal(query.mock.callCount(), 11);
 });
 
 test('request body schemas reject missing and invalid field types', async () => {
