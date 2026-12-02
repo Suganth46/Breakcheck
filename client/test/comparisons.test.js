@@ -115,7 +115,13 @@ test("runs a comparison using metadata-only versions and displays impact", async
     "Matched usage",
   ])
     assert.ok(text().includes(value), value);
-  assert.equal(root.root.findByProps({ "aria-pressed": true }).type, "button");
+  assert.equal(
+    root.root.findByProps({
+      className: "history-button",
+      "aria-pressed": true,
+    }).type,
+    "button",
+  );
 });
 
 test("same-version selection is blocked without a POST", async () => {
@@ -225,4 +231,51 @@ test("unmatched breaking changes do not claim no apps are affected", async () =>
   });
   assert.match(text(), /does not prove that no apps are affected/);
   assert.match(text(), /No registered app usage matches/);
+});
+
+test("impact map links changes to apps and owners and severity filters update the report", async () => {
+  await act(async () => {
+    root = create(
+      React.createElement(ComparisonReport, {
+        comparison,
+        versionName: (id) => `Version ${id}`,
+      }),
+    );
+  });
+  assert.match(text(), /Change to app impact map/);
+  assert.match(text(), /Mobile/);
+  assert.match(text(), /Alex/);
+  assert.match(text(), /alex@example\.test/);
+  assert.equal(
+    root.root.findByProps({ "aria-label": "Show all changes" }).props[
+      "aria-pressed"
+    ],
+    true,
+  );
+
+  await act(async () =>
+    root.root
+      .findByProps({ "aria-label": "Show safe changes" })
+      .props.onClick(),
+  );
+  assert.match(text(), /Endpoint was added/);
+  assert.doesNotMatch(text(), /Response id was removed/);
+  assert.doesNotMatch(text(), /alex@example\.test/);
+  assert.match(text(), /No affected app paths match this severity filter/);
+  assert.equal(
+    root.root.findByProps({ "aria-label": "Show safe changes" }).props[
+      "aria-pressed"
+    ],
+    true,
+  );
+
+  await act(async () =>
+    root.root
+      .findByProps({ "aria-label": "Show breaking changes" })
+      .props.onClick(),
+  );
+  assert.match(text(), /Response id was removed/);
+  assert.doesNotMatch(text(), /Endpoint was added/);
+  assert.match(text(), /Mobile/);
+  assert.match(text(), /Alex/);
 });

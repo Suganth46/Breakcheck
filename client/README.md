@@ -72,7 +72,9 @@ In a project, use **Compare versions** to choose a baseline (**From**) and a
 proposed (**To**) spec. Choose distinct versions, then run the comparison.
 The saved report groups breaking and safe changes, shows affected app owners
 and contacts, and lets you expand the matched usage. Comparison history opens
-saved snapshots; it does not recompute impact using today's registry.
+saved snapshots; it does not recompute impact using today's registry. The impact
+map links each breaking change to affected apps and their owners. Use the
+severity filters to narrow both the map and change list.
 
 For a demo, upload two specs with a `GET /users` response: version 1 has an
 integer `id` field and version 2 removes it and adds `GET /health`. Register a

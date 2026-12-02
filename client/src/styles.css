@@ -518,6 +518,83 @@ select {
   color: #28622e;
   background: #edf8e8;
 }
+.severity-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 24px 0;
+}
+.severity-filter-button {
+  padding: 8px 14px;
+  background: #fff;
+  color: #172033;
+  border: 1px solid #cbd2dd;
+  border-radius: 999px;
+}
+.severity-filter-button[aria-pressed="true"] {
+  border-color: #345bd4;
+  box-shadow: 0 0 0 2px #d6e0ff;
+}
+.impact-graph-section {
+  margin: 24px 0 32px;
+  padding: 20px;
+  background: #f8f9fb;
+  border: 1px solid #dde2ea;
+  border-radius: 10px;
+}
+.impact-graph-section h4 {
+  margin: 0 0 8px;
+  font-size: 18px;
+}
+.impact-graph {
+  display: grid;
+  gap: 12px;
+}
+.impact-path {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) auto minmax(0, 0.8fr) auto minmax(0, 0.8fr);
+  gap: 8px;
+  align-items: stretch;
+}
+.impact-node {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #dde2ea;
+  border-radius: 8px;
+  background: #fff;
+  overflow-wrap: anywhere;
+}
+.impact-node-label {
+  display: block;
+  margin-bottom: 6px;
+  color: #657084;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+.impact-node strong {
+  display: block;
+}
+.impact-node p {
+  margin: 8px 0 0;
+  color: #657084;
+  font-size: 13px;
+}
+.change-node.breaking {
+  background: #fff7f7;
+  border-color: #dba3aa;
+}
+.app-node {
+  background: #f3f5f8;
+}
+.owner-node {
+  background: #f3faef;
+}
+.impact-graph-arrow {
+  align-self: center;
+  color: #657084;
+  font-size: 20px;
+}
 .impact-list > li {
   padding: 16px;
   margin: 12px 0;
@@ -562,6 +639,13 @@ summary {
 @media (max-width: 560px) {
   .report-summary {
     grid-template-columns: 1fr;
+  }
+  .impact-path {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .impact-graph-arrow {
+    justify-self: center;
+    transform: rotate(90deg);
   }
 }
 

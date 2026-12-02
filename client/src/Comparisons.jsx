@@ -2,9 +2,68 @@ import React, { useState } from "react";
 import { apiRequest } from "./api";
 import { useCollection, LoadError } from "./collections";
 
+function ImpactGraph({ paths }) {
+  return (
+    <section className="impact-graph-section" aria-labelledby="impact-graph-title">
+      <h4 id="impact-graph-title">Change to app impact map</h4>
+      <p className="help">
+        Follow each breaking change to the affected app and its owner.
+      </p>
+      {paths.length === 0 ? (
+        <p className="help" role="status">
+          No affected app paths match this severity filter.
+        </p>
+      ) : (
+        <div className="impact-graph" role="list" aria-label="Change to app impact paths">
+          {paths.map(({ change, client, key }) => (
+            <div className="impact-path" role="listitem" key={key}>
+              <article className={`impact-node change-node ${change.severity}`}>
+                <span className="impact-node-label">
+                  {change.severity === "breaking" ? "Breaking change" : "Safe change"}
+                </span>
+                <strong>{change.method} {change.path}</strong>
+                <p>{change.message}</p>
+              </article>
+              <span className="impact-graph-arrow" aria-hidden="true">→</span>
+              <article className="impact-node app-node">
+                <span className="impact-node-label">Affected app</span>
+                <strong>{client.name}</strong>
+              </article>
+              <span className="impact-graph-arrow" aria-hidden="true">→</span>
+              <article className="impact-node owner-node">
+                <span className="impact-node-label">Owner</span>
+                <strong>{client.owner_name}</strong>
+                <p>{client.owner_contact}</p>
+              </article>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
 export function ComparisonReport({ comparison, versionName }) {
   const { result } = comparison;
   const groups = ["breaking", "safe"];
+  const [severityFilter, setSeverityFilter] = useState("all");
+  const severityOptions = [
+    { value: "all", label: "All", count: result.changes.length },
+    ...groups.map((severity) => ({
+      value: severity,
+      label: severity === "breaking" ? "Breaking" : "Safe",
+      count: result.changes.filter((change) => change.severity === severity).length,
+    })),
+  ];
+  const visibleChanges = result.changes.filter(
+    (change) => severityFilter === "all" || change.severity === severityFilter,
+  );
+  const visibleGroups = severityFilter === "all" ? groups : [severityFilter];
+  const impactPaths = visibleChanges.flatMap((change, changeIndex) =>
+    (Array.isArray(change.affected_clients) ? change.affected_clients : []).map(
+      (client) => ({ change, client, key: `${changeIndex}-${client.id}` }),
+    ),
+  );
   return (
     <section
       className="panel comparison-report"
@@ -50,99 +109,115 @@ export function ComparisonReport({ comparison, versionName }) {
           No changes detected by BreakCheck’s comparison rules.
         </p>
       ) : (
-        groups.map((severity) => {
-          const changes = result.changes.filter(
-            (change) => change.severity === severity,
-          );
-          return (
-            <section
-              key={severity}
-              aria-label={`${severity} changes`}
-              className="change-group"
-            >
-              <h4>
-                {severity === "breaking" ? "Breaking" : "Safe"} changes (
-                {changes.length})
-              </h4>
-              {changes.length === 0 ? (
-                <p>No {severity} changes.</p>
-              ) : (
-                <ul className="change-list">
-                  {changes.map((change, index) => (
-                    <li key={index}>
-                      <span className={`change-badge ${severity}`}>
-                        {severity === "breaking" ? "Breaking" : "Safe"}
-                      </span>
-                      <h5>
-                        {change.method} {change.path}
-                      </h5>
-                      <p>{change.message}</p>
-                      <p className="help">
-                        {[
-                          change.location,
-                          change.field && `Field: ${change.field}`,
-                          change.parameterIn &&
-                            `Parameter: ${change.parameterIn}`,
-                          change.status && `Status: ${change.status}`,
-                          change.mediaType,
-                          change.schemaBranch &&
-                            `Branch: ${change.schemaBranch}`,
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </p>
-                      {change.before && change.after && (
+        <>
+          <div className="severity-filters" role="group" aria-label="Filter changes by severity">
+            {severityOptions.map(({ value, label, count }) => (
+              <button
+                type="button"
+                key={value}
+                className="severity-filter-button"
+                aria-label={`Show ${label.toLowerCase()} changes`}
+                aria-pressed={severityFilter === value}
+                onClick={() => setSeverityFilter(value)}
+              >
+                {label} ({count})
+              </button>
+            ))}
+          </div>
+          {result.impact && <ImpactGraph paths={impactPaths} />}
+          {visibleGroups.map((severity) => {
+            const changes = visibleChanges.filter(
+              (change) => change.severity === severity,
+            );
+            return (
+              <section
+                key={severity}
+                aria-label={`${severity} changes`}
+                className="change-group"
+              >
+                <h4>
+                  {severity === "breaking" ? "Breaking" : "Safe"} changes (
+                  {changes.length})
+                </h4>
+                {changes.length === 0 ? (
+                  <p>No {severity} changes.</p>
+                ) : (
+                  <ul className="change-list">
+                    {changes.map((change, index) => (
+                      <li key={index}>
+                        <span className={`change-badge ${severity}`}>
+                          {severity === "breaking" ? "Breaking" : "Safe"}
+                        </span>
+                        <h5>
+                          {change.method} {change.path}
+                        </h5>
+                        <p>{change.message}</p>
                         <p className="help">
-                          Type: {change.before.join(" | ")} to{" "}
-                          {change.after.join(" | ")}
+                          {[
+                            change.location,
+                            change.field && `Field: ${change.field}`,
+                            change.parameterIn &&
+                              `Parameter: ${change.parameterIn}`,
+                            change.status && `Status: ${change.status}`,
+                            change.mediaType,
+                            change.schemaBranch &&
+                              `Branch: ${change.schemaBranch}`,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
                         </p>
-                      )}
-                      {severity === "breaking" &&
-                        (change.affected_clients?.length ? (
-                          <>
-                            <h6>Affected apps and owners</h6>
-                            <ul className="impact-list">
-                              {change.affected_clients.map((client) => (
-                                <li key={client.id}>
-                                  <strong>{client.name}</strong>
-                                  <span>
-                                    {client.owner_name} · {client.owner_contact}
-                                  </span>
-                                  <p>{client.reason}</p>
-                                  <details>
-                                    <summary>
-                                      Matched usage ({client.field_usage.length}
-                                      )
-                                    </summary>
-                                    <ul>
-                                      {client.field_usage.map(
-                                        (entry, index) => (
-                                          <li key={index}>
-                                            {entry.method} {entry.path} ·{" "}
-                                            {entry.location} · {entry.field}
-                                          </li>
-                                        ),
-                                      )}
-                                    </ul>
-                                  </details>
-                                </li>
-                              ))}
-                            </ul>
-                          </>
-                        ) : (
+                        {change.before && change.after && (
                           <p className="help">
-                            {change.affected_clients
-                              ? "No registered app usage matches this change."
-                              : "Impact data is unavailable in this saved report."}
+                            Type: {change.before.join(" | ")} to{" "}
+                            {change.after.join(" | ")}
                           </p>
-                        ))}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          );
-        })
+                        )}
+                        {severity === "breaking" &&
+                          (change.affected_clients?.length ? (
+                            <>
+                              <h6>Affected apps and owners</h6>
+                              <ul className="impact-list">
+                                {change.affected_clients.map((client) => (
+                                  <li key={client.id}>
+                                    <strong>{client.name}</strong>
+                                    <span>
+                                      {client.owner_name} · {client.owner_contact}
+                                    </span>
+                                    <p>{client.reason}</p>
+                                    <details>
+                                      <summary>
+                                        Matched usage ({client.field_usage.length})
+                                      </summary>
+                                      <ul>
+                                        {client.field_usage.map(
+                                          (entry, index) => (
+                                            <li key={index}>
+                                              {entry.method} {entry.path} ·{" "}
+                                              {entry.location} · {entry.field}
+                                            </li>
+                                          ),
+                                        )}
+                                      </ul>
+                                    </details>
+                                  </li>
+                                ))}
+                              </ul>
+                            </>
+                          ) : (
+                            <p className="help">
+                              {change.affected_clients
+                                ? "No registered app usage matches this change."
+                                : "Impact data is unavailable in this saved report."}
+                            </p>
+                          ))}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            );
+          })}
+        </>
       )}
     </section>
   );
