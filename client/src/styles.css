@@ -582,3 +582,11 @@ summary {
   color: #a32130;
   border-color: #dba3aa;
 }
+
+.api-keys {
+  margin-top: 48px;
+}
+.new-api-key input {
+  font-family: monospace;
+  font-size: 14px;
+}

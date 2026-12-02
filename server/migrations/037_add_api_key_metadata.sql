@@ -1,0 +1,4 @@
+BEGIN;
+ALTER TABLE api_keys ADD COLUMN label TEXT CHECK (char_length(label) BETWEEN 1 AND 100);
+ALTER TABLE api_keys ADD COLUMN last_used_at TIMESTAMPTZ;
+COMMIT;

@@ -89,3 +89,47 @@ test('CI defaults to the pinned project baseline and reports when it is unset', 
   };
   await assert.rejects(checkSpec({ project_id: 7, user_id: 8 }, { content: { openapi: '3.0.3', paths: {} } }), { status: 404 });
 });
+
+test('key listing selects only owner-scoped public metadata', async () => {
+  const { listApiKeys } = await import('../src/services/apiKeys.js');
+  const metadata = { id: 1, label: 'CI', created_at: '2026-12-02', revoked_at: null, last_used_at: null };
+  pool.query = async (sql, values) => {
+    assert.doesNotMatch(sql.split('FROM')[0], /key_hash|\*/);
+    assert.match(sql, /p.id = \$1 AND p.user_id = \$2/);
+    assert.deepEqual(values, [7, 8]);
+    return { rows: [metadata] };
+  };
+  assert.deepEqual(await listApiKeys(7, 8), [metadata]);
+});
+
+test('key creation normalizes an optional label and sets no-store', async () => {
+  const { issueKey } = await import('../src/controllers/apiKeys.js');
+  pool.query = async (sql, values) => {
+    assert.equal(values[3], 'CI production');
+    return { rows: [{ id: 1, label: values[3] }] };
+  };
+  let output;
+  const res = { set(name, value) { assert.deepEqual([name, value], ['Cache-Control', 'no-store']); },
+    status(code) { assert.equal(code, 201); return this; }, json(value) { output = value; } };
+  await issueKey({ project: { id: 7 }, user: { id: 8 }, body: { label: ' CI production ' } }, res);
+  assert.equal(output.label, 'CI production');
+  assert.match(output.key, /^bc_[a-f0-9]{64}$/);
+});
+
+test('invalid key labels are rejected before persistence', async () => {
+  const { issueKey } = await import('../src/controllers/apiKeys.js');
+  pool.query = async () => { throw new Error('Unexpected query'); };
+  for (const label of [42, [], {}, 'a'.repeat(101), 'bad\u0000label', '\ud800']) {
+    await assert.rejects(issueKey({ body: { label } }, {}), { status: 400 });
+  }
+});
+
+test('authentication updates last-used time only for an active key', async () => {
+  pool.query = async sql => {
+    assert.match(sql, /UPDATE api_keys k SET last_used_at = CURRENT_TIMESTAMP/);
+    assert.match(sql, /k.revoked_at IS NULL/);
+    assert.match(sql, /p.id = k.project_id/);
+    return { rows: [] };
+  };
+  assert.equal(await findApiKey('bc_' + 'a'.repeat(64)), null);
+});

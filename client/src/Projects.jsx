@@ -1,3 +1,4 @@
+import { ApiKeys } from "./ApiKeys";
 import { ResourceActions } from "./ResourceActions";
 import React, { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -193,6 +194,7 @@ function ProjectDetails({ project, token }) {
         specRevision={revision}
       />
       <ClientRegistry project={project} token={token} specRevision={revision} />
+      <ApiKeys project={project} token={token} />
     </>
   );
 }

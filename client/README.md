@@ -133,3 +133,16 @@ Invalid labels/IDs return 400; unknown or foreign resources return 404;
 a conflicting version label returns 409. All queries scope mutations to the
 JWT owner and, for specs, the specified project. Existing schema foreign keys
 handle deletion; this feature needs no new migration.
+
+## CI API keys
+
+Open a project and scroll to **CI API keys**. Optionally enter a label and select
+**Create API key**. Save the one-time value in the `BREAKCHECK_API_KEY` GitHub
+secret, then select **I saved the key**. The UI never stores this value in
+sessionStorage or localStorage. After leaving or refreshing the page it cannot
+be retrieved; create a replacement and revoke the lost key if needed.
+
+The list shows labels/IDs, creation dates, active/revoked status, and last-used
+times. **Refresh keys** updates activity. **Revoke** asks for confirmation and
+prevents future authentication. The **CI setup instructions** link explains
+repository variables, secrets, the baseline, and required status checks.

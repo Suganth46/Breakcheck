@@ -104,3 +104,31 @@ the project still cascades normally. Uploading a spec never changes the pointer.
 The project page shows the current CI baseline and provides a **Use as CI
 baseline** button for every version. Changing it affects future CI requests
 that omit `from`; saved comparisons remain unchanged.
+
+## Dashboard key management
+
+Apply `server/migrations/037_add_api_key_metadata.sql` to existing databases
+before deploying this change. New databases already include these columns in
+`schema.sql`. Existing keys remain valid, with a null label and last-used time.
+
+`GET /api/projects/:id/keys` requires the owner's JWT and returns `{ keys }`.
+Each row contains only `id`, `label`, `created_at`, `revoked_at`, and
+`last_used_at`; it never contains the plaintext key or its hash. Revoked keys
+remain in the list for reference. The response uses `Cache-Control: no-store`.
+
+Key creation accepts an optional `{ "label": "GitHub Actions" }`. Labels are
+trimmed, limited to 100 characters, and blank labels become null. They need not
+be unique; use the key ID to distinguish entries. Creation still returns the
+plaintext key only once. The existing DELETE endpoint revokes by `key_id`.
+
+`last_used_at` updates atomically when an active key authenticates a CI request,
+even if the subsequent spec validation fails. Invalid or revoked keys do not
+update it. Key authentication therefore writes metadata, but CI still never
+saves the candidate spec or report.
+
+The project's **CI API keys** section lets users create and copy a key, dismiss
+its one-time display, list metadata, refresh usage times, and confirm revocation.
+The plaintext is kept only in component memory, not browser storage. Leaving
+the project, refreshing the page, or dismissing the key removes the display.
+If clipboard access is unavailable, select and copy the visible field manually.
+The screen links directly to the repository's CI setup guide.
