@@ -25,6 +25,7 @@ test('API and SQL work against PostgreSQL', { timeout: 60000 }, async t => {
     url.searchParams.set('options', `-c search_path=${schema}`);
     process.env.DATABASE_URL = url.toString();
     process.env.JWT_SECRET = randomBytes(32).toString('hex');
+    process.env.BREAKCHECK_OWNER_WEBHOOK_URL = '';
     ({ pool } = await import('../../src/config/db.js'));
     await pool.query(await readFile(new URL('../../schema.sql', import.meta.url), 'utf8'));
     const { app } = await import('../../src/app.js');
@@ -47,18 +48,21 @@ test('API and SQL work against PostgreSQL', { timeout: 60000 }, async t => {
     const password = randomBytes(16).toString('hex');
     const usage = field => ({ method: 'GET', path: '/users/{id}', location: 'response', field });
     const details = { name: 'Mobile', owner_name: 'Alex', owner_contact: 'alex@example.test', field_usage: [usage('id')] };
-    let alice, bob, project, otherProject, from, to, otherSpec, client, comparison, key;
+    let alice, bob, carol, dave, project, otherProject, from, to, otherSpec, client, comparison, key;
     let base;
 
     await t.test('register/login persist users and enforce unique email', async () => {
-      for (const name of ['Alice', 'Bob']) {
+      for (const name of ['Alice', 'Bob', 'Carol', 'Dave']) {
         const email = `${name.toLowerCase()}@example.test`;
         const { user } = await request('POST', '/api/auth/register', null, { name, email, password }, 201);
         assert.equal(user.email, email);
         assert.equal(user.password_hash, undefined);
         const login = await request('POST', '/api/auth/login', null, { email, password });
         assert.equal(login.user.id, user.id);
-        if (name === 'Alice') alice = login; else bob = login;
+        if (name === 'Alice') alice = login;
+        else if (name === 'Bob') bob = login;
+        else if (name === 'Carol') carol = login;
+        else dave = login;
       }
       await request('POST', '/api/auth/register', null, { name: 'Duplicate', email: 'ALICE@example.test', password }, 409);
       await request('POST', '/api/auth/login', null, { email: 'alice@example.test', password: 'wrong-password' }, 401);
@@ -70,6 +74,7 @@ test('API and SQL work against PostgreSQL', { timeout: 60000 }, async t => {
     await t.test('projects use the JWT owner and specs enforce unique project/version', async () => {
       ({ project } = await request('POST', '/api/projects', alice.token, { name: 'API', user_id: bob.user.id }, 201));
       assert.equal(project.user_id, alice.user.id);
+      assert.equal(project.role, 'owner');
       ({ project: otherProject } = await request('POST', '/api/projects', bob.token, { name: 'Other API' }, 201));
       base = `/api/projects/${project.id}`;
       assert.deepEqual((await request('GET', '/api/projects', bob.token)).projects.map(p => p.id), [otherProject.id]);
@@ -100,12 +105,92 @@ test('API and SQL work against PostgreSQL', { timeout: 60000 }, async t => {
       key = await request('POST', `${base}/keys`, alice.token, { label: 'Integration' }, 201);
     });
 
+    await t.test('project roles share data and block unauthorized changes', async () => {
+      const { member: editor } = await request('POST', `${base}/members`, alice.token, {
+        email: carol.user.email, role: 'editor',
+      }, 201);
+      const { member: viewer } = await request('POST', `${base}/members`, alice.token, {
+        email: dave.user.email, role: 'viewer',
+      }, 201);
+      assert.equal(editor.id, carol.user.id);
+      assert.equal(viewer.id, dave.user.id);
+
+      const { projects } = await request('GET', '/api/projects', carol.token);
+      assert.equal(projects.find(item => item.id === project.id).role, 'editor');
+      assert.equal((await request('GET', `${base}/specs`, carol.token)).specs.length, 2);
+      assert.equal((await request('GET', `${base}/specs/${from.id}`, dave.token)).spec.content.openapi, '3.0.3');
+      assert.equal((await request('GET', `${base}/comparisons`, dave.token)).comparisons.length, 1);
+      await request('GET', `${base}/keys`, dave.token, undefined, 403);
+      const { members } = await request('GET', `${base}/members`, dave.token);
+      assert.deepEqual(members.map(item => item.role).sort(), ['editor', 'owner', 'viewer']);
+
+      const { spec: temporarySpec } = await request('POST', `${base}/specs`, carol.token, {
+        version: 'team-temp', content: specs[1],
+      }, 201);
+      await request('DELETE', `${base}/specs/${temporarySpec.id}`, carol.token, undefined, 204);
+      const temporaryClient = await request('POST', `${base}/clients`, carol.token, {
+        ...details, name: 'Temporary editor client',
+      }, 201);
+      await request('DELETE', `${base}/clients/${temporaryClient.client.id}`, carol.token, undefined, 204);
+
+      const viewerWrites = [
+        ['POST', '/specs', { version: 'blocked', content: specs[0] }],
+        ['PATCH', `/specs/${from.id}`, { version: 'blocked' }],
+        ['DELETE', `/specs/${from.id}`],
+        ['POST', '/comparisons', { from: from.id, to: to.id }],
+        ['POST', '/clients', details],
+        ['PUT', `/clients/${client.id}`, details],
+        ['DELETE', `/clients/${client.id}`],
+        ['PUT', '/baseline', { spec_id: to.id }],
+        ['PATCH', '', { name: 'Blocked' }],
+        ['DELETE', ''],
+        ['POST', '/keys', { label: 'Blocked' }],
+        ['DELETE', '/keys', { key_id: key.id }],
+        ['POST', '/members', { email: bob.user.email, role: 'editor' }],
+        ['PATCH', `/members/${editor.id}`, { role: 'viewer' }],
+        ['DELETE', `/members/${editor.id}`],
+      ];
+      for (const [method, path, body] of viewerWrites) {
+        await request(method, `${base}${path}`, dave.token, body, 403);
+      }
+
+      for (const [method, path, body] of [
+        ['GET', '/keys'],
+        ['POST', '/keys', { label: 'Blocked' }],
+        ['PATCH', '', { name: 'Blocked' }],
+        ['DELETE', ''],
+        ['POST', '/members', { email: bob.user.email, role: 'viewer' }],
+        ['PATCH', `/members/${viewer.id}`, { role: 'editor' }],
+        ['DELETE', `/members/${viewer.id}`],
+      ]) {
+        await request(method, `${base}${path}`, carol.token, body, 403);
+      }
+
+      await request('GET', `${base}/keys`, carol.token, undefined, 403);
+      await request('POST', `${base}/members`, alice.token, {
+        email: 'unknown@example.test', role: 'viewer',
+      }, 404);
+      await request('POST', `${base}/members`, alice.token, {
+        email: alice.user.email, role: 'viewer',
+      }, 400);
+      await request('POST', `${base}/members`, alice.token, {
+        email: carol.user.email, role: 'viewer',
+      }, 409);
+      await request('PATCH', `${base}/members/not-an-id`, alice.token, { role: 'editor' }, 400);
+      await request('PATCH', `${base}/members/${viewer.id}`, alice.token, { role: 'editor' });
+      assert.equal((await request('GET', `${base}/members`, alice.token)).members
+        .find(item => item.id === viewer.id).role, 'editor');
+      await request('DELETE', `${base}/members/${viewer.id}`, alice.token, undefined, 204);
+      await request('GET', `${base}/specs`, dave.token, undefined, 404);
+    });
+
     await t.test('another user cannot read or mutate project resources', async () => {
       const cases = [
         ['GET', '/specs'], ['GET', `/specs/${from.id}`],
         ['POST', '/specs', { version: 'v3', content: specs[0] }],
         ['PATCH', `/specs/${from.id}`, { version: 'stolen' }], ['DELETE', `/specs/${from.id}`],
         ['GET', '/comparisons'], ['POST', '/comparisons', { from: from.id, to: to.id }],
+        ['GET', '/members'],
         ['GET', '/clients'], ['GET', `/clients/${client.id}`], ['GET', '/clients/usage-options'],
         ['POST', '/clients', details], ['PUT', `/clients/${client.id}`, details], ['DELETE', `/clients/${client.id}`],
         ['GET', '/keys'], ['POST', '/keys', {}], ['DELETE', '/keys', { key_id: key.id }],
@@ -159,8 +244,9 @@ test('API and SQL work against PostgreSQL', { timeout: 60000 }, async t => {
         (SELECT count(*)::int FROM specs WHERE project_id = $1) AS specs,
         (SELECT count(*)::int FROM clients WHERE project_id = $1) AS clients,
         (SELECT count(*)::int FROM field_usage WHERE client_id = $2) AS usage,
-        (SELECT count(*)::int FROM api_keys WHERE project_id = $1) AS keys`, [project.id, client.id]);
-      assert.deepEqual(rows[0], { specs: 0, clients: 0, usage: 0, keys: 0 });
+        (SELECT count(*)::int FROM api_keys WHERE project_id = $1) AS keys,
+        (SELECT count(*)::int FROM project_members WHERE project_id = $1) AS members`, [project.id, client.id]);
+      assert.deepEqual(rows[0], { specs: 0, clients: 0, usage: 0, keys: 0, members: 0 });
       assert.equal((await request('GET', `/api/projects/${otherProject.id}/specs`, bob.token)).specs.length, 1);
     });
   } finally {

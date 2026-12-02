@@ -35,10 +35,14 @@ async function fillUpload(version = "1.0.0", uploadFile = file()) {
       .props.onChange({ target: { files: [uploadFile] } });
   });
 }
-async function mountSpecs() {
+async function mountSpecs(role = "owner") {
   await act(async () => {
     root = create(
-      React.createElement(SpecVersions, { project, token: "test-token" }),
+      React.createElement(SpecVersions, {
+        project,
+        token: "test-token",
+        role,
+      }),
     );
   });
 }
@@ -111,6 +115,16 @@ test("upload validation enforces both the file and complete UTF-8 request size",
     prepareSpecUpload("v".repeat(100), uploadFile),
     /request exceeds/,
   );
+});
+
+test("viewers can read versions but cannot mutate specs or the baseline", async () => {
+  globalThis.fetch = async () => Response.json({
+    specs: [{ id: 1, project_id: 7, version: "1.0.0", created_at: project.created_at }],
+  });
+  await mountSpecs("viewer");
+  assert.match(text(), /1\.0\.0/);
+  assert.equal(root.root.findAllByType("form").length, 0);
+  assert.equal(root.root.findAllByType("button").length, 0);
 });
 
 test("upload sends parsed JSON with the JWT, refreshes versions and resets the form", async () => {
@@ -392,6 +406,7 @@ test("a failed baseline change keeps the original pinned version", async () => {
       React.createElement(SpecVersions, {
         project: { ...project, baseline_spec_id: 1 },
         token: "test-token",
+        role: "owner",
       }),
     );
   });
@@ -434,6 +449,7 @@ test("uploading a new spec does not change the displayed baseline", async () => 
       React.createElement(SpecVersions, {
         project: { ...project, baseline_spec_id: 1 },
         token: "test-token",
+        role: "owner",
       }),
     );
   });

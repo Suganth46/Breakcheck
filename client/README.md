@@ -45,6 +45,13 @@ Expected result: **Version 1.0.0 uploaded.** and `1.0.0` in the version list.
 Lists show loading, empty, and retryable error states. Projects outside the
 signed-in account are unavailable; the API also enforces ownership.
 
+Project owners can share projects with existing registered users by email from
+the **Project members** panel. Owners can add, change roles, or remove members.
+Editors can change specs, client usage, comparisons, and the CI baseline, but
+cannot manage members, API keys, or the project name/deletion. Viewers can read
+project data but cannot make changes. The API enforces the same permissions even
+if a caller bypasses the dashboard.
+
 ## Client registry
 
 Each project page has a **Client apps** section. Enter an app name, owner name,

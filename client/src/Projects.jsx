@@ -7,6 +7,7 @@ import { useAuth } from "./AuthContext";
 import { useCollection, LoadError } from "./collections";
 import { Comparisons } from "./Comparisons";
 import { ClientRegistry } from "./ClientRegistry";
+import { ProjectMembers } from "./ProjectMembers";
 import { prepareSpecUpload } from "./specUpload";
 
 function CreatedDate({ value }) {
@@ -70,23 +71,26 @@ export function Projects() {
           <LoadError error={projects.error} retry={projects.reload} />
         ) : project ? (
           <>
-            <ResourceActions
-              kind="project"
-              value={project.name}
-              path={`/projects/${project.id}`}
-              field="name"
-              token={session.token}
-              onChanged={projects.reload}
-              onDeleted={() => {
-                navigate("/");
-                projects.reload();
-              }}
-              deleteMessage="All versions, comparison history, clients, field usage, and API keys will be deleted."
-            />
+            {project.role === "owner" && (
+              <ResourceActions
+                kind="project"
+                value={project.name}
+                path={`/projects/${project.id}`}
+                field="name"
+                token={session.token}
+                onChanged={projects.reload}
+                onDeleted={() => {
+                  navigate("/");
+                  projects.reload();
+                }}
+                deleteMessage="All versions, comparison history, clients, field usage, and API keys will be deleted."
+              />
+            )}
             <ProjectDetails
               key={project.id}
               project={project}
               token={session.token}
+              role={project.role ?? "viewer"}
             />
           </>
         ) : (
@@ -128,16 +132,18 @@ export function Projects() {
                   <span>
                     Created <CreatedDate value={project.created_at} />
                   </span>
-                  <ResourceActions
-                    kind="project"
-                    value={project.name}
-                    path={`/projects/${project.id}`}
-                    field="name"
-                    token={session.token}
-                    onChanged={projects.reload}
-                    onDeleted={projects.reload}
-                    deleteMessage="All versions, comparison history, clients, field usage, and API keys will be deleted."
-                  />
+                  {project.role === "owner" && (
+                    <ResourceActions
+                      kind="project"
+                      value={project.name}
+                      path={`/projects/${project.id}`}
+                      field="name"
+                      token={session.token}
+                      onChanged={projects.reload}
+                      onDeleted={projects.reload}
+                      deleteMessage="All versions, comparison history, clients, field usage, and API keys will be deleted."
+                    />
+                  )}
                 </li>
               ))}
             </ul>
@@ -178,28 +184,32 @@ export function Projects() {
   );
 }
 
-function ProjectDetails({ project, token }) {
+function ProjectDetails({ project, token, role }) {
   const [revision, setRevision] = useState(0);
   return (
     <>
       <SpecVersions
         project={project}
         token={token}
+        role={role}
         onUploaded={() => setRevision((value) => value + 1)}
       />
       <Comparisons
         key={revision}
         project={project}
         token={token}
+        role={role}
         specRevision={revision}
       />
-      <ClientRegistry project={project} token={token} specRevision={revision} />
-      <ApiKeys project={project} token={token} />
+      <ClientRegistry project={project} token={token} role={role} specRevision={revision} />
+      <ProjectMembers project={project} token={token} role={role} />
+      {role === "owner" && <ApiKeys project={project} token={token} />}
     </>
   );
 }
 
-export function SpecVersions({ project, token, onUploaded }) {
+export function SpecVersions({ project, token, onUploaded, role = project.role ?? "viewer" }) {
+  const canEdit = role === "owner" || role === "editor";
   const path = `/projects/${project.id}/specs`;
   const specs = useCollection(path, token, "specs");
   const [version, setVersion] = useState("");
@@ -300,49 +310,53 @@ export function SpecVersions({ project, token, onUploaded }) {
               {specs.items.map((spec) => (
                 <li key={spec.id}>
                   <strong>{spec.version}</strong>
-                  <ResourceActions
-                    kind="version"
-                    value={spec.version}
-                    path={`${path}/${spec.id}`}
-                    field="version"
-                    token={token}
-                    onChanged={() => {
-                      specs.reload();
-                      onUploaded?.();
-                    }}
-                    onDeleted={() => {
-                      if (baselineId === spec.id) setBaselineId(null);
-                      specs.reload();
-                      onUploaded?.();
-                    }}
-                    deleteMessage="Comparisons involving this version will be deleted. If it is the CI baseline, the baseline will be cleared. Client usage remains registered."
-                  />
+                  {canEdit && (
+                    <ResourceActions
+                      kind="version"
+                      value={spec.version}
+                      path={`${path}/${spec.id}`}
+                      field="version"
+                      token={token}
+                      onChanged={() => {
+                        specs.reload();
+                        onUploaded?.();
+                      }}
+                      onDeleted={() => {
+                        if (baselineId === spec.id) setBaselineId(null);
+                        specs.reload();
+                        onUploaded?.();
+                      }}
+                      deleteMessage="Comparisons involving this version will be deleted. If it is the CI baseline, the baseline will be cleared. Client usage remains registered."
+                    />
+                  )}
                   <span>
                     Uploaded <CreatedDate value={spec.created_at} />
                   </span>
-                  <button
-                    type="button"
-                    className="secondary baseline-button"
-                    disabled={savingBaseline !== null || baselineId === spec.id}
-                    aria-label={
-                      baselineId === spec.id
-                        ? `Current CI baseline ${spec.version}`
-                        : `Use ${spec.version} as CI baseline`
-                    }
-                    onClick={() => markBaseline(spec.id)}
-                  >
-                    {savingBaseline === spec.id
-                      ? "Saving…"
-                      : baselineId === spec.id
-                        ? "Current CI baseline"
-                        : "Use as CI baseline"}
-                  </button>
+                  {canEdit && (
+                    <button
+                      type="button"
+                      className="secondary baseline-button"
+                      disabled={savingBaseline !== null || baselineId === spec.id}
+                      aria-label={
+                        baselineId === spec.id
+                          ? `Current CI baseline ${spec.version}`
+                          : `Use ${spec.version} as CI baseline`
+                      }
+                      onClick={() => markBaseline(spec.id)}
+                    >
+                      {savingBaseline === spec.id
+                        ? "Saving…"
+                        : baselineId === spec.id
+                          ? "Current CI baseline"
+                          : "Use as CI baseline"}
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>
           )}
         </section>
-        <section className="panel" aria-labelledby="upload-heading">
+        {canEdit && <section className="panel" aria-labelledby="upload-heading">
           <h2 id="upload-heading">Upload a spec</h2>
           <form onSubmit={upload}>
             <label>
@@ -387,7 +401,7 @@ export function SpecVersions({ project, token, onUploaded }) {
               {busy ? "Uploading…" : "Upload spec"}
             </button>
           </form>
-        </section>
+        </section>}
       </div>
     </>
   );

@@ -6,7 +6,11 @@ export async function saveClient(projectId, userId, details, clientId = null) {
   try {
     await connection.query('BEGIN');
     const project = await connection.query(
-      'SELECT id FROM projects WHERE id = $1 AND user_id = $2 FOR SHARE',
+      `SELECT p.id FROM projects p
+       WHERE p.id = $1 AND (p.user_id = $2 OR EXISTS (
+         SELECT 1 FROM project_members pm
+         WHERE pm.project_id = p.id AND pm.user_id = $2 AND pm.role = 'editor'
+       )) FOR SHARE`,
       [projectId, userId],
     );
     if (!project.rows[0]) throw Object.assign(new Error('Not Found'), { status: 404 });
@@ -62,7 +66,9 @@ export async function findClients(projectId, userId, clientId = null, connection
        ) ORDER BY u.id) FILTER (WHERE u.id IS NOT NULL), '[]'::jsonb) AS field_usage
      FROM clients c JOIN projects p ON p.id = c.project_id
      LEFT JOIN field_usage u ON u.client_id = c.id
-     WHERE p.id = $1 AND p.user_id = $2 AND ($3::integer IS NULL OR c.id = $3)
+     WHERE p.id = $1 AND (p.user_id = $2 OR EXISTS (
+       SELECT 1 FROM project_members pm WHERE pm.project_id = p.id AND pm.user_id = $2
+     )) AND ($3::integer IS NULL OR c.id = $3)
      GROUP BY c.id ORDER BY c.id DESC`,
     [projectId, userId, clientId],
   );
@@ -72,7 +78,10 @@ export async function findClients(projectId, userId, clientId = null, connection
 export async function removeClient(projectId, userId, clientId) {
   const result = await pool.query(
     `DELETE FROM clients c USING projects p
-     WHERE c.project_id = p.id AND p.id = $1 AND p.user_id = $2 AND c.id = $3
+     WHERE c.project_id = p.id AND p.id = $1 AND (p.user_id = $2 OR EXISTS (
+       SELECT 1 FROM project_members pm
+       WHERE pm.project_id = p.id AND pm.user_id = $2 AND pm.role = 'editor'
+     )) AND c.id = $3
      RETURNING c.id`,
     [projectId, userId, clientId],
   );

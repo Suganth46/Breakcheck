@@ -8,11 +8,14 @@ export async function createComparison(projectId, userId, fromSpecId, toSpecId) 
   let discardClient = false;
   try {
     await client.query('BEGIN');
-    // Keep ownership and both source versions stable until the report is saved.
+    // Keep project access and both source versions stable until the report is saved.
     const specs = await client.query(
       `SELECT s.id, s.content FROM specs s
        JOIN projects p ON p.id = s.project_id
-       WHERE p.id = $1 AND p.user_id = $2 AND s.id = ANY($3::integer[])
+       WHERE p.id = $1 AND (p.user_id = $2 OR EXISTS (
+         SELECT 1 FROM project_members pm
+         WHERE pm.project_id = p.id AND pm.user_id = $2 AND pm.role = 'editor'
+       )) AND s.id = ANY($3::integer[])
        ORDER BY s.id
        FOR SHARE OF s, p`,
       [projectId, userId, [fromSpecId, toSpecId]],
@@ -47,7 +50,9 @@ export async function findComparisonsByProject(projectId, userId) {
   const result = await pool.query(
     `SELECT c.id, c.project_id, c.from_spec_id, c.to_spec_id, c.result, c.created_at
      FROM comparisons c JOIN projects p ON p.id = c.project_id
-     WHERE p.id = $1 AND p.user_id = $2
+    WHERE p.id = $1 AND (p.user_id = $2 OR EXISTS (
+      SELECT 1 FROM project_members pm WHERE pm.project_id = p.id AND pm.user_id = $2
+    ))
      ORDER BY c.created_at DESC, c.id DESC`,
     [projectId, userId],
   );

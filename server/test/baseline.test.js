@@ -6,10 +6,11 @@ const { setProjectBaseline } = await import('../src/services/projects.js');
 const { updateBaseline } = await import('../src/controllers/projects.js');
 const { checkSpec } = await import('../src/services/ci.js');
 
-test('baseline update is scoped to the owner and a spec in the same project', async t => {
+test('baseline update is scoped to project editors and a spec in the same project', async t => {
   t.mock.method(pool, 'query', async (sql, values) => {
     assert.deepEqual(values, [7, 8, 9]);
     assert.match(sql, /p.user_id = \$2/);
+    assert.match(sql, /pm.role = 'editor'/);
     assert.match(sql, /s.project_id = p.id AND s.id = \$3/);
     return { rows: [{ id: 7, baseline_spec_id: 9 }] };
   });

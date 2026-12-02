@@ -8,12 +8,13 @@ const { getSpec, listSpecs } = await import('../src/controllers/specs.js');
 const metadata = { id: 4, project_id: 7, version: '1.0', created_at: '2026-12-02T00:00:00Z' };
 const fullSpec = { ...metadata, content: { openapi: '3.0.3', paths: {} } };
 
-test('spec list selects only metadata with ownership and history ordering', async t => {
+test('spec list selects only metadata for project members in history order', async t => {
   t.mock.method(pool, 'query', async (sql, values) => {
     const selected = sql.split('FROM')[0];
     assert.doesNotMatch(selected, /content|\*/);
     for (const field of ['s.id', 's.project_id', 's.version', 's.created_at']) assert.ok(selected.includes(field));
     assert.match(sql, /p.user_id = \$2/);
+    assert.match(sql, /project_members pm/);
     assert.match(sql, /ORDER BY s.created_at DESC, s.id DESC/);
     assert.deepEqual(values, [7, 8]);
     return { rows: [metadata] };
@@ -25,10 +26,12 @@ test('spec list selects only metadata with ownership and history ordering', asyn
   assert.equal(Object.hasOwn(body.specs[0], 'content'), false);
 });
 
-test('full-spec lookup is parameterized and scoped to owner, project and spec', async t => {
+test('full-spec lookup is parameterized and scoped to project membership and spec', async t => {
   t.mock.method(pool, 'query', async (sql, values) => {
     assert.match(sql, /s.content/);
-    assert.match(sql, /p.id = \$1 AND p.user_id = \$2 AND s.id = \$3/);
+    assert.match(sql, /p.id = \$1 AND \(p.user_id = \$2 OR EXISTS/);
+    assert.match(sql, /project_members pm/);
+    assert.match(sql, /\) AND s.id = \$3/);
     assert.deepEqual(values, [7, 8, 4]);
     return { rows: [fullSpec] };
   });

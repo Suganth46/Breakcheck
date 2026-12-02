@@ -30,12 +30,13 @@ const client = {
 let root;
 const originalFetch = globalThis.fetch;
 const text = () => JSON.stringify(root.toJSON());
-async function mount() {
+async function mount(role = "owner") {
   await act(async () => {
     root = create(
       React.createElement(ClientRegistry, {
         project: { id: 7 },
         token: "token",
+        role,
       }),
     );
   });
@@ -132,4 +133,15 @@ test("no spec is explained and save failures retain the draft", async () => {
   await submit();
   assert.match(text(), /Unable to save/);
   assert.equal(root.root.findByProps({ name: "name" }).props.value, "Mobile");
+});
+
+test("viewers can read clients but cannot edit or add them", async () => {
+  globalThis.fetch = async (url) =>
+    url.endsWith("usage-options")
+      ? Response.json(catalog)
+      : Response.json({ clients: [client] });
+  await mount("viewer");
+  assert.match(text(), /Mobile/);
+  assert.equal(root.root.findAllByType("form").length, 0);
+  assert.equal(root.root.findAllByProps({ "aria-label": "Edit Mobile" }).length, 0);
 });

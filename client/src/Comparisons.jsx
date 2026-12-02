@@ -223,7 +223,8 @@ export function ComparisonReport({ comparison, versionName }) {
   );
 }
 
-export function Comparisons({ project, token, specRevision }) {
+export function Comparisons({ project, token, specRevision, role = project.role ?? "viewer" }) {
+  const canCompare = role === "owner" || role === "editor";
   const path = `/projects/${project.id}`;
   const specs = useCollection(`${path}/specs`, token, "specs", specRevision);
   const history = useCollection(`${path}/comparisons`, token, "comparisons");
@@ -281,7 +282,7 @@ export function Comparisons({ project, token, specRevision }) {
         <p>See what changed and which registered apps could break.</p>
       </div>
       <div className="dashboard-grid">
-        <section className="panel" aria-label="Run a comparison">
+        {canCompare && <section className="panel" aria-label="Run a comparison">
           <h3>Choose your versions</h3>
           {specs.loading ? (
             <p role="status">Loading comparison versions…</p>
@@ -358,7 +359,7 @@ export function Comparisons({ project, token, specRevision }) {
               ({notifications.reason}). Check the server configuration and logs.
             </p>
           )}
-        </section>
+        </section>}
         <section className="panel" aria-label="Comparison history">
           <h3>Comparison history</h3>
           {history.loading ? (
@@ -398,6 +399,11 @@ export function Comparisons({ project, token, specRevision }) {
           )}
         </section>
       </div>
+      {!canCompare && (
+        <p className="help" role="status">
+          Viewer access: comparison history is read-only.
+        </p>
+      )}
       {report && (
         <ComparisonReport comparison={report} versionName={versionName} />
       )}

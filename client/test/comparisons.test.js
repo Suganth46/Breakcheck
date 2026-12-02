@@ -55,10 +55,14 @@ const comparison = {
 let root;
 const originalFetch = globalThis.fetch;
 const text = () => JSON.stringify(root.toJSON());
-async function mount() {
+async function mount(role = "owner") {
   await act(async () => {
     root = create(
-      React.createElement(Comparisons, { project: { id: 7 }, token: "token" }),
+      React.createElement(Comparisons, {
+        project: { id: 7 },
+        token: "token",
+        role,
+      }),
     );
   });
 }
@@ -122,6 +126,17 @@ test("runs a comparison using metadata-only versions and displays impact", async
     }).type,
     "button",
   );
+});
+
+test("viewers can read comparison history but cannot run comparisons", async () => {
+  globalThis.fetch = async (url) => url.endsWith("/specs")
+    ? Response.json({ specs })
+    : Response.json({ comparisons: [comparison] });
+  await mount("viewer");
+  assert.match(text(), /Comparison history/);
+  assert.match(text(), /Viewer access: comparison history is read-only/);
+  assert.equal(root.root.findAllByType("form").length, 0);
+  assert.equal(root.root.findAllByType("select").length, 0);
 });
 
 test("same-version selection is blocked without a POST", async () => {

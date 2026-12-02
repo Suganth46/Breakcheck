@@ -33,10 +33,12 @@ test('DELETE project scopes ownership and returns 204', async t => {
   assert.equal(res.ended, true);
 });
 
-test('PATCH spec changes only the label and scopes both project and owner', async t => {
+test('PATCH spec changes only the label and requires project editor access', async t => {
   t.mock.method(pool, 'query', async (sql, values) => {
     assert.match(sql, /UPDATE specs s SET version = \$4 FROM projects p/);
-    assert.match(sql, /s.project_id = p.id AND p.id = \$1 AND p.user_id = \$2 AND s.id = \$3/);
+    assert.match(sql, /s.project_id = p.id AND p.id = \$1 AND \(p.user_id = \$2 OR EXISTS/);
+    assert.match(sql, /pm.role = 'editor'/);
+    assert.match(sql, /\) AND s.id = \$3/);
     assert.deepEqual(values, [7, 8, 9, 'v2']);
     return { rows: [{ id: 9, project_id: 7, version: 'v2' }] };
   });
@@ -45,10 +47,12 @@ test('PATCH spec changes only the label and scopes both project and owner', asyn
   assert.equal(res.body.spec.version, 'v2');
 });
 
-test('DELETE spec scopes both project and owner and returns 204', async t => {
+test('DELETE spec requires project editor access and returns 204', async t => {
   t.mock.method(pool, 'query', async (sql, values) => {
     assert.match(sql, /DELETE FROM specs s USING projects p/);
-    assert.match(sql, /s.project_id = p.id AND p.id = \$1 AND p.user_id = \$2 AND s.id = \$3/);
+    assert.match(sql, /s.project_id = p.id AND p.id = \$1 AND \(p.user_id = \$2 OR EXISTS/);
+    assert.match(sql, /pm.role = 'editor'/);
+    assert.match(sql, /\) AND s.id = \$3/);
     assert.deepEqual(values, [7, 8, 9]);
     return { rows: [{ id: 9 }] };
   });

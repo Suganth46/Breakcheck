@@ -11,7 +11,8 @@ const emptyClient = {
   field_usage: [],
 };
 
-export function ClientRegistry({ project, token, specRevision }) {
+export function ClientRegistry({ project, token, specRevision, role = project.role ?? "viewer" }) {
+  const canEdit = role === "owner" || role === "editor";
   const path = `/projects/${project.id}/clients`;
   const clients = useCollection(path, token, "clients");
   const [catalog, setCatalog] = useState({
@@ -152,21 +153,23 @@ export function ClientRegistry({ project, token, specRevision }) {
                     {client.owner_name} · {client.owner_contact}
                   </span>
                   <p>{client.field_usage.length} registered usage entries</p>
-                  <button
-                    type="button"
-                    className="secondary"
-                    disabled={busy}
-                    onClick={() => edit(client)}
-                    aria-label={`Edit ${client.name}`}
-                  >
-                    Edit
-                  </button>
+                  {canEdit && (
+                    <button
+                      type="button"
+                      className="secondary"
+                      disabled={busy}
+                      onClick={() => edit(client)}
+                      aria-label={`Edit ${client.name}`}
+                    >
+                      Edit
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>
           )}
         </section>
-        <section className="panel" aria-labelledby="client-form-title">
+        {canEdit && <section className="panel" aria-labelledby="client-form-title">
           <h3 id="client-form-title">
             {editing === null ? "Add a client app" : "Edit client app"}
           </h3>
@@ -334,7 +337,7 @@ export function ClientRegistry({ project, token, specRevision }) {
               )}
             </fieldset>
           </form>
-        </section>
+        </section>}
       </div>
     </section>
   );
