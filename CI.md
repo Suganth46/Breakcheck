@@ -16,7 +16,8 @@ It does not install or execute application code from the pull request.
    - Variable `BREAKCHECK_SPEC_PATH`: the repository-relative OpenAPI JSON path;
      the default is `openapi.json`. Use a normal file in the repository.
    - Optional variable `BREAKCHECK_FROM`: the saved baseline spec ID. Without it,
-     the latest uploaded spec is the baseline. Pin an ID for reproducible checks.
+     CI uses the project’s explicitly selected baseline. Select it on the project
+     page with **Use as CI baseline**. A new upload does not change it.
 4. Keep `.github/workflows/breakcheck.yml`, `scripts/check-api.mjs`, and
    `server/src/services/openapi.mjs` on the base branch. To use this in a different
    API repository, copy all three files there with the same directory layout.

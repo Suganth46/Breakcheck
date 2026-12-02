@@ -564,3 +564,8 @@ summary {
     grid-template-columns: 1fr;
   }
 }
+
+.baseline-button {
+  display: block;
+  margin-top: 12px;
+}

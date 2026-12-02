@@ -90,3 +90,13 @@ returns `{ spec: { id, project_id, version, content, created_at } }`. Unknown
 or foreign specs return 404; invalid spec IDs return 400. Upload responses still
 include the uploaded content. The client registry's field picker continues to
 use its dedicated usage-options endpoint.
+
+
+## CI baseline
+
+The spec-version list displays the current CI baseline. Select **Use as CI
+baseline** beside a version to pin it. New uploads leave this selection unchanged.
+A failed update preserves the displayed baseline and shows an error. Projects
+without a selected baseline must choose one before CI checks that omit `from`.
+Explicit `from` IDs still override the default; manual dashboard comparisons keep
+their own From/To choices. The client registry picker still uses the latest upload.

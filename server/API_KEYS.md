@@ -38,7 +38,9 @@ The JSON request is:
 ```
 
 `from` is an optional saved spec ID in the key's project. If omitted, the
-most recently uploaded spec is used (upload time, then ID; not semantic version).
+project’s selected `baseline_spec_id` is used. There is no latest-upload fallback.
+If no baseline has been selected, the check returns 404 with instructions to
+select a baseline or supply `from`. An explicit `from` overrides the selection.
 The key determines the project and owner. Body-supplied identities are ignored.
 The complete request must fit the existing 2 MB JSON limit.
 
@@ -83,3 +85,22 @@ Both spec uploads and CI checks accept only OpenAPI `3.0.x` or `3.1.x` with a
 numeric patch version. Swagger 2.0 and unknown versions return a clear 400 error.
 Saved comparisons require distinct `from` and `to` spec IDs; comparing the same
 ID returns 400. CI can still compare identical content against its baseline.
+
+## Pin the default CI baseline
+
+Apply `server/migrations/035_add_project_baseline.sql` to existing databases
+before deploying this change. It requires PostgreSQL 15+ (the project uses 17).
+Fresh installations already include it in `schema.sql`. Existing projects start
+with no baseline; the migration deliberately does not pin an arbitrary upload.
+CI callers already supplying `from` continue to use that explicit spec.
+
+With the owner's JWT, `PUT /api/projects/:id/baseline` with JSON
+`{ "spec_id": 12 }` returns `{ project }`, including `baseline_spec_id`.
+The project list also includes this field. Invalid IDs return 400; missing or
+foreign projects/specs return 404. The database enforces that the baseline spec
+belongs to the same project. Deleting that spec clears the baseline; deleting
+the project still cascades normally. Uploading a spec never changes the pointer.
+
+The project page shows the current CI baseline and provides a **Use as CI
+baseline** button for every version. Changing it affects future CI requests
+that omit `from`; saved comparisons remain unchanged.

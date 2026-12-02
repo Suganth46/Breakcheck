@@ -1,4 +1,4 @@
-import { findProjectsByUser, insertProject } from '../services/projects.js';
+import { setProjectBaseline, findProjectsByUser, insertProject } from '../services/projects.js';
 
 export async function createProject(req, res) {
   const { name } = req.body ?? {};
@@ -17,4 +17,13 @@ export async function createProject(req, res) {
 export async function listProjects(req, res) {
   const projects = await findProjectsByUser(req.user.id);
   res.json({ projects });
+}
+
+export async function updateBaseline(req, res) {
+  const { spec_id: specId } = req.body ?? {};
+  if (!Number.isInteger(specId) || specId < 1 || specId > 2147483647) {
+    throw Object.assign(new Error('spec_id must be a positive integer'), { status: 400, expose: true });
+  }
+  const project = await setProjectBaseline(req.project.id, req.user.id, specId);
+  res.json({ project });
 }

@@ -13,12 +13,16 @@ export async function checkSpec(apiKey, body) {
   const result = await pool.query(
     `SELECT s.id, s.version, s.content FROM specs s
      JOIN projects p ON p.id = s.project_id
-     WHERE p.id = $1 AND p.user_id = $2 AND ($3::integer IS NULL OR s.id = $3)
-     ORDER BY s.created_at DESC, s.id DESC LIMIT 1`,
+     WHERE p.id = $1 AND p.user_id = $2 AND s.id = COALESCE($3::integer, p.baseline_spec_id)`,
     [apiKey.project_id, apiKey.user_id, from ?? null],
   );
   const baseline = result.rows[0];
-  if (!baseline) throw Object.assign(new Error('Baseline spec not found in this project'), { status: 404, expose: true });
+  if (!baseline) {
+    const message = from === undefined
+      ? 'No CI baseline is set. Select a project baseline or provide from.'
+      : 'Baseline spec not found in this project';
+    throw Object.assign(new Error(message), { status: 404, expose: true });
+  }
   const clients = await findClients(apiKey.project_id, apiKey.user_id);
   return {
     project_id: apiKey.project_id,

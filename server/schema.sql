@@ -9,6 +9,7 @@ CREATE TABLE users (
 );
 
 CREATE TABLE projects (
+  baseline_spec_id INTEGER,
   id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   name TEXT NOT NULL,
@@ -26,6 +27,10 @@ CREATE TABLE specs (
   UNIQUE (project_id, version),
   UNIQUE (project_id, id)
 );
+
+ALTER TABLE projects ADD CONSTRAINT projects_baseline_spec_fkey
+  FOREIGN KEY (id, baseline_spec_id) REFERENCES specs(project_id, id)
+  ON DELETE SET NULL (baseline_spec_id);
 
 CREATE TABLE comparisons (
   id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

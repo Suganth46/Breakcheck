@@ -175,6 +175,36 @@ export function SpecVersions({ project, token, onUploaded }) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
+  const [baselineId, setBaselineId] = useState(
+    project.baseline_spec_id ?? null,
+  );
+  const [savingBaseline, setSavingBaseline] = useState(null);
+  const [baselineError, setBaselineError] = useState("");
+  const [baselineNotice, setBaselineNotice] = useState("");
+
+  async function markBaseline(specId) {
+    if (savingBaseline !== null) return;
+    setSavingBaseline(specId);
+    setBaselineError("");
+    setBaselineNotice("");
+    try {
+      const { project: updated } = await apiRequest(
+        `/projects/${project.id}/baseline`,
+        {
+          token,
+          method: "PUT",
+          body: { spec_id: specId },
+        },
+      );
+      setBaselineId(updated.baseline_spec_id);
+      setBaselineNotice("CI baseline updated. New uploads will not change it.");
+    } catch (error) {
+      setBaselineError(error.message);
+    } finally {
+      setSavingBaseline(null);
+    }
+  }
+
   async function upload(event) {
     event.preventDefault();
     if (busy) return;
@@ -207,6 +237,21 @@ export function SpecVersions({ project, token, onUploaded }) {
       <div className="dashboard-grid">
         <section className="panel" aria-labelledby="versions-heading">
           <h2 id="versions-heading">Spec versions</h2>
+          <p className="help">
+            {baselineId === null
+              ? "No CI baseline selected. Choose a version below before running CI without an explicit from ID."
+              : `CI baseline: ${specs.items.find((spec) => spec.id === baselineId)?.version ?? `Spec #${baselineId}`}. New uploads do not change it.`}
+          </p>
+          {baselineError && (
+            <p role="alert" className="error">
+              {baselineError}
+            </p>
+          )}
+          {baselineNotice && (
+            <p role="status" className="notice">
+              {baselineNotice}
+            </p>
+          )}
           {specs.loading ? (
             <p role="status">Loading versions…</p>
           ) : specs.error ? (
@@ -224,6 +269,23 @@ export function SpecVersions({ project, token, onUploaded }) {
                   <span>
                     Uploaded <CreatedDate value={spec.created_at} />
                   </span>
+                  <button
+                    type="button"
+                    className="secondary baseline-button"
+                    disabled={savingBaseline !== null || baselineId === spec.id}
+                    aria-label={
+                      baselineId === spec.id
+                        ? `Current CI baseline ${spec.version}`
+                        : `Use ${spec.version} as CI baseline`
+                    }
+                    onClick={() => markBaseline(spec.id)}
+                  >
+                    {savingBaseline === spec.id
+                      ? "Saving…"
+                      : baselineId === spec.id
+                        ? "Current CI baseline"
+                        : "Use as CI baseline"}
+                  </button>
                 </li>
               ))}
             </ul>

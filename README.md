@@ -20,6 +20,7 @@ break registered clients.
 - Local `$ref` resolution, including recursive schemas, and nested field paths.
 - Client registry with owner details and field choices from the latest upload.
 - Comparison history with saved impact snapshots and breaking/safe change groups.
+- Explicit project CI baselines that stay pinned when new specs are uploaded.
 - Revocable project API keys stored only as hashes.
 - CI checks that compare an incoming spec without saving a version or report.
 - GitHub Actions summaries listing affected apps and owners. The supplied policy
@@ -176,7 +177,7 @@ node scripts/demo.mjs
 ```
 
 The script registers or signs in the demo user, creates a new project, uploads
-both sample specs, registers the Mobile App's `id` usage, saves a comparison,
+both sample specs, pins v1 as the CI baseline, registers the Mobile App's `id` usage, saves a comparison,
 and runs the actual CI checker with a temporary key. It revokes that key afterward.
 Expected output includes:
 

@@ -284,3 +284,109 @@ test("version history renders metadata without fetching full specs", async () =>
   assert.equal(root.root.findAllByType("time").length, 2);
   assert.deepEqual(calls, ["/api/projects/7/specs"]);
 });
+
+test("selecting a CI baseline saves its ID and updates the project display", async () => {
+  let selected;
+  globalThis.fetch = async (url, options) => {
+    if (options.method === "PUT") {
+      assert.equal(url, "/api/projects/7/baseline");
+      assert.equal(options.headers.get("Authorization"), "Bearer test-token");
+      selected = JSON.parse(options.body);
+      return Response.json({ project: { ...project, baseline_spec_id: 2 } });
+    }
+    return Response.json({
+      specs: [
+        {
+          id: 2,
+          project_id: 7,
+          version: "2.0.0",
+          created_at: project.created_at,
+        },
+      ],
+    });
+  };
+  await mountSpecs();
+  assert.match(text(), /No CI baseline selected/);
+  await act(async () =>
+    root.root
+      .findByProps({ "aria-label": "Use 2.0.0 as CI baseline" })
+      .props.onClick(),
+  );
+  assert.deepEqual(selected, { spec_id: 2 });
+  assert.match(text(), /CI baseline: 2.0.0/);
+  assert.equal(
+    root.root.findByProps({ "aria-label": "Current CI baseline 2.0.0" }).props
+      .disabled,
+    true,
+  );
+});
+
+test("a failed baseline change keeps the original pinned version", async () => {
+  globalThis.fetch = async (url, options) =>
+    options.method === "PUT"
+      ? Response.json({ error: "Not Found" }, { status: 404 })
+      : Response.json({
+          specs: [1, 2].map((id) => ({
+            id,
+            project_id: 7,
+            version: `${id}.0.0`,
+            created_at: project.created_at,
+          })),
+        });
+  await act(async () => {
+    root = create(
+      React.createElement(SpecVersions, {
+        project: { ...project, baseline_spec_id: 1 },
+        token: "test-token",
+      }),
+    );
+  });
+  await act(async () =>
+    root.root
+      .findByProps({ "aria-label": "Use 2.0.0 as CI baseline" })
+      .props.onClick(),
+  );
+  assert.match(text(), /Not Found/);
+  assert.match(text(), /CI baseline: 1.0.0/);
+  assert.equal(
+    root.root.findByProps({ "aria-label": "Current CI baseline 1.0.0" }).props
+      .disabled,
+    true,
+  );
+});
+
+test("uploading a new spec does not change the displayed baseline", async () => {
+  let uploaded = false;
+  globalThis.fetch = async (url, options) => {
+    assert.equal(url, "/api/projects/7/specs");
+    if (options.method === "POST") {
+      uploaded = true;
+      return Response.json(
+        { spec: { id: 2, version: "2.0.0" } },
+        { status: 201 },
+      );
+    }
+    return Response.json({
+      specs: (uploaded ? [2, 1] : [1]).map((id) => ({
+        id,
+        project_id: 7,
+        version: `${id}.0.0`,
+        created_at: project.created_at,
+      })),
+    });
+  };
+  await act(async () => {
+    root = create(
+      React.createElement(SpecVersions, {
+        project: { ...project, baseline_spec_id: 1 },
+        token: "test-token",
+      }),
+    );
+  });
+  await fillUpload("2.0.0");
+  await submit();
+  assert.match(text(), /CI baseline: 1.0.0/);
+  assert.ok(
+    root.root.findByProps({ "aria-label": "Use 2.0.0 as CI baseline" }),
+  );
+});

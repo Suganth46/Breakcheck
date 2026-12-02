@@ -41,6 +41,7 @@ async function main() {
     const { spec } = await request(`${path}/specs`, { token, method: 'POST', body: { version: `${version}.0.0`, content } });
     versions.push(spec);
   }
+  await request(`${path}/baseline`, { token, method: 'PUT', body: { spec_id: versions[0].id } });
   await request(`${path}/clients`, { token, method: 'POST', body: {
     name: 'Mobile App', owner_name: 'Alex Chen', owner_contact: 'alex@example.test',
     field_usage: [{ method: 'GET', path: '/users/{id}', location: 'response', field: 'id' }],
@@ -54,7 +55,7 @@ async function main() {
     const code = await new Promise((resolve, reject) => {
       const child = spawn(process.execPath, [fileURLToPath(new URL('./check-api.mjs', import.meta.url))], {
         env: { ...process.env, BREAKCHECK_URL: origin, BREAKCHECK_API_KEY: key.key,
-          BREAKCHECK_FROM: String(versions[0].id), BREAKCHECK_SPEC: fileURLToPath(new URL('../samples/users-v2.json', import.meta.url)) },
+          BREAKCHECK_FROM: '', BREAKCHECK_SPEC: fileURLToPath(new URL('../samples/users-v2.json', import.meta.url)) },
         stdio: 'inherit',
       });
       child.on('error', reject);

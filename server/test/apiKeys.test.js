@@ -80,10 +80,11 @@ test('CI reads a scoped baseline and returns impact without writing', async () =
   assert.equal(calls, 2);
 });
 
-test('CI defaults to latest upload and reports a missing baseline', async () => {
+test('CI defaults to the pinned project baseline and reports when it is unset', async () => {
   pool.query = async (sql, values) => {
     assert.equal(values[2], null);
-    assert.match(sql, /ORDER BY s.created_at DESC, s.id DESC LIMIT 1/);
+    assert.match(sql, /s.id = COALESCE\(\$3::integer, p.baseline_spec_id\)/);
+    assert.doesNotMatch(sql, /ORDER BY/);
     return { rows: [] };
   };
   await assert.rejects(checkSpec({ project_id: 7, user_id: 8 }, { content: { openapi: '3.0.3', paths: {} } }), { status: 404 });

@@ -8,7 +8,7 @@ terminal open with the CI rejection summary. The sample files are
 [`users-v1.json`](../samples/users-v1.json) and
 [`users-v2.json`](../samples/users-v2.json).
 
-If preparing the same scenario manually: upload v1, register Mobile App with
+If preparing the same scenario manually: upload v1, mark it with **Use as CI baseline**, register Mobile App with
 owner Alex Chen and response field `id` on `GET /users/{id}`, then upload v2.
 The picker uses the latest uploaded spec, so register `id` before uploading v2.
 
