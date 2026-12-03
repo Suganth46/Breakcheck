@@ -292,7 +292,7 @@ docker stop breakcheck-test-db
 ```
 
 If `pg_isready` reports startup is still in progress, run it again before testing.
-Expected: seven passing scenarios (eight tests including their parent suite).
+Expected: nine passing scenarios (ten tests including their parent suite).
 The suite fails instead of skipping if `TEST_DATABASE_URL` is missing or the
 database is unavailable. Use a disposable test database with permission to create
 schemas. Each run creates a randomly named schema, applies the real schema there,
@@ -337,3 +337,17 @@ Saved reports preserve the registry snapshot from when they were created.
 
 To stop the demo database without deleting its data, run
 `docker stop breakcheck-postgres`; restart it with `docker start breakcheck-postgres`.
+
+### Authentication rate limits
+
+Registration has its own limit of 10 requests per IP every 15 minutes. Login
+allows 100 failed requests per IP and 10 per normalized email address in that
+window. Successful logins do not consume either login budget. Email matching
+trims whitespace and ignores case, including across different IP addresses.
+Once a budget is exhausted, login returns 429 with `Retry-After` until it resets;
+a correct password cannot bypass an already exhausted budget. Other users on the
+same network can still log in while the shared IP budget remains available.
+
+These limits use in-memory stores per server process and reset on restart.
+Multiple server instances need a shared limiter store to enforce a global budget.
+Keep `TRUST_PROXY_HOPS` aligned with the actual deployment proxy configuration.

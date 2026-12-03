@@ -52,8 +52,57 @@ test('security headers are set and failed login attempts are rate limited', asyn
     },
     body: JSON.stringify({ email: 'missing@example.test', password: 'wrong-password' }),
   });
-  assert.equal(response.status, 401);
-  assert.equal(query.mock.callCount(), 11);
+  assert.equal(response.status, 429);
+  assert.equal(query.mock.callCount(), 10);
+});
+
+test('successful logins preserve both budgets and registration has its own limit', async t => {
+  t.mock.method(pool, 'query', async (_sql, [email]) => ({ rows: [{ id: 1, name: 'User', email, password_hash: 'hash' }] }));
+  t.mock.method(bcrypt, 'compare', async password => password === 'correct-password');
+  const server = app.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  async function send(path, body, ip = '198.51.100.20') {
+    const response = await fetch(`http://127.0.0.1:${server.address().port}/api/auth/${path}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': ip },
+      body: JSON.stringify(body),
+    });
+    await response.json();
+    return response;
+  }
+  const login = (email, password = 'correct-password', ip) => send('login', { email, password }, ip);
+  // Exceed both old limits and the new IP ceiling without consuming the budget.
+  for (let i = 0; i < 105; i++) assert.equal((await login('shared@example.test')).status, 200);
+  for (let i = 0; i < 10; i++) {
+    assert.equal((await login(i % 2 ? ' SHARED@EXAMPLE.TEST ' : 'shared@example.test', 'wrong')).status, 401);
+  }
+  const blocked = await login('shared@example.test', 'wrong', '198.51.100.21');
+  assert.equal(blocked.status, 429);
+  assert.ok(Number(blocked.headers.get('retry-after')) > 0);
+  assert.equal((await login('another@example.test')).status, 200);
+
+  for (let i = 0; i < 10; i++) {
+    assert.equal((await send('register', { name: '', email: 'new@example.test', password: 'password' })).status, 400);
+  }
+  assert.equal((await send('register', {})).status, 429);
+  assert.equal((await login('another@example.test')).status, 200);
+});
+
+test('IP ceiling limits failures spread across different email addresses', async t => {
+  const query = t.mock.method(pool, 'query', async () => ({ rows: [] }));
+  t.mock.method(bcrypt, 'compare', async () => false);
+  const server = app.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  for (let i = 0; i <= 100; i++) {
+    const response = await fetch(`http://127.0.0.1:${server.address().port}/api/auth/login`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '198.51.100.30' },
+      body: JSON.stringify({ email: `spray${i}@example.test`, password: 'wrong' }),
+    });
+    await response.json();
+    assert.equal(response.status, i < 100 ? 401 : 429);
+  }
+  assert.equal(query.mock.callCount(), 100);
 });
 
 test('request body schemas reject missing and invalid field types', async () => {

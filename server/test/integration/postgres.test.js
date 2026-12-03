@@ -71,6 +71,19 @@ test('API and SQL work against PostgreSQL', { timeout: 60000 }, async t => {
       assert.match(rows[0].password_hash, /^\$2[ab]\$/);
     });
 
+    await t.test('successful logins preserve the budget while repeated email failures are limited', async () => {
+      for (let i = 0; i < 12; i++) {
+        await request('POST', '/api/auth/login', null, { email: 'bob@example.test', password });
+      }
+      for (let i = 0; i < 10; i++) {
+        await request('POST', '/api/auth/login', null, {
+          email: i % 2 ? ' BOB@EXAMPLE.TEST ' : 'bob@example.test', password: 'wrong-password',
+        }, 401);
+      }
+      await request('POST', '/api/auth/login', null, { email: 'bob@example.test', password }, 429);
+      await request('POST', '/api/auth/login', null, { email: 'alice@example.test', password });
+    });
+
     await t.test('projects use the JWT owner and specs enforce unique project/version', async () => {
       ({ project } = await request('POST', '/api/projects', alice.token, { name: 'API', user_id: bob.user.id }, 201));
       assert.equal(project.user_id, alice.user.id);
