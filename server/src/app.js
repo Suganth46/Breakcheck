@@ -1,6 +1,7 @@
 import { ciRouter } from './routes/ci.js';
 import express from 'express';
 import cors from 'cors';
+import { corsOptions } from './config/cors.js';
 import helmet from 'helmet';
 import { healthRouter } from './routes/health.js';
 import { authRouter } from './routes/auth.js';
@@ -16,7 +17,7 @@ if (!/^(0|[1-9]\d*)$/.test(trustProxyHopsText)
 export const app = express();
 app.set('trust proxy', Number(trustProxyHopsText));
 app.use(helmet());
-app.use(cors());
+app.use(cors(corsOptions));
 app.use(express.json({ limit: '2mb' }));
 app.use(healthRouter);
 app.use('/api/auth', authRouter);

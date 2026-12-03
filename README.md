@@ -414,3 +414,25 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f server/migrations/039_preserve_compar
 The migration backfills names from the currently stored specs and preserves all
 existing report results. It cannot recover reports already deleted by the old
 cascade behavior. Fresh databases use the updated `server/schema.sql` instead.
+
+### Cross-origin browser access
+
+By default the API sends no CORS headers. The production nginx dashboard and the
+Vite `/api` proxy use same-origin requests and need no CORS permission. Requests
+without an `Origin` header, including CI/API clients, continue to work normally.
+
+For a separate browser frontend, set `CORS_ORIGINS` to a comma-separated list of
+exact origins, for example `https://dashboard.example.com,https://admin.example.com`.
+Surrounding spaces are trimmed; schemes and ports must match. Use origins without
+trailing slashes. Invalid entries (including wildcards, `null`, empty list entries,
+credentials, paths, queries, fragments, or non-HTTP(S) schemes) stop server startup.
+Unknown origins receive no CORS headers, including on preflight requests.
+
+Only when `NODE_ENV=development` and `CORS_ORIGINS` is omitted does the server
+allow `http://localhost:5173` automatically. An explicit list replaces that default;
+an empty value disables it. `.env.example` and Docker Compose set an empty value,
+so remove it or explicitly allow the Vite origin if accessing the API directly
+in development. Restart the server after changing configuration.
+
+CORS controls browser access to responses; it does not replace authentication or
+block requests from command-line clients. JWT and project permissions still apply.
