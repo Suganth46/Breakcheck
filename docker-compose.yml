@@ -20,6 +20,8 @@ services:
     environment:
       DATABASE_URL: postgresql://breakcheck:breakcheck-local-password@db:5432/breakcheck
       JWT_SECRET: ${JWT_SECRET:-breakcheck-local-development-secret-change-me}
+      BREAKCHECK_OWNER_WEBHOOK_URL: ${BREAKCHECK_OWNER_WEBHOOK_URL:-}
+      BREAKCHECK_WEBHOOK_SECRET: ${BREAKCHECK_WEBHOOK_SECRET:-}
       TRUST_PROXY_HOPS: "1"
       PORT: 3000
     depends_on:

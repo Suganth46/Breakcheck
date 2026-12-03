@@ -340,6 +340,9 @@ export function Comparisons({ project, token, specRevision, role = project.role 
               {error}
             </p>
           )}
+          {notifications?.status === "queued" && (
+            <p role="status">Owner notifications are queued for background delivery. Check server logs for the delivery result.</p>
+          )}
           {notifications?.status === "sent" && (
             <p role="status">
               The notification webhook accepted updates for{" "}

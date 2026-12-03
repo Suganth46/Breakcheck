@@ -330,3 +330,14 @@ test("history and report keep saved version names after both specs are deleted",
   assert.match(text(), /Response id was removed/);
   assert.doesNotMatch(text(), /Spec #null/);
 });
+
+test("queued notifications show background delivery rather than claiming success", async () => {
+  globalThis.fetch = async (url, options) => options.method === 'POST'
+    ? Response.json({ comparison, notifications: { status: 'queued', owner_count: 1 } }, { status: 201 })
+    : Response.json(url.endsWith('/specs') ? { specs } : { comparisons: [] });
+  await mount();
+  await choose();
+  await submit();
+  assert.match(text(), /queued for background delivery/);
+  assert.doesNotMatch(text(), /webhook accepted updates/);
+});

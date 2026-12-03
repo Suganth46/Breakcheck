@@ -1,5 +1,5 @@
 import { createComparison, findComparisonsByProject } from '../services/comparisons.js';
-import { notifyAffectedOwners } from '../services/ownerNotifications.js';
+import { queueAffectedOwners } from '../services/ownerNotifications.js';
 
 export async function compareVersions(req, res) {
   const { from, to } = req.body ?? {};
@@ -17,7 +17,7 @@ export async function compareVersions(req, res) {
   }
 
   const comparison = await createComparison(req.project.id, req.user.id, from, to);
-  const notifications = await notifyAffectedOwners(comparison);
+  const notifications = queueAffectedOwners(comparison, res);
   if (notifications.status === 'failed') {
     console.error(`Owner notifications failed for comparison ${comparison.id}: ${notifications.reason}`);
   }
