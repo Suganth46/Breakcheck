@@ -313,3 +313,20 @@ test("impact map links changes to apps and owners and severity filters update th
   assert.match(text(), /Mobile/);
   assert.match(text(), /Alex/);
 });
+
+test("history and report keep saved version names after both specs are deleted", async () => {
+  const saved = { ...comparison, from_spec_id: null, to_spec_id: null,
+    from_version: "release-old", to_version: "release-new" };
+  globalThis.fetch = async url => Response.json(url.endsWith('/specs')
+    ? { specs: [] } : { comparisons: [saved] });
+  await mount();
+  const button = root.root.findByProps({ "aria-pressed": false });
+  assert.match(JSON.stringify(button.children), /release-old/);
+  assert.match(JSON.stringify(button.children), /release-new/);
+  await act(async () => button.props.onClick());
+  const heading = root.root.findByProps({ id: 'report-heading' });
+  assert.match(JSON.stringify(heading.children), /release-old/);
+  assert.match(JSON.stringify(heading.children), /release-new/);
+  assert.match(text(), /Response id was removed/);
+  assert.doesNotMatch(text(), /Spec #null/);
+});

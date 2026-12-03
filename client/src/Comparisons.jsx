@@ -70,8 +70,8 @@ export function ComparisonReport({ comparison, versionName }) {
       aria-labelledby="report-heading"
     >
       <h3 id="report-heading">
-        {versionName(comparison.from_spec_id)} to{" "}
-        {versionName(comparison.to_spec_id)}
+        {comparison.from_version ?? versionName(comparison.from_spec_id)} to{" "}
+        {comparison.to_version ?? versionName(comparison.to_spec_id)}
       </h3>
       <p className="help">
         Saved {new Date(comparison.created_at).toLocaleString()}. App usage and
@@ -385,8 +385,8 @@ export function Comparisons({ project, token, specRevision, role = project.role 
                       setError("");
                     }}
                   >
-                    {versionName(item.from_spec_id)} to{" "}
-                    {versionName(item.to_spec_id)}
+                    {item.from_version ?? versionName(item.from_spec_id)} to{" "}
+                    {item.to_version ?? versionName(item.to_spec_id)}
                   </button>
                   <span>
                     {new Date(item.created_at).toLocaleString()} ·{" "}

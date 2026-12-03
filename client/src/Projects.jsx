@@ -326,7 +326,7 @@ export function SpecVersions({ project, token, onUploaded, role = project.role ?
                         specs.reload();
                         onUploaded?.();
                       }}
-                      deleteMessage="Comparisons involving this version will be deleted. If it is the CI baseline, the baseline will be cleared. Client usage remains registered."
+                      deleteMessage="Saved comparison reports and their version names will be kept. If it is the CI baseline, the baseline will be cleared. Client usage remains registered."
                     />
                   )}
                   <span>

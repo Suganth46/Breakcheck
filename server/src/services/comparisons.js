@@ -10,7 +10,7 @@ export async function createComparison(projectId, userId, fromSpecId, toSpecId) 
     await client.query('BEGIN');
     // Keep project access and both source versions stable until the report is saved.
     const specs = await client.query(
-      `SELECT s.id, s.content FROM specs s
+      `SELECT s.id, s.version, s.content FROM specs s
        JOIN projects p ON p.id = s.project_id
        WHERE p.id = $1 AND (p.user_id = $2 OR EXISTS (
          SELECT 1 FROM project_members pm
@@ -27,10 +27,10 @@ export async function createComparison(projectId, userId, fromSpecId, toSpecId) 
     const clients = await findClients(projectId, userId, null, client);
     const result = addImpactReport(compareSpecs(from.content, to.content), clients);
     const saved = await client.query(
-      `INSERT INTO comparisons (project_id, from_spec_id, to_spec_id, result)
-       VALUES ($1, $2, $3, $4::jsonb)
-       RETURNING id, project_id, from_spec_id, to_spec_id, result, created_at`,
-      [projectId, fromSpecId, toSpecId, JSON.stringify(result)],
+      `INSERT INTO comparisons (project_id, from_spec_id, to_spec_id, result, from_version, to_version)
+       VALUES ($1, $2, $3, $4::jsonb, $5, $6)
+       RETURNING id, project_id, from_spec_id, to_spec_id, from_version, to_version, result, created_at`,
+      [projectId, fromSpecId, toSpecId, JSON.stringify(result), from.version, to.version],
     );
     await client.query('COMMIT');
     return saved.rows[0];
@@ -48,7 +48,7 @@ export async function createComparison(projectId, userId, fromSpecId, toSpecId) 
 
 export async function findComparisonsByProject(projectId, userId) {
   const result = await pool.query(
-    `SELECT c.id, c.project_id, c.from_spec_id, c.to_spec_id, c.result, c.created_at
+    `SELECT c.id, c.project_id, c.from_spec_id, c.to_spec_id, c.from_version, c.to_version, c.result, c.created_at
      FROM comparisons c JOIN projects p ON p.id = c.project_id
     WHERE p.id = $1 AND (p.user_id = $2 OR EXISTS (
       SELECT 1 FROM project_members pm WHERE pm.project_id = p.id AND pm.user_id = $2

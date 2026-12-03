@@ -104,6 +104,8 @@ test('API and SQL work against PostgreSQL', { timeout: 60000 }, async t => {
     await t.test('comparison saves JSONB with registered client impact', async () => {
       ({ client } = await request('POST', `${base}/clients`, alice.token, details, 201));
       ({ comparison } = await request('POST', `${base}/comparisons`, alice.token, { from: from.id, to: to.id }, 201));
+      assert.equal(comparison.from_version, 'v1');
+      assert.equal(comparison.to_version, 'v2');
       assert.deepEqual(comparison.result.summary, { total: 2, breaking: 1, safe: 1 });
       assert.equal(comparison.result.impact.affected_clients, 1);
       assert.equal(comparison.result.changes.find(c => c.type === 'field_removed').affected_clients[0].id, client.id);
@@ -112,8 +114,8 @@ test('API and SQL work against PostgreSQL', { timeout: 60000 }, async t => {
       assert.equal((await request('GET', `${base}/comparisons`, alice.token)).comparisons.length, 1);
       // Exercise the composite FK independently of the service's ownership checks.
       await assert.rejects(pool.query(
-        'INSERT INTO comparisons (project_id, from_spec_id, to_spec_id, result) VALUES ($1, $2, $3, $4)',
-        [project.id, from.id, otherSpec.id, '{}'],
+        'INSERT INTO comparisons (project_id, from_spec_id, to_spec_id, result, from_version, to_version) VALUES ($1, $2, $3, $4, $5, $6)',
+        [project.id, from.id, otherSpec.id, '{}', 'v1', 'v1'],
       ), { code: '23503' });
       key = await request('POST', `${base}/keys`, alice.token, { label: 'Integration' }, 201);
     });
@@ -249,17 +251,23 @@ test('API and SQL work against PostgreSQL', { timeout: 60000 }, async t => {
     });
 
     await t.test('spec and project deletion enforce baseline and dependent-row cascades', async () => {
-      await request('DELETE', `${base}/specs/${from.id}`, alice.token, undefined, 204);
+      await request('DELETE', `${base}/specs/${from.id}`, carol.token, undefined, 204);
       assert.equal((await request('GET', '/api/projects', alice.token)).projects[0].baseline_spec_id, null);
-      assert.deepEqual((await request('GET', `${base}/comparisons`, alice.token)).comparisons, []);
+      assert.deepEqual((await request('GET', `${base}/comparisons`, alice.token)).comparisons,
+        [{ ...comparison, from_spec_id: null }]);
+      await request('PATCH', `${base}/specs/${to.id}`, alice.token, { version: 'renamed' });
+      await request('DELETE', `${base}/specs/${to.id}`, alice.token, undefined, 204);
+      assert.deepEqual((await request('GET', `${base}/comparisons`, alice.token)).comparisons,
+        [{ ...comparison, from_spec_id: null, to_spec_id: null }]);
       await request('DELETE', base, alice.token, undefined, 204);
       const { rows } = await pool.query(`SELECT
+        (SELECT count(*)::int FROM comparisons WHERE project_id = $1) AS comparisons,
         (SELECT count(*)::int FROM specs WHERE project_id = $1) AS specs,
         (SELECT count(*)::int FROM clients WHERE project_id = $1) AS clients,
         (SELECT count(*)::int FROM field_usage WHERE client_id = $2) AS usage,
         (SELECT count(*)::int FROM api_keys WHERE project_id = $1) AS keys,
         (SELECT count(*)::int FROM project_members WHERE project_id = $1) AS members`, [project.id, client.id]);
-      assert.deepEqual(rows[0], { specs: 0, clients: 0, usage: 0, keys: 0, members: 0 });
+      assert.deepEqual(rows[0], { comparisons: 0, specs: 0, clients: 0, usage: 0, keys: 0, members: 0 });
       assert.equal((await request('GET', `/api/projects/${otherProject.id}/specs`, bob.token)).specs.length, 1);
     });
   } finally {

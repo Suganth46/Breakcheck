@@ -45,12 +45,14 @@ ALTER TABLE projects ADD CONSTRAINT projects_baseline_spec_fkey
 CREATE TABLE comparisons (
   id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
-  from_spec_id INTEGER NOT NULL,
-  to_spec_id INTEGER NOT NULL,
+  from_spec_id INTEGER,
+  to_spec_id INTEGER,
+  from_version TEXT NOT NULL,
+  to_version TEXT NOT NULL,
   result JSONB NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (project_id, from_spec_id) REFERENCES specs(project_id, id) ON DELETE CASCADE,
-  FOREIGN KEY (project_id, to_spec_id) REFERENCES specs(project_id, id) ON DELETE CASCADE
+  FOREIGN KEY (project_id, from_spec_id) REFERENCES specs(project_id, id) ON DELETE SET NULL (from_spec_id),
+  FOREIGN KEY (project_id, to_spec_id) REFERENCES specs(project_id, id) ON DELETE SET NULL (to_spec_id)
 );
 
 CREATE INDEX comparisons_project_history_idx ON comparisons(project_id, created_at DESC, id DESC);

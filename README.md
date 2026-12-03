@@ -292,7 +292,7 @@ docker stop breakcheck-test-db
 ```
 
 If `pg_isready` reports startup is still in progress, run it again before testing.
-Expected: nine passing scenarios (ten tests including their parent suite).
+Expected: eleven passing tests, including the API scenarios and comparison-history migration.
 The suite fails instead of skipping if `TEST_DATABASE_URL` is missing or the
 database is unavailable. Use a disposable test database with permission to create
 schemas. Each run creates a randomly named schema, applies the real schema there,
@@ -351,3 +351,21 @@ same network can still log in while the shared IP budget remains available.
 These limits use in-memory stores per server process and reset on restart.
 Multiple server instances need a shared limiter store to enforce a global budget.
 Keep `TRUST_PROXY_HOPS` aligned with the actual deployment proxy configuration.
+
+### Saved comparison history
+
+Deleting a spec keeps its comparison reports. Reports store `from_version` and
+`to_version` at comparison time; those names remain unchanged after a rename or
+deletion. Deleted source IDs become null. Deleting the project still deletes its
+history, as described in the project deletion confirmation.
+
+Existing databases must apply `server/migrations/039_preserve_comparison_history.sql`
+once, after migration 038 and before running this server version. For example:
+
+```sh
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f server/migrations/039_preserve_comparison_history.sql
+```
+
+The migration backfills names from the currently stored specs and preserves all
+existing report results. It cannot recover reports already deleted by the old
+cascade behavior. Fresh databases use the updated `server/schema.sql` instead.
