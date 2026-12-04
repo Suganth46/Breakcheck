@@ -1,0 +1,59 @@
+# Local development only. Never deploy these public defaults.
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: breakcheck
+      POSTGRES_USER: breakcheck
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-breakcheck-local-password}
+    volumes:
+      - postgres-dev-data:/var/lib/postgresql/data
+      - ./server/schema.sql:/docker-entrypoint-initdb.d/001-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U breakcheck -d breakcheck"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  server:
+    build:
+      context: ./server
+    environment:
+      NODE_ENV: development
+      PGHOST: db
+      PGPORT: 5432
+      PGDATABASE: breakcheck
+      PGUSER: breakcheck
+      PGPASSWORD: ${POSTGRES_PASSWORD:-breakcheck-local-password}
+      JWT_SECRET: ${JWT_SECRET:-breakcheck-local-development-secret-change-me}
+      BREAKCHECK_OWNER_WEBHOOK_URL: ${BREAKCHECK_OWNER_WEBHOOK_URL:-}
+      BREAKCHECK_WEBHOOK_SECRET: ${BREAKCHECK_WEBHOOK_SECRET:-}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+      TRUST_PROXY_HOPS: "1"
+      PORT: 3000
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  client:
+    build:
+      context: ./client
+    ports:
+      - "127.0.0.1:8080:80"
+    depends_on:
+      server:
+        condition: service_healthy
+
+volumes:
+  postgres-dev-data:

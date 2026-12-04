@@ -1,0 +1,4 @@
+# Compose secrets belong in the local environment, never in Git.
+.env
+.env.*
+!.env.example

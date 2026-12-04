@@ -67,4 +67,7 @@ jobs:
         run: npm run build --prefix client
 
       - name: Build Docker images
-        run: docker compose build
+        run: |
+          export JWT_SECRET="$(openssl rand -hex 32)"
+          export POSTGRES_PASSWORD="$(openssl rand -hex 32)"
+          docker compose build
