@@ -270,6 +270,47 @@ test('API and SQL work against PostgreSQL', { timeout: 60000 }, async t => {
       assert.deepEqual(rows[0], { comparisons: 0, specs: 0, clients: 0, usage: 0, keys: 0, members: 0 });
       assert.equal((await request('GET', `/api/projects/${otherProject.id}/specs`, bob.token)).specs.length, 1);
     });
+    await t.test('account changes revoke sessions and deletion removes only owned projects', async () => {
+      const email = 'account@example.test';
+      await request('POST', '/api/auth/register', null, { name: 'Account', email, password }, 201);
+      const first = await request('POST', '/api/auth/login', null, { email, password });
+      const second = await request('POST', '/api/auth/login', null, { email, password });
+      const renewed = await request('POST', '/api/auth/refresh', first.token, {});
+      assert.equal(renewed.user.id, first.user.id);
+      assert.equal(renewed.user.token_version, undefined);
+      await request('PATCH', '/api/auth/password', first.token, { current_password: 'wrong', new_password: password }, 400);
+      await request('PATCH', '/api/auth/password', first.token, { current_password: password, new_password: 'short' }, 400);
+      const replacement = randomBytes(16).toString('hex');
+      await request('PATCH', '/api/auth/password', first.token, {
+        current_password: password, new_password: replacement, user_id: bob.user.id,
+      }, 204);
+      for (const token of [first.token, second.token, renewed.token]) {
+        await request('GET', '/api/projects', token, undefined, 401);
+        await request('POST', '/api/auth/refresh', token, {}, 401);
+      }
+      await request('POST', '/api/auth/login', null, { email, password }, 401);
+      const fresh = await request('POST', '/api/auth/login', null, { email, password: replacement });
+      const { project: owned } = await request('POST', '/api/projects', fresh.token, { name: 'To delete' }, 201);
+      await request('POST', `/api/projects/${owned.id}/specs`, fresh.token, { version: 'v1', content: specs[0] }, 201);
+      const apiKey = await request('POST', `/api/projects/${owned.id}/keys`, fresh.token, {}, 201);
+      await request('POST', `/api/projects/${otherProject.id}/members`, bob.token, { email, role: 'editor' }, 201);
+      await request('DELETE', '/api/auth/account', fresh.token, { current_password: replacement }, 400);
+      await request('DELETE', '/api/auth/account', fresh.token, { current_password: 'wrong', delete_owned_projects: true }, 400);
+      await request('DELETE', '/api/auth/account', fresh.token, {
+        current_password: replacement, delete_owned_projects: true, user_id: bob.user.id,
+      }, 204);
+      await request('GET', '/api/projects', fresh.token, undefined, 401);
+      await request('POST', '/api/auth/refresh', fresh.token, {}, 401);
+      await request('POST', '/api/auth/login', null, { email, password: replacement }, 401);
+      await request('POST', '/api/ci/check', apiKey.key, { content: specs[0] }, 401);
+      const remaining = await pool.query(`SELECT
+        (SELECT count(*)::int FROM users WHERE id = $1) AS users,
+        (SELECT count(*)::int FROM projects WHERE id = $2) AS projects,
+        (SELECT count(*)::int FROM specs WHERE project_id = $2) AS specs,
+        (SELECT count(*)::int FROM project_members WHERE user_id = $1) AS memberships`, [first.user.id, owned.id]);
+      assert.deepEqual(remaining.rows[0], { users: 0, projects: 0, specs: 0, memberships: 0 });
+      assert.equal((await request('GET', `/api/projects/${otherProject.id}/specs`, bob.token)).specs.length, 1);
+    });
   } finally {
     if (server) await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
     try {

@@ -337,7 +337,7 @@ docker stop breakcheck-test-db
 ```
 
 If `pg_isready` reports startup is still in progress, run it again before testing.
-Expected: eleven passing tests, including the API scenarios and comparison-history migration.
+Expected: twelve passing tests, including account management, the API scenarios, and comparison-history migration.
 The suite fails instead of skipping if `TEST_DATABASE_URL` is missing or the
 database is unavailable. Use a disposable test database with permission to create
 schemas. Each run creates a randomly named schema, applies the real schema there,
@@ -436,3 +436,41 @@ in development. Restart the server after changing configuration.
 
 CORS controls browser access to responses; it does not replace authentication or
 block requests from command-line clients. JWT and project permissions still apply.
+
+### Account settings and renewable sessions
+
+Open **Account settings** in the dashboard to change your password or delete your
+account. `PATCH /api/auth/password` accepts `current_password` and `new_password`;
+the new password uses the same 8-character / 72-UTF-8-byte rules as registration.
+A successful change returns 204 and invalidates all existing JWT sessions, including
+renewed tokens. Sign in again with the new password. Project API keys remain valid
+unless individually revoked.
+
+`DELETE /api/auth/account` requires `current_password` and the explicit boolean
+`delete_owned_projects: true`. It returns 204 and permanently deletes the account,
+all owned projects and their dependent data/API keys, and memberships in others'
+projects. Other owners' projects remain. There is no project transfer in this flow;
+the UI requires a checkbox and a final destructive confirmation.
+
+`POST /api/auth/refresh` requires a currently valid Bearer JWT and returns the same
+`{ token, user }` shape as login. Tokens last up to one hour; renewal preserves an
+absolute seven-day deadline from login. Expired or revoked tokens cannot renew.
+The dashboard attempts renewal five minutes before expiry if there was keyboard,
+pointer, or focus activity in the last 15 minutes. Renewal preserves the workspace
+and its unsaved form state. An expiry warning offers **Extend session**; failed
+renewal preserves the current session until expiry. Idle sessions and sessions at
+the seven-day limit require sign-in again. Closing the tab clears sessionStorage;
+passwords and separate refresh tokens are never stored there. Sign-out clears the
+local token; password changes revoke tokens on the server.
+
+Existing databases must apply `server/migrations/040_account_sessions.sql` after
+migration 039 before starting this server. It adds a per-user token version;
+existing one-hour JWTs remain valid until expiry unless a password change revokes
+them. Every authenticated request checks that the account exists and its token
+version matches. Fresh databases use `server/schema.sql`.
+
+Member lookup trade-off: adding a member is restricted to project owners, but
+`User not found` still reveals whether an email is registered. This release adds
+existing users only; it does not queue invitations or send invitation emails.
+Only grant owner access to people permitted to perform these lookups. A future
+invitation flow would be needed to hide account existence consistently.

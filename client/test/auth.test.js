@@ -129,3 +129,42 @@ test("expired tokens cannot restore or create a session", async () => {
     /Invalid login response/,
   );
 });
+
+test('renewal replaces the token without putting the workspace back into loading state', async () => {
+  const newer = `header.${Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 7200 })).toString('base64url')}.signature`;
+  storage.set('breakcheck.session', JSON.stringify(session));
+  await mount();
+  globalThis.fetch = async (url, options) => {
+    assert.equal(url, '/api/auth/refresh');
+    assert.equal(options.method, 'POST');
+    assert.equal(options.headers.get('Authorization'), `Bearer ${token}`);
+    return Response.json({ ...session, token: newer });
+  };
+  await act(async () => auth.renew());
+  assert.equal(auth.session.token, newer);
+  assert.equal(auth.checking, false);
+  assert.equal(auth.sessionWarning, '');
+});
+
+test('renewal failure warns without discarding the existing session', async () => {
+  storage.set('breakcheck.session', JSON.stringify(session));
+  await mount();
+  globalThis.fetch = async () => { throw new Error('offline'); };
+  await act(async () => auth.renew());
+  assert.equal(auth.session.token, token);
+  assert.match(auth.sessionWarning, /Save your work/);
+});
+
+test('warning appears before expiry and active sessions renew automatically', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.now() });
+  storage.set('breakcheck.session', JSON.stringify(session));
+  await mount();
+  await act(async () => t.mock.timers.tick(50 * 60000));
+  window.dispatchEvent(new Event('keydown'));
+  let calls = 0;
+  globalThis.fetch = async () => { calls++; throw new Error('offline'); };
+  await act(async () => t.mock.timers.tick(6 * 60000));
+  assert.equal(calls, 1);
+  assert.match(auth.sessionWarning, /Save your work/);
+  assert.ok(auth.session);
+});

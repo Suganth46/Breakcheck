@@ -6,7 +6,7 @@ const dummyPasswordHash = '$2b$12$oRckXOOOXzA/kSU8hjdbxOhq1va4IiZwAu7MjiQHdgHvSR
 
 export async function authenticateUser(email, password) {
   const result = await pool.query(
-    'SELECT id, name, email, password_hash, created_at FROM users WHERE email = $1',
+    'SELECT id, name, email, password_hash, token_version, created_at FROM users WHERE email = $1',
     [email],
   );
   const user = result.rows[0];
@@ -20,7 +20,7 @@ export async function authenticateUser(email, password) {
     });
   }
 
-  return { id: user.id, name: user.name, email: user.email, created_at: user.created_at };
+  return { id: user.id, name: user.name, email: user.email, created_at: user.created_at, token_version: user.token_version ?? 0 };
 }
 
 export async function createUser(name, email, password) {

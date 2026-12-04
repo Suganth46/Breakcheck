@@ -9,6 +9,7 @@ import {
 } from "react-router-dom";
 import { apiRequest } from "./api";
 import { useAuth } from "./AuthContext";
+import { Account } from "./Account";
 import { Projects } from "./Projects";
 
 function Brand() {
@@ -98,9 +99,9 @@ function AuthPage({ register = false }) {
               ? "Start checking your API changes."
               : "Sign in to your BreakCheck workspace."}
           </p>
-          {location.state?.message && (
+          {(auth.notice || location.state?.message) && (
             <p className="notice" role="status">
-              {location.state.message}
+              {auth.notice || location.state?.message}
             </p>
           )}
           <form onSubmit={submit}>
@@ -164,15 +165,21 @@ function AuthPage({ register = false }) {
 
 function Workspace() {
   const auth = useAuth();
+  const location = useLocation();
   if (!auth.session) return <Navigate to="/login" replace />;
   return (
     <div className="workspace">
       <header>
         <Brand />
+        <Link to="/account">Account settings</Link>
         <button className="secondary" onClick={auth.signOut}>
           Sign out
         </button>
       </header>
+      {auth.sessionWarning && <section className="panel" role="alert">
+        <p>{auth.sessionWarning}</p>
+        <button disabled={auth.renewing} onClick={auth.renew}>{auth.renewing ? 'Extending…' : 'Extend session'}</button>
+      </section>}
       <div className={auth.checking || auth.error ? "account-card" : undefined}>
         {auth.checking ? (
           <p role="status">Checking your session…</p>
@@ -187,7 +194,7 @@ function Workspace() {
             </button>
           </>
         ) : (
-          <Projects />
+          location.pathname === "/account" ? <Account /> : <Projects />
         )}
       </div>
     </div>
@@ -200,6 +207,7 @@ export default function App() {
       <Route path="/login" element={<AuthPage key="login" />} />
       <Route path="/register" element={<AuthPage key="register" register />} />
       <Route path="/" element={<Workspace />} />
+      <Route path="/account" element={<Workspace />} />
       <Route path="/projects/:projectId" element={<Workspace />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

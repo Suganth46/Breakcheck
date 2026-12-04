@@ -46,6 +46,6 @@ test('unknown accounts reuse a fixed dummy hash and cannot authenticate even if 
 test('valid login still returns user details without the hash', async t => {
   t.mock.method(pool, 'query', async () => ({ rows: [user] }));
   assert.deepEqual(await authenticateUser(user.email, 'test-password'), {
-    id: user.id, name: user.name, email: user.email, created_at: user.created_at,
+    id: user.id, name: user.name, email: user.email, created_at: user.created_at, token_version: 0,
   });
 });

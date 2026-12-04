@@ -168,3 +168,11 @@ The list shows labels/IDs, creation dates, active/revoked status, and last-used
 times. **Refresh keys** updates activity. **Revoke** asks for confirmation and
 prevents future authentication. The **CI setup instructions** link explains
 repository variables, secrets, the baseline, and required status checks.
+
+
+Account settings at `/account` supports current-password-protected password changes
+and confirmed account deletion. Password changes sign out all sessions; account
+deletion also removes owned projects. Active sessions renew shortly before expiry
+without remounting the workspace; an expiry warning offers manual extension.
+Sessions have a seven-day absolute limit. See the root README for API contracts
+and migration 040.
