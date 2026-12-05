@@ -82,7 +82,19 @@ test("adds a client with selected usage and refreshes the registry", async () =>
   await submit();
   assert.deepEqual(saved.field_usage, [usage]);
   assert.match(text(), /Saved Mobile/);
-  assert.match(text(), /registered usage entries/);
+  assert.ok(root.root.findAllByType("p").some(p => p.children.join("") === "1 registered usage entry"));
+});
+
+test("registry uses the plural for zero and multiple usage entries", async () => {
+  const clients = [
+    { ...client, field_usage: [] },
+    { ...client, id: 4, field_usage: [usage, { ...usage, field: "name" }] },
+  ];
+  globalThis.fetch = async url => Response.json(url.endsWith("usage-options") ? catalog : { clients });
+  await mount("viewer");
+  const labels = root.root.findAllByType("p").map(p => p.children.join(""));
+  assert.ok(labels.includes("0 registered usage entries"));
+  assert.ok(labels.includes("2 registered usage entries"));
 });
 
 test("editing preserves old usage unless explicitly removed and uses PUT", async () => {
@@ -186,7 +198,7 @@ test("HAR suggestions can be reviewed and accepted into the client draft", async
   await act(async () => root.root.findByProps({ name: "har" }).props.onChange({
     target: { files: [file], value: "requests.har" },
   }));
-  assert.match(text(), /1 matching requests/);
+  assert.match(text(), /1 matching request\. Skipped 0 unmatched entries/);
   assert.match(text(), /request.*email/);
   assert.match(text(), /POST.*\/users.*request.*name/);
   assert.doesNotMatch(text(), /response · id/);

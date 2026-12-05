@@ -363,6 +363,10 @@ dl {
   border-radius: 6px;
   overflow-wrap: anywhere;
 }
+.notice-warning {
+  background: #fff3cd;
+  color: #704600;
+}
 input[type="file"] {
   font-size: 14px;
   padding: 12px;

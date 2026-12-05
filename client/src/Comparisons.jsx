@@ -1,8 +1,9 @@
 import React, { useState } from "react";
 import { apiRequest } from "./api";
 import { useCollection, LoadError } from "./collections";
+import { pluralize } from "./pluralize";
 
-function ImpactGraph({ paths }) {
+function ImpactGraph({ paths, severityFilter }) {
   return (
     <section className="impact-graph-section" aria-labelledby="impact-graph-title">
       <h4 id="impact-graph-title">Change to app impact map</h4>
@@ -11,7 +12,9 @@ function ImpactGraph({ paths }) {
       </p>
       {paths.length === 0 ? (
         <p className="help" role="status">
-          No affected app paths match this severity filter.
+          {severityFilter === "all"
+            ? "No affected apps were identified from registered usage."
+            : "No affected app paths match this severity filter."}
         </p>
       ) : (
         <div className="impact-graph" role="list" aria-label="Change to app impact paths">
@@ -45,6 +48,7 @@ function ImpactGraph({ paths }) {
 
 export function ComparisonReport({ comparison, versionName }) {
   const { result } = comparison;
+  const unmatched = result.impact?.unmatched_breaking_changes;
   const groups = ["breaking", "safe"];
   const [severityFilter, setSeverityFilter] = useState("all");
   const severityOptions = [
@@ -79,21 +83,21 @@ export function ComparisonReport({ comparison, versionName }) {
       </p>
       <dl className="report-summary">
         <div>
-          <dt>Breaking changes</dt>
+          <dt>Breaking {pluralize(result.summary.breaking, "change")}</dt>
           <dd>{result.summary.breaking}</dd>
         </div>
         <div>
-          <dt>Safe changes</dt>
+          <dt>Safe {pluralize(result.summary.safe, "change")}</dt>
           <dd>{result.summary.safe}</dd>
         </div>
         <div>
-          <dt>Affected apps</dt>
+          <dt>Affected {pluralize(result.impact?.affected_clients, "app")}</dt>
           <dd>{result.impact?.affected_clients ?? "Unavailable"}</dd>
         </div>
       </dl>
-      {result.impact?.unmatched_breaking_changes > 0 && (
-        <p className="notice">
-          {result.impact.unmatched_breaking_changes} breaking changes have no
+      {unmatched > 0 && (
+        <p className="notice notice-warning">
+          {unmatched} breaking {pluralize(unmatched, "change has", "changes have")} no
           matching registered usage. This does not prove that no apps are
           affected.
         </p>
@@ -124,7 +128,7 @@ export function ComparisonReport({ comparison, versionName }) {
               </button>
             ))}
           </div>
-          {result.impact && <ImpactGraph paths={impactPaths} />}
+          {result.impact && <ImpactGraph paths={impactPaths} severityFilter={severityFilter} />}
           {visibleGroups.map((severity) => {
             const changes = visibleChanges.filter(
               (change) => change.severity === severity,
@@ -136,7 +140,7 @@ export function ComparisonReport({ comparison, versionName }) {
                 className="change-group"
               >
                 <h4>
-                  {severity === "breaking" ? "Breaking" : "Safe"} changes (
+                  {severity === "breaking" ? "Breaking" : "Safe"} {pluralize(changes.length, "change")} (
                   {changes.length})
                 </h4>
                 {changes.length === 0 ? (
@@ -346,7 +350,7 @@ export function Comparisons({ project, token, specRevision, role = project.role 
           {notifications?.status === "sent" && (
             <p role="status">
               The notification webhook accepted updates for{" "}
-              {notifications.owner_count} affected owner(s).
+              {notifications.owner_count} affected {pluralize(notifications.owner_count, "owner")}.
             </p>
           )}
           {notifications?.status === "not_configured" && (

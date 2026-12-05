@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { apiRequest } from "./api";
 import { useCollection, LoadError } from "./collections";
 import { suggestHarUsage } from "./harUsage";
+import { pluralize } from "./pluralize";
 
 const usageKey = (entry) =>
   JSON.stringify([entry.method, entry.path, entry.location, entry.field]);
@@ -166,7 +167,7 @@ export function ClientRegistry({ project, token, specRevision, role = project.ro
       setSelectedHarSuggestions(suggestions.map(usageKey));
       setHarAlreadySelected(result.suggestions.length > 0 && suggestions.length === 0);
       setHarSummary(
-        `Analyzed ${result.matchedRequests} matching requests; ${result.unmatchedRequests} unmatched entries skipped.`
+        `Analyzed ${result.matchedRequests} matching ${pluralize(result.matchedRequests, "request")}. Skipped ${result.unmatchedRequests} unmatched ${pluralize(result.unmatchedRequests, "entry", "entries")}.`
         + (result.skippedBodies
           ? ` Skipped ${result.skippedBodies} unsupported or oversized request bodies.`
           : ""),
@@ -191,7 +192,7 @@ export function ClientRegistry({ project, token, specRevision, role = project.ro
         ],
       };
     });
-    setNotice(`Added ${additions.length} request usage suggestion${additions.length === 1 ? "" : "s"} to the draft.`);
+    setNotice(`Added ${additions.length} request usage ${pluralize(additions.length, "suggestion")} to the draft.`);
     setHarSuggestions([]);
     setSelectedHarSuggestions([]);
     setHarSummary("");
@@ -221,7 +222,7 @@ export function ClientRegistry({ project, token, specRevision, role = project.ro
                   <span>
                     {client.owner_name} · {client.owner_contact}
                   </span>
-                  <p>{client.field_usage.length} registered usage entries</p>
+                  <p>{client.field_usage.length} registered usage {pluralize(client.field_usage.length, "entry", "entries")}</p>
                   {canEdit && (
                     <button
                       type="button"

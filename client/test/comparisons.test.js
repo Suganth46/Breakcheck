@@ -248,24 +248,33 @@ test("empty results and missing impact data are explained", async () => {
   assert.match(text(), /Unavailable/);
 });
 
-test("unmatched breaking changes do not claim no apps are affected", async () => {
-  const unmatched = structuredClone(comparison);
-  unmatched.result.impact = {
-    affected_clients: 0,
-    unmatched_breaking_changes: 1,
-  };
-  unmatched.result.changes[0].affected_clients = [];
-  await act(async () => {
-    root = create(
-      React.createElement(ComparisonReport, {
-        comparison: unmatched,
-        versionName: (id) => String(id),
-      }),
-    );
+for (const [count, expected] of [
+  [0, null],
+  [1, "1 breaking change has no matching registered usage."],
+  [2, "2 breaking changes have no matching registered usage."],
+]) {
+  test(`report describes ${count} unmatched breaking changes`, async () => {
+    const report = structuredClone(comparison);
+    const [breaking, safe] = report.result.changes;
+    report.result.changes = [
+      ...Array.from({ length: count }, () => ({ ...breaking, affected_clients: [] })),
+      safe,
+    ];
+    report.result.summary = { total: count + 1, breaking: count, safe: 1 };
+    report.result.impact = { affected_clients: 0, unmatched_breaking_changes: count };
+    await act(async () => {
+      root = create(React.createElement(ComparisonReport, { comparison: report, versionName: String }));
+    });
+    const warnings = root.root.findAllByProps({ className: "notice notice-warning" });
+    assert.equal(warnings.length, expected ? 1 : 0);
+    if (expected) {
+      assert.ok(warnings[0].children.join("").startsWith(expected));
+      assert.match(text(), /does not prove that no apps are affected/);
+    }
+    assert.match(text(), /No affected apps were identified from registered usage/);
+    assert.doesNotMatch(text(), /No affected app paths match this severity filter/);
   });
-  assert.match(text(), /does not prove that no apps are affected/);
-  assert.match(text(), /No registered app usage matches/);
-});
+}
 
 test("impact map links changes to apps and owners and severity filters update the report", async () => {
   await act(async () => {
@@ -276,6 +285,7 @@ test("impact map links changes to apps and owners and severity filters update th
       }),
     );
   });
+  assert.ok(root.root.findAllByType("dt").some(label => label.children.join("") === "Affected app"));
   assert.match(text(), /Change to app impact map/);
   assert.match(text(), /Mobile/);
   assert.match(text(), /Alex/);
