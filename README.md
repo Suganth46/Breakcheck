@@ -421,13 +421,18 @@ To stop the demo database without deleting its data, run
 
 ### Authentication rate limits
 
-Registration has its own limit of 10 requests per IP every 15 minutes. Login
-allows 100 failed requests per IP and 10 per normalized email address in that
-window. Successful logins do not consume either login budget. Email matching
-trims whitespace and ignores case, including across different IP addresses.
-Once a budget is exhausted, login returns 429 with `Retry-After` until it resets;
-a correct password cannot bypass an already exhausted budget. Other users on the
-same network can still log in while the shared IP budget remains available.
+Registration has its own limit of 10 requests per IP every 15 minutes. In the
+same period, login allows 10 failures per email and client IP pair, with a
+ceiling of 100 failures across all emails from one IP. Email matching trims
+whitespace and ignores case. Both limits group IPv6 clients by /56 subnet.
+Successful logins do not consume either login budget.
+
+Exhausting a pair's budget blocks further logins for that email from that
+network. The owner can still sign in from another network with available
+budget. This also means distributed password guesses can use separate budgets.
+Users sharing an IP share its 100-failure ceiling. A 429 response reports the
+remaining seconds in the error message, the `retry_after_seconds` JSON field
+and the `Retry-After` header.
 
 These limits use in-memory stores per server process and reset on restart.
 Multiple server instances need a shared limiter store to enforce a global budget.

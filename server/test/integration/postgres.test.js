@@ -26,16 +26,17 @@ test('API and SQL work against PostgreSQL', { timeout: 60000 }, async t => {
     process.env.DATABASE_URL = url.toString();
     process.env.JWT_SECRET = randomBytes(32).toString('hex');
     process.env.BREAKCHECK_OWNER_WEBHOOK_URL = '';
+    process.env.TRUST_PROXY_HOPS = '1';
     ({ pool } = await import('../../src/config/db.js'));
     await pool.query(await readFile(new URL('../../schema.sql', import.meta.url), 'utf8'));
     const { app } = await import('../../src/app.js');
     server = app.listen(0, '127.0.0.1');
     await once(server, 'listening');
     const origin = `http://127.0.0.1:${server.address().port}`;
-    async function request(method, path, token, body, expected = 200) {
+    async function request(method, path, token, body, expected = 200, headers = {}) {
       const response = await fetch(origin + path, {
         method,
-        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        headers: { 'Content-Type': 'application/json', ...headers, ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
       const result = response.status === 204 ? null : await response.json();
@@ -81,6 +82,9 @@ test('API and SQL work against PostgreSQL', { timeout: 60000 }, async t => {
         }, 401);
       }
       await request('POST', '/api/auth/login', null, { email: 'bob@example.test', password }, 429);
+      const owner = await request('POST', '/api/auth/login', null, { email: 'bob@example.test', password },
+        200, { 'X-Forwarded-For': '192.0.2.47' });
+      assert.equal(owner.user.id, bob.user.id);
       await request('POST', '/api/auth/login', null, { email: 'alice@example.test', password });
     });
 

@@ -40,8 +40,11 @@ test('security headers are set and failed login attempts are rate limited', asyn
   assert.equal(response.status, 429);
   assert.equal(query.mock.callCount(), 10);
   assert.equal(compare.mock.callCount(), 10);
+  const seconds = Number(response.headers.get('retry-after'));
+  assert.ok(Number.isInteger(seconds) && seconds > 0 && seconds <= 900);
   assert.deepEqual(await response.json(), {
-    error: 'Too many authentication attempts. Please try again later.',
+    error: `Too many authentication attempts. Please try again in ${seconds} seconds.`,
+    retry_after_seconds: seconds,
   });
 
   response = await fetch(`${origin}/api/auth/login`, {
@@ -52,8 +55,8 @@ test('security headers are set and failed login attempts are rate limited', asyn
     },
     body: JSON.stringify({ email: 'missing@example.test', password: 'wrong-password' }),
   });
-  assert.equal(response.status, 429);
-  assert.equal(query.mock.callCount(), 10);
+  assert.equal(response.status, 401);
+  assert.equal(query.mock.callCount(), 11);
 });
 
 test('successful logins preserve both budgets and registration has its own limit', async t => {
@@ -76,9 +79,10 @@ test('successful logins preserve both budgets and registration has its own limit
   for (let i = 0; i < 10; i++) {
     assert.equal((await login(i % 2 ? ' SHARED@EXAMPLE.TEST ' : 'shared@example.test', 'wrong')).status, 401);
   }
-  const blocked = await login('shared@example.test', 'wrong', '198.51.100.21');
+  const blocked = await login('shared@example.test');
   assert.equal(blocked.status, 429);
   assert.ok(Number(blocked.headers.get('retry-after')) > 0);
+  assert.equal((await login('shared@example.test', 'correct-password', '198.51.100.21')).status, 200);
   assert.equal((await login('another@example.test')).status, 200);
 
   for (let i = 0; i < 10; i++) {
