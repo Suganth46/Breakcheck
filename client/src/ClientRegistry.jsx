@@ -271,7 +271,7 @@ export function ClientRegistry({ project, token, specRevision, role = project.ro
                   />
                 </label>
               ))}
-              <section className="panel" aria-label="Import HAR request logs">
+              <section className="panel har-import" aria-label="Import HAR request logs">
                 <h4>Suggest request usage from HAR</h4>
                 <p className="help">
                   HAR files are analyzed in this browser; only accepted field

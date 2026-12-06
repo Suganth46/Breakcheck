@@ -171,10 +171,23 @@ function Workspace() {
     <div className="workspace">
       <header>
         <Brand />
-        <Link to="/account">Account settings</Link>
-        <button className="secondary" onClick={auth.signOut}>
-          Sign out
-        </button>
+        <nav className="desktop-account-nav" aria-label="Account">
+          <Link to="/account">Account settings</Link>
+          <button className="secondary" onClick={auth.signOut}>Sign out</button>
+        </nav>
+        <details className="mobile-account-nav" key={location.pathname}
+          onKeyDown={event => {
+            if (event.key === 'Escape') {
+              event.currentTarget.open = false;
+              event.currentTarget.querySelector('summary').focus();
+            }
+          }}>
+          <summary className="secondary">Account</summary>
+          <nav className="account-menu" aria-label="Account">
+            <Link to="/account" onClick={event => { event.currentTarget.closest('details').open = false; }}>Account settings</Link>
+            <button className="secondary" onClick={auth.signOut}>Sign out</button>
+          </nav>
+        </details>
       </header>
       {auth.sessionWarning && <section className="panel" role="alert">
         <p>{auth.sessionWarning}</p>

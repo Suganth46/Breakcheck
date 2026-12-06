@@ -71,26 +71,26 @@ export function Projects() {
           <LoadError error={projects.error} retry={projects.reload} />
         ) : project ? (
           <>
-            {project.role === "owner" && (
-              <ResourceActions
-                kind="project"
-                value={project.name}
-                path={`/projects/${project.id}`}
-                field="name"
-                token={session.token}
-                onChanged={projects.reload}
-                onDeleted={() => {
-                  navigate("/");
-                  projects.reload();
-                }}
-                deleteMessage="All versions, comparison history, clients, field usage, and API keys will be deleted."
-              />
-            )}
             <ProjectDetails
               key={project.id}
               project={project}
               token={session.token}
               role={project.role ?? "viewer"}
+              actions={project.role === "owner" && (
+                <ResourceActions
+                  kind="project"
+                  value={project.name}
+                  path={`/projects/${project.id}`}
+                  field="name"
+                  token={session.token}
+                  onChanged={projects.reload}
+                  onDeleted={() => {
+                    navigate("/");
+                    projects.reload();
+                  }}
+                  deleteMessage="All versions, comparison history, clients, field usage, and API keys will be deleted."
+                />
+              )}
             />
           </>
         ) : (
@@ -184,7 +184,7 @@ export function Projects() {
   );
 }
 
-function ProjectDetails({ project, token, role }) {
+function ProjectDetails({ project, token, role, actions }) {
   const [revision, setRevision] = useState(0);
   return (
     <>
@@ -192,6 +192,7 @@ function ProjectDetails({ project, token, role }) {
         project={project}
         token={token}
         role={role}
+        actions={actions}
         onUploaded={() => setRevision((value) => value + 1)}
       />
       <Comparisons
@@ -208,7 +209,7 @@ function ProjectDetails({ project, token, role }) {
   );
 }
 
-export function SpecVersions({ project, token, onUploaded, role = project.role ?? "viewer" }) {
+export function SpecVersions({ project, token, onUploaded, actions, role = project.role ?? "viewer" }) {
   const canEdit = role === "owner" || role === "editor";
   const path = `/projects/${project.id}/specs`;
   const specs = useCollection(path, token, "specs");
@@ -274,8 +275,13 @@ export function SpecVersions({ project, token, onUploaded, role = project.role ?
   return (
     <>
       <div className="page-heading">
-        <p className="eyebrow">API project</p>
-        <h1>{project.name}</h1>
+        <div className="project-title-row">
+          <div className="project-title">
+            <p className="eyebrow">API project</p>
+            <h1>{project.name}</h1>
+          </div>
+          {actions}
+        </div>
         <p>Upload an OpenAPI JSON or YAML file for each version of your API.</p>
       </div>
       <div className="dashboard-grid">

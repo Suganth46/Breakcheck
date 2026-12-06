@@ -678,3 +678,77 @@ summary {
   font-family: monospace;
   font-size: 14px;
 }
+
+/* Keep project sections and nested form groups visually separate. */
+.project-members {
+  margin-top: 48px;
+}
+.har-import {
+  margin-top: 24px;
+}
+.har-import h4 {
+  margin-top: 0;
+}
+.project-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 24px;
+}
+.project-title {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.project-title-row > .resource-actions {
+  margin: 0;
+  max-width: 100%;
+}
+.project-title-row .action-buttons {
+  margin-top: 0;
+}
+.project-title-row form .action-buttons {
+  margin-top: 12px;
+}
+.desktop-account-nav {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  white-space: nowrap;
+}
+.mobile-account-nav {
+  display: none;
+}
+@media (max-width: 560px) {
+  .desktop-account-nav {
+    display: none;
+  }
+  .mobile-account-nav {
+    display: block;
+    position: relative;
+    flex: 0 0 auto;
+  }
+  .workspace header {
+    gap: 16px;
+  }
+  .mobile-account-nav summary {
+    white-space: nowrap;
+  }
+  .account-menu {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 12px);
+    z-index: 10;
+    display: grid;
+    gap: 16px;
+    width: 200px;
+    padding: 20px;
+    border: 1px solid #dde2ea;
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 8px 24px #1720331a;
+  }
+  .account-menu a {
+    padding: 8px 0;
+  }
+}
