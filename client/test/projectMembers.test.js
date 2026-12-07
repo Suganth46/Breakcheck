@@ -87,3 +87,30 @@ test("editors and viewers can see the roster but cannot manage members", async (
     root = null;
   }
 });
+
+test('member email validates inline before posting and shows account lookup errors by the field', async () => {
+  let posts = 0;
+  globalThis.fetch = async (_url, options) => {
+    if (options.method === 'POST') {
+      posts++;
+      return Response.json({ error: 'User not found' }, { status: 404 });
+    }
+    return Response.json({ members: [owner] });
+  };
+  await mount('owner');
+  const email = () => root.root.findByType('input');
+  assert.equal(email().props.autoComplete, 'email');
+  assert.equal(email().props.type, 'email');
+  await act(async () => email().props.onChange({ target: { value: 'bad-address' } }));
+  const submit = () => act(async () => root.root.findByType('form').props.onSubmit({ preventDefault() {} }));
+  await submit();
+  assert.equal(posts, 0);
+  assert.equal(email().props['aria-invalid'], true);
+  assert.match(text(), /Enter a valid email address/);
+  await act(async () => email().props.onChange({ target: { value: 'owner@company.com' } }));
+  assert.equal(email().props['aria-invalid'], false);
+  await submit();
+  assert.equal(posts, 1);
+  const errorId = email().props['aria-describedby'].split(' ')[1];
+  assert.equal(root.root.findByProps({ id: errorId }).children.join(''), 'User not found');
+});

@@ -221,3 +221,29 @@ test("HAR suggestions can be reviewed and accepted into the client draft", async
     { method: "POST", path: "/users", location: "request", field: "name" },
   ]);
 });
+
+test('client fields provide hints and inline errors that clear when corrected', async () => {
+  let posts = 0;
+  globalThis.fetch = async (url, options) => {
+    if (options.method === 'POST') posts++;
+    return Response.json(url.endsWith('usage-options') ? catalog : { clients: [] });
+  };
+  await mount();
+  await submit();
+  assert.equal(posts, 0);
+  for (const name of ['name', 'owner_name', 'owner_contact']) {
+    const input = root.root.findAllByType('input').find(node => node.props.name === name);
+    assert.ok(input.props.placeholder);
+    assert.ok(input.props.autoComplete);
+    assert.equal(input.props['aria-invalid'], true);
+    const ids = input.props['aria-describedby'].split(' ');
+    assert.equal(ids.length, 2);
+    assert.equal(root.root.findByProps({ id: ids[1] }).props.role, 'alert');
+  }
+  await change('owner_contact', '#mobile-team');
+  const contact = root.root.findAllByType('input').find(node => node.props.name === 'owner_contact');
+  assert.equal(contact.props.type, 'text');
+  assert.equal(contact.props['aria-invalid'], false);
+  assert.match(text(), /chat handle/);
+  assert.match(text(), /Enter app name/);
+});

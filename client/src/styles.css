@@ -752,3 +752,14 @@ summary {
     padding: 8px 0;
   }
 }
+
+.field-error {
+  min-height: 1.5em;
+  color: #a32130;
+  font-size: 14px;
+  margin: 8px 0 0;
+  overflow-wrap: anywhere;
+}
+input[aria-invalid="true"] {
+  border-color: #a32130;
+}

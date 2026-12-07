@@ -1,3 +1,4 @@
+import { FormField, validateField } from './FormField';
 import React, { useState } from "react";
 import { apiRequest } from "./api";
 import { LoadError, useCollection } from "./collections";
@@ -6,6 +7,7 @@ export function ProjectMembers({ project, token, role = project.role ?? "viewer"
   const path = `/projects/${project.id}/members`;
   const members = useCollection(path, token, "members");
   const [email, setEmail] = useState("");
+  const [emailError, setEmailError] = useState('');
   const [newRole, setNewRole] = useState("viewer");
   const [pendingRoles, setPendingRoles] = useState({});
   const [busy, setBusy] = useState(null);
@@ -16,6 +18,12 @@ export function ProjectMembers({ project, token, role = project.role ?? "viewer"
   async function addMember(event) {
     event.preventDefault();
     if (busy) return;
+    const invalid = validateField(email, 'Email address', 254, true);
+    setEmailError(invalid);
+    if (invalid) {
+      event.currentTarget?.elements?.namedItem('member-email')?.focus();
+      return;
+    }
     setBusy("add");
     setError("");
     setNotice("");
@@ -26,10 +34,12 @@ export function ProjectMembers({ project, token, role = project.role ?? "viewer"
         body: { email: email.trim(), role: newRole },
       });
       setEmail("");
+      setEmailError("");
       setNotice(`Added ${member.email} as ${member.role}.`);
       members.reload();
     } catch (requestError) {
-      setError(requestError.message);
+      if (/User not found|already.*member|already.*project/i.test(requestError.message)) setEmailError(requestError.message);
+      else setError(requestError.message);
     } finally {
       setBusy(null);
     }
@@ -133,22 +143,20 @@ export function ProjectMembers({ project, token, role = project.role ?? "viewer"
       {error && <p role="alert" className="error">{error}</p>}
       {notice && <p role="status" className="notice">{notice}</p>}
       {canManage ? (
-        <form onSubmit={addMember}>
-          <label>
-            Add registered user by email
-            <input
-              type="email"
-              name="member-email"
-              value={email}
-              required
-              maxLength={254}
-              disabled={busy !== null}
-              onChange={(event) => setEmail(event.target.value)}
-            />
-          </label>
+        <form onSubmit={addMember} noValidate>
+          <FormField label="Add registered user by email" type="email" name="member-email"
+            placeholder="owner@company.com" autoComplete="email" autoCapitalize="none" spellCheck={false}
+            hint="Use the email address of an existing BreakCheck account. Invitations are not sent."
+            value={email} required maxLength={254} disabled={busy !== null} error={emailError}
+            onBlur={() => setEmailError(validateField(email, 'Email address', 254, true))}
+            onChange={event => {
+              setEmail(event.target.value);
+              if (emailError) setEmailError(validateField(event.target.value, 'Email address', 254, true));
+            }} />
           <label>
             Role
             <select
+              aria-describedby="member-role-help"
               value={newRole}
               disabled={busy !== null}
               onChange={(event) => setNewRole(event.target.value)}
@@ -157,6 +165,7 @@ export function ProjectMembers({ project, token, role = project.role ?? "viewer"
               <option value="editor">Editor</option>
             </select>
           </label>
+          <p className="help" id="member-role-help">Viewers can read project data. Editors can also manage specs, clients, and comparisons.</p>
           <button className="primary" disabled={busy !== null}>
             {busy === "add" ? "Adding…" : "Add member"}
           </button>

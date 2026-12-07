@@ -1,3 +1,4 @@
+import { FormField, validateField } from './FormField';
 import React, { useEffect, useState } from "react";
 import { apiRequest } from "./api";
 import { useCollection, LoadError } from "./collections";
@@ -6,6 +7,11 @@ import { pluralize } from "./pluralize";
 
 const usageKey = (entry) =>
   JSON.stringify([entry.method, entry.path, entry.location, entry.field]);
+const clientFields = [
+  { name: 'name', label: 'App name', maxLength: 100, placeholder: 'Mobile App', autoComplete: 'off', hint: 'A name your team will recognize. Up to 100 characters.' },
+  { name: 'owner_name', label: 'Owner name', maxLength: 100, placeholder: 'Asha', autoComplete: 'name', hint: 'The person or team responsible for this app. Up to 100 characters.' },
+  { name: 'owner_contact', label: 'Owner contact', maxLength: 500, placeholder: 'owner@company.com', autoComplete: 'off', hint: 'Email address, chat handle, or contact URL. Up to 500 characters.' },
+];
 const emptyClient = {
   name: "",
   owner_name: "",
@@ -29,6 +35,7 @@ export function ClientRegistry({ project, token, specRevision, role = project.ro
   const [endpointKey, setEndpointKey] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
   const [notice, setNotice] = useState("");
   const [harSuggestions, setHarSuggestions] = useState([]);
   const [selectedHarSuggestions, setSelectedHarSuggestions] = useState([]);
@@ -78,6 +85,7 @@ export function ClientRegistry({ project, token, specRevision, role = project.ro
   const selected = new Set(draft.field_usage.map(usageKey));
 
   function edit(client) {
+    setFieldErrors({});
     setEditing(client.id);
     setDraft({
       name: client.name,
@@ -98,6 +106,7 @@ export function ClientRegistry({ project, token, specRevision, role = project.ro
     clearHarImport();
   }
   function reset() {
+    setFieldErrors({});
     setEditing(null);
     setDraft(emptyClient);
     setError("");
@@ -118,12 +127,12 @@ export function ClientRegistry({ project, token, specRevision, role = project.ro
     if (busy) return;
     setError("");
     setNotice("");
-    if (
-      ![draft.name, draft.owner_name, draft.owner_contact].every((value) =>
-        value.trim(),
-      )
-    ) {
-      setError("Enter the app name, owner name, and owner contact.");
+    const errors = Object.fromEntries(clientFields.map(field => [field.name,
+      validateField(draft[field.name], field.label, field.maxLength)]));
+    setFieldErrors(errors);
+    const first = clientFields.find(field => errors[field.name]);
+    if (first) {
+      event.currentTarget?.elements?.namedItem(first.name)?.focus();
       return;
     }
     setBusy(true);
@@ -248,28 +257,19 @@ export function ClientRegistry({ project, token, specRevision, role = project.ro
               {notice}
             </p>
           )}
-          <form onSubmit={save}>
+          <form onSubmit={save} noValidate>
             <fieldset disabled={busy}>
-              {[
-                ["name", "App name", 100],
-                ["owner_name", "Owner name", 100],
-                ["owner_contact", "Owner contact", 500],
-              ].map(([name, label, maxLength]) => (
-                <label key={name}>
-                  {label}
-                  <input
-                    name={name}
-                    required
-                    maxLength={maxLength}
-                    value={draft[name]}
-                    onChange={(event) =>
-                      setDraft((current) => ({
-                        ...current,
-                        [name]: event.target.value,
-                      }))
-                    }
-                  />
-                </label>
+              {clientFields.map(field => (
+                <FormField key={field.name} {...field} type="text" required
+                  value={draft[field.name]} error={fieldErrors[field.name]}
+                  onBlur={() => setFieldErrors(current => ({ ...current,
+                    [field.name]: validateField(draft[field.name], field.label, field.maxLength) }))}
+                  onChange={event => {
+                    const value = event.target.value;
+                    setDraft(current => ({ ...current, [field.name]: value }));
+                    if (fieldErrors[field.name]) setFieldErrors(current => ({ ...current,
+                      [field.name]: validateField(value, field.label, field.maxLength) }));
+                  }} />
               ))}
               <section className="panel har-import" aria-label="Import HAR request logs">
                 <h4>Suggest request usage from HAR</h4>
