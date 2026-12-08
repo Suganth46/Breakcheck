@@ -1,7 +1,7 @@
 import { ApiKeys } from "./ApiKeys";
 import { ResourceActions } from "./ResourceActions";
-import React, { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import React, { useEffect, useState } from "react";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { apiRequest } from "./api";
 import { useAuth } from "./AuthContext";
 import { useCollection, LoadError } from "./collections";
@@ -184,17 +184,63 @@ export function Projects() {
   );
 }
 
-function ProjectDetails({ project, token, role, actions }) {
+export function ProjectDetails({ project, token, role, actions }) {
   const [revision, setRevision] = useState(0);
-  return (
-    <>
+  const [params, setParams] = useSearchParams();
+  const tabs = [
+    ["versions", "Versions"],
+    ["compare", "Compare"],
+    ["clients", "Clients"],
+    ...(role === "owner" ? [["team", "Team"], ["ci", "CI"]] : []),
+  ];
+  const requested = params.get("tab");
+  const selected = tabs.some(([id]) => id === requested) ? requested : "versions";
+  const [visited, setVisited] = useState(() => new Set([selected]));
+  useEffect(() => {
+    // Mount on first visit, then keep drafts alive while their panel is hidden.
+    setVisited((current) =>
+      current.has(selected) ? current : new Set([...current, selected]),
+    );
+    if (requested && requested !== selected) {
+      const next = new URLSearchParams(params);
+      next.set("tab", selected);
+      setParams(next, { replace: true });
+    }
+  }, [selected, requested, params, setParams]);
+
+  function tabUrl(id) {
+    const next = new URLSearchParams(params);
+    next.set("tab", id);
+    return `?${next}`;
+  }
+
+  function keyDown(event, index) {
+    const positions = {
+      ArrowRight: (index + 1) % tabs.length,
+      ArrowLeft: (index - 1 + tabs.length) % tabs.length,
+      Home: 0,
+      End: tabs.length - 1,
+    };
+    if (Object.hasOwn(positions, event.key)) {
+      event.preventDefault();
+      const labels = event.currentTarget.parentElement.querySelectorAll('[role="tab"]');
+      labels[positions[event.key]].focus();
+    } else if (event.key === " ") {
+      event.preventDefault();
+      event.currentTarget.click();
+    }
+  }
+
+  const panels = {
+    versions: (
       <SpecVersions
         project={project}
         token={token}
         role={role}
-        actions={actions}
         onUploaded={() => setRevision((value) => value + 1)}
       />
+    ),
+    compare: (
       <Comparisons
         key={revision}
         project={project}
@@ -202,14 +248,56 @@ function ProjectDetails({ project, token, role, actions }) {
         role={role}
         specRevision={revision}
       />
-      <ClientRegistry project={project} token={token} role={role} specRevision={revision} />
-      <ProjectMembers project={project} token={token} role={role} />
-      {role === "owner" && <ApiKeys project={project} token={token} />}
+    ),
+    clients: <ClientRegistry project={project} token={token} role={role} specRevision={revision} />,
+    team: <ProjectMembers project={project} token={token} role={role} />,
+    ci: <ApiKeys project={project} token={token} />,
+  };
+  return (
+    <>
+      <div className="page-heading">
+        <div className="project-title-row">
+          <div className="project-title">
+            <p className="eyebrow">API project</p>
+            <h1>{project.name}</h1>
+          </div>
+          {actions}
+        </div>
+      </div>
+      <div className="project-tabs" role="tablist" aria-label="Project sections">
+        {tabs.map(([id, label], index) => (
+          <Link
+            key={id}
+            to={tabUrl(id)}
+            role="tab"
+            id={`project-${project.id}-tab-${id}`}
+            aria-controls={`project-${project.id}-panel-${id}`}
+            aria-selected={selected === id}
+            tabIndex={selected === id ? 0 : -1}
+            onKeyDown={(event) => keyDown(event, index)}
+          >
+            {label}
+          </Link>
+        ))}
+      </div>
+      {tabs.map(([id]) => (
+        <section
+          key={id}
+          role="tabpanel"
+          className="project-tab-panel"
+          id={`project-${project.id}-panel-${id}`}
+          aria-labelledby={`project-${project.id}-tab-${id}`}
+          hidden={selected !== id}
+          tabIndex={0}
+        >
+          {(visited.has(id) || selected === id) && panels[id]}
+        </section>
+      ))}
     </>
   );
 }
 
-export function SpecVersions({ project, token, onUploaded, actions, role = project.role ?? "viewer" }) {
+export function SpecVersions({ project, token, onUploaded, role = project.role ?? "viewer" }) {
   const canEdit = role === "owner" || role === "editor";
   const path = `/projects/${project.id}/specs`;
   const specs = useCollection(path, token, "specs");
@@ -274,16 +362,7 @@ export function SpecVersions({ project, token, onUploaded, actions, role = proje
 
   return (
     <>
-      <div className="page-heading">
-        <div className="project-title-row">
-          <div className="project-title">
-            <p className="eyebrow">API project</p>
-            <h1>{project.name}</h1>
-          </div>
-          {actions}
-        </div>
-        <p>Upload an OpenAPI JSON or YAML file for each version of your API.</p>
-      </div>
+      <p className="help tab-intro">Upload an OpenAPI JSON or YAML file for each version of your API.</p>
       <div className="dashboard-grid">
         <section className="panel" aria-labelledby="versions-heading">
           <h2 id="versions-heading">Spec versions</h2>

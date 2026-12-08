@@ -33,8 +33,19 @@ must route `/api` to the backend and serve `index.html` for client routes.
 
 ## Projects and spec versions
 
-After signing in, create a project and select its name. On `/projects/:id`,
-enter a version and choose an OpenAPI JSON or YAML file, then select **Upload spec**.
+After signing in, create a project and select its name. The project page has
+**Versions**, **Compare**, and **Clients** tabs; owners also see **Team** and **CI**.
+Versions opens by default. The selected tab is stored in the URL, for example
+`/projects/7?tab=clients`, so links, reloads, and browser Back/Forward restore it.
+Unknown or unavailable tabs fall back to Versions. Switching tabs keeps unsaved
+drafts while you stay on the project; reloading or leaving the project clears them.
+
+Use Tab to focus the selected tab, Left/Right to move between tab labels,
+Home/End to reach the first/last label, and Enter or Space to open it. Tab then
+moves into the active panel. Inactive panels are hidden from screen readers.
+
+In **Versions**, enter a version and choose an OpenAPI JSON or YAML file,
+then select **Upload spec**.
 A successful upload appears in the version list and clears the form. Reusing
 a version shows an error and preserves the selected file for correction.
 The entire JSON request, including the version wrapper, must fit within 2 MB.
@@ -46,7 +57,7 @@ Lists show loading, empty, and retryable error states. Projects outside the
 signed-in account are unavailable; the API also enforces ownership.
 
 Project owners can share projects with existing registered users by email from
-the **Project members** panel. Owners can add, change roles, or remove members.
+the **Team** tab. Owners can add, change roles, or remove members.
 Editors can change specs, client usage, comparisons, and the CI baseline, but
 cannot manage members, API keys, or the project name/deletion. Viewers can read
 project data but cannot make changes. The API enforces the same permissions even
@@ -54,7 +65,7 @@ if a caller bypasses the dashboard.
 
 ## Client registry
 
-Each project page has a **Client apps** section. Enter an app name, owner name,
+In the **Clients** tab, enter an app name, owner name,
 and contact, then choose an endpoint and check its request or response fields.
 **Add client app** saves the registry entry; **Edit** loads the saved details
 and usage for replacement with **Save client app**. Uncheck a field or use
@@ -82,7 +93,7 @@ spec upload. Loading or invalid-spec errors do not erase saved selections.
 
 ## Comparisons and impact
 
-In a project, use **Compare versions** to choose a baseline (**From**) and a
+In the **Compare** tab, use **Compare versions** to choose a baseline (**From**) and a
 proposed (**To**) spec. Choose distinct versions, then run the comparison.
 The saved report groups breaking and safe changes, shows affected app owners
 and contacts, and lets you expand the matched usage. Comparison history opens
@@ -158,7 +169,7 @@ handle deletion; this feature needs no new migration.
 
 ## CI API keys
 
-Open a project and scroll to **CI API keys**. Optionally enter a label and select
+Open a project's **CI** tab. Optionally enter a label and select
 **Create API key**. Save the one-time value in the `BREAKCHECK_API_KEY` GitHub
 secret, then select **I saved the key**. The UI never stores this value in
 sessionStorage or localStorage. After leaving or refreshing the page it cannot
