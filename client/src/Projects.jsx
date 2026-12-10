@@ -127,11 +127,13 @@ export function Projects() {
           ) : (
             <ul className="resource-list">
               {projects.items.map((project) => (
-                <li key={project.id}>
-                  <Link to={`/projects/${project.id}`}>{project.name}</Link>
-                  <span>
-                    Created <CreatedDate value={project.created_at} />
-                  </span>
+                <li key={project.id} className="resource-row">
+                  <div className="resource-info">
+                    <Link to={`/projects/${project.id}`}>{project.name}</Link>
+                    <span className="resource-meta">
+                      Created <CreatedDate value={project.created_at} />
+                    </span>
+                  </div>
                   {project.role === "owner" && (
                     <ResourceActions
                       kind="project"
@@ -393,8 +395,16 @@ export function SpecVersions({ project, token, onUploaded, role = project.role ?
           ) : (
             <ul className="resource-list">
               {specs.items.map((spec) => (
-                <li key={spec.id}>
-                  <strong>{spec.version}</strong>
+                <li key={spec.id} className="resource-row">
+                  <div className="resource-info">
+                    <div className="resource-title">
+                      <strong>{spec.version}</strong>
+                      {baselineId === spec.id && <span className="baseline-badge">Baseline</span>}
+                    </div>
+                    <span className="resource-meta">
+                      Uploaded <CreatedDate value={spec.created_at} />
+                    </span>
+                  </div>
                   {canEdit && (
                     <ResourceActions
                       kind="version"
@@ -412,29 +422,25 @@ export function SpecVersions({ project, token, onUploaded, role = project.role ?
                         onUploaded?.();
                       }}
                       deleteMessage="Saved comparison reports and their version names will be kept. If it is the CI baseline, the baseline will be cleared. Client usage remains registered."
-                    />
-                  )}
-                  <span>
-                    Uploaded <CreatedDate value={spec.created_at} />
-                  </span>
-                  {canEdit && (
-                    <button
-                      type="button"
-                      className="secondary baseline-button"
-                      disabled={savingBaseline !== null || baselineId === spec.id}
-                      aria-label={
-                        baselineId === spec.id
-                          ? `Current CI baseline ${spec.version}`
-                          : `Use ${spec.version} as CI baseline`
-                      }
-                      onClick={() => markBaseline(spec.id)}
                     >
-                      {savingBaseline === spec.id
-                        ? "Saving…"
-                        : baselineId === spec.id
-                          ? "Current CI baseline"
-                          : "Use as CI baseline"}
-                    </button>
+                      <button
+                        type="button"
+                        className="secondary"
+                        disabled={savingBaseline !== null || baselineId === spec.id}
+                        aria-label={
+                          baselineId === spec.id
+                            ? `Current CI baseline ${spec.version}`
+                            : `Use ${spec.version} as CI baseline`
+                        }
+                        onClick={() => markBaseline(spec.id)}
+                      >
+                        {savingBaseline === spec.id
+                          ? "Saving…"
+                          : baselineId === spec.id
+                            ? "Current CI baseline"
+                            : "Use as CI baseline"}
+                      </button>
+                    </ResourceActions>
                   )}
                 </li>
               ))}

@@ -1,3 +1,4 @@
+import { RowMenu } from "./RowMenu";
 import { FormField, validateField } from './FormField';
 import React, { useEffect, useState } from "react";
 import { apiRequest } from "./api";
@@ -226,22 +227,26 @@ export function ClientRegistry({ project, token, specRevision, role = project.ro
           ) : (
             <ul className="resource-list">
               {clients.items.map((client) => (
-                <li key={client.id}>
-                  <strong>{client.name}</strong>
-                  <span>
-                    {client.owner_name} · {client.owner_contact}
-                  </span>
-                  <p>{client.field_usage.length} registered usage {pluralize(client.field_usage.length, "entry", "entries")}</p>
+                <li key={client.id} className="resource-row">
+                  <div className="resource-info">
+                    <strong>{client.name}</strong>
+                    <span className="resource-meta">
+                      {client.owner_name} · {client.owner_contact}
+                    </span>
+                    <span className="resource-meta">{client.field_usage.length} registered usage {pluralize(client.field_usage.length, "entry", "entries")}</span>
+                  </div>
                   {canEdit && (
-                    <button
-                      type="button"
-                      className="secondary"
-                      disabled={busy}
-                      onClick={() => edit(client)}
-                      aria-label={`Edit ${client.name}`}
-                    >
-                      Edit
-                    </button>
+                    <RowMenu label={`Actions for client ${client.name}`}>
+                      <button
+                        type="button"
+                        className="secondary"
+                        disabled={busy}
+                        onClick={() => edit(client)}
+                        aria-label={`Edit ${client.name}`}
+                      >
+                        Edit
+                      </button>
+                    </RowMenu>
                   )}
                 </li>
               ))}

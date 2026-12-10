@@ -72,6 +72,19 @@ test("confirmed deletion sends DELETE and notifies the parent", async () => {
   assert.equal(deleted, true);
 });
 
+test("actions start in a named disclosure and failed deletion preserves the resource", async () => {
+  globalThis.window = { confirm: () => true };
+  globalThis.fetch = async () => Response.json({ error: "Could not delete project" }, { status: 500 });
+  let deleted = false;
+  await mount({ onDeleted: () => { deleted = true; } });
+  assert.equal(root.root.findByType("summary").props["aria-label"], "Actions for project Payments");
+  assert.notEqual(root.root.findByType("details").props.open, true);
+  await click("Delete project Payments");
+  assert.equal(deleted, false);
+  assert.match(JSON.stringify(root.toJSON()), /Could not delete project/);
+  assert.equal(root.root.findByProps({ "aria-label": "Delete project Payments" }).props.disabled, false);
+});
+
 test("rename waits for confirmation then sends the trimmed label", async () => {
   let confirmed = false;
   globalThis.window = { confirm: () => confirmed };

@@ -82,7 +82,7 @@ test("adds a client with selected usage and refreshes the registry", async () =>
   await submit();
   assert.deepEqual(saved.field_usage, [usage]);
   assert.match(text(), /Saved Mobile/);
-  assert.ok(root.root.findAllByType("p").some(p => p.children.join("") === "1 registered usage entry"));
+  assert.ok(root.root.findAllByProps({ className: "resource-meta" }).some(p => p.children.join("") === "1 registered usage entry"));
 });
 
 test("registry uses the plural for zero and multiple usage entries", async () => {
@@ -92,7 +92,7 @@ test("registry uses the plural for zero and multiple usage entries", async () =>
   ];
   globalThis.fetch = async url => Response.json(url.endsWith("usage-options") ? catalog : { clients });
   await mount("viewer");
-  const labels = root.root.findAllByType("p").map(p => p.children.join(""));
+  const labels = root.root.findAllByProps({ className: "resource-meta" }).map(p => p.children.join(""));
   assert.ok(labels.includes("0 registered usage entries"));
   assert.ok(labels.includes("2 registered usage entries"));
 });

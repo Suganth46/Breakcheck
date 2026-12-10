@@ -1,5 +1,6 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { apiRequest } from "./api";
+import { RowMenu } from "./RowMenu";
 
 export function ResourceActions({
   kind,
@@ -10,11 +11,21 @@ export function ResourceActions({
   onChanged,
   onDeleted,
   deleteMessage,
+  children,
 }) {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(value);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const container = useRef(null);
+  const wasEditing = useRef(false);
+
+  useEffect(() => {
+    if (wasEditing.current && !editing) {
+      container.current?.querySelector("summary")?.focus();
+    }
+    wasEditing.current = editing;
+  }, [editing]);
 
   async function rename(event) {
     event.preventDefault();
@@ -63,7 +74,7 @@ export function ResourceActions({
   }
 
   return (
-    <div className="resource-actions">
+    <div className="resource-actions" ref={container}>
       {editing ? (
         <form onSubmit={rename}>
           <label>
@@ -74,6 +85,7 @@ export function ResourceActions({
               required
               maxLength={100}
               disabled={busy}
+              autoFocus
               onChange={(event) => setName(event.target.value)}
             />
           </label>
@@ -95,7 +107,8 @@ export function ResourceActions({
           </div>
         </form>
       ) : (
-        <div className="action-buttons">
+        <RowMenu label={`Actions for ${kind} ${value}`}>
+          {children}
           <button
             type="button"
             className="secondary"
@@ -118,7 +131,7 @@ export function ResourceActions({
           >
             {busy ? "Deleting…" : "Delete"}
           </button>
-        </div>
+        </RowMenu>
       )}
       {error && (
         <p role="alert" className="error">

@@ -127,6 +127,25 @@ test("viewers can read versions but cannot mutate specs or the baseline", async 
   assert.equal(root.root.findAllByType("button").length, 0);
 });
 
+for (const role of ["owner", "editor", "viewer"]) {
+  test(`${role} sees the baseline badge and only permitted version actions`, async () => {
+    globalThis.fetch = async () => Response.json({
+      specs: [{ id: 1, version: "1.0.0", created_at: project.created_at }],
+    });
+    await act(async () => {
+      root = create(React.createElement(SpecVersions, {
+        project: { ...project, baseline_spec_id: 1 }, token: "test-token", role,
+      }));
+    });
+    assert.equal(root.root.findByProps({ className: "baseline-badge" }).children[0], "Baseline");
+    assert.equal(root.root.findAllByProps({ "aria-label": "Rename version 1.0.0" }).length, role === "viewer" ? 0 : 1);
+    assert.equal(root.root.findAllByProps({ "aria-label": "Delete version 1.0.0" }).length, role === "viewer" ? 0 : 1);
+    const menus = root.root.findAllByProps({ className: "row-menu" });
+    assert.equal(menus.length, role === "viewer" ? 0 : 1);
+    if (menus.length) assert.notEqual(menus[0].props.open, true);
+  });
+}
+
 test("upload sends parsed JSON with the JWT, refreshes versions and resets the form", async () => {
   let saved = false;
   globalThis.fetch = async (url, options) => {

@@ -67,7 +67,7 @@ if a caller bypasses the dashboard.
 
 In the **Clients** tab, enter an app name, owner name,
 and contact, then choose an endpoint and check its request or response fields.
-**Add client app** saves the registry entry; **Edit** loads the saved details
+**Add client app** saves the registry entry; **Edit** in its **⋯** row menu loads the saved details
 and usage for replacement with **Save client app**. Uncheck a field or use
 **Remove** to stop tracking it. Canceling an edit leaves the saved entry unchanged.
 
@@ -133,8 +133,9 @@ use its dedicated usage-options endpoint.
 
 ## CI baseline
 
-The spec-version list displays the current CI baseline. Select **Use as CI
-baseline** beside a version to pin it. New uploads leave this selection unchanged.
+The spec-version list marks the current CI baseline with a **Baseline** badge,
+visible to all project roles. Open a version's **⋯** menu and select **Use as CI
+baseline** to pin it. New uploads leave this selection unchanged.
 A failed update preserves the displayed baseline and shows an error. Projects
 without a selected baseline must choose one before CI checks that omit `from`.
 Explicit `from` IDs still override the default; manual dashboard comparisons keep
@@ -142,8 +143,13 @@ their own From/To choices. The client registry picker still uses the latest uplo
 
 ## Rename and delete
 
-Project cards and the project detail page offer **Rename** and **Delete**.
-Each spec version has the same actions. Saving a new name asks for confirmation;
+Project rows, the project detail heading, and version rows offer **Rename** and
+**Delete** in a compact **⋯** menu. Only owners can manage projects; owners and
+editors can manage versions and edit client apps. Viewers see no action menus.
+Each menu has a resource-specific accessible label. Enter or Space opens it;
+Tab moves through its actions. Escape closes it and returns focus to the trigger,
+and moving focus outside closes it. Canceling a rename returns focus to the menu.
+Saving a new name asks for confirmation;
 Cancel leaves the existing label unchanged. Version labels must be unique within
 a project. Renaming changes only the label, not the spec content or IDs.
 
