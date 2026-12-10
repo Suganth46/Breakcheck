@@ -304,7 +304,8 @@ test("impact map links changes to apps and owners and severity filters update th
   );
   assert.match(text(), /Endpoint was added/);
   assert.doesNotMatch(text(), /Response id was removed/);
-  assert.doesNotMatch(text(), /alex@example\.test/);
+  // Filtering details must not hide the report-wide owner summary.
+  assert.match(text(), /alex@example\.test/);
   assert.match(text(), /No affected app paths match this severity filter/);
   assert.equal(
     root.root.findByProps({ "aria-label": "Show safe changes" }).props[
@@ -323,6 +324,58 @@ test("impact map links changes to apps and owners and severity filters update th
   assert.match(text(), /Mobile/);
   assert.match(text(), /Alex/);
 });
+
+test("impact summary leads with unique apps and owners and survives severity filtering", async () => {
+  const report = structuredClone(comparison);
+  const breaking = report.result.changes[0];
+  const secondApp = { ...breaking.affected_clients[0], id: 4, name: "Web", owner_name: "Sam" };
+  report.result.changes.push({ ...breaking, affected_clients: [...breaking.affected_clients, secondApp] });
+  report.result.impact.affected_clients = 2;
+  report.result.summary = { total: 3, breaking: 2, safe: 1 };
+  await act(async () => {
+    root = create(React.createElement(ComparisonReport, { comparison: report, versionName: String }));
+  });
+  assert.equal(root.root.findByProps({ className: "impact-verdict" }).children.join(""), "2 apps affected");
+  assert.equal(root.root.findByProps({ className: "affected-count has-impact" }).findByType("dd").children[0], "2");
+  const summary = root.root.findByProps({ className: "affected-apps-summary" });
+  assert.deepEqual(summary.findAllByType("strong").map(node => node.children[0]), ["Mobile", "Web"]);
+  assert.deepEqual(summary.findAllByType("span").map(node => node.children.join("")),
+    ["Alex · alex@example.test", "Sam · alex@example.test"]);
+  assert.ok(text().indexOf("affected-apps-summary") < text().indexOf("severity-filters"));
+  await act(async () => root.root.findByProps({ "aria-label": "Show safe changes" }).props.onClick());
+  assert.equal(root.root.findByProps({ className: "impact-verdict" }).children.join(""), "2 apps affected");
+  assert.equal(root.root.findByProps({ className: "affected-apps-summary" }).findAllByType("li").length, 2);
+});
+
+test("safe changes start collapsed, open under Safe, and collapse again under All", async () => {
+  await act(async () => {
+    root = create(React.createElement(ComparisonReport, { comparison, versionName: String }));
+  });
+  const safe = () => root.root.findByProps({ "aria-label": "safe changes" });
+  assert.equal(safe().type, "details");
+  assert.equal(safe().props.open, false);
+  assert.match(safe().findByType("summary").children.join(""), /Safe change \(1\)/);
+  await act(async () => root.root.findByProps({ "aria-label": "Show safe changes" }).props.onClick());
+  assert.equal(safe().props.open, true);
+  await act(async () => root.root.findByProps({ "aria-label": "Show all changes" }).props.onClick());
+  assert.equal(safe().props.open, false);
+});
+
+for (const [count, verdict] of [[0, "No registered apps affected"], [1, "1 app affected"], [null, "App impact unavailable"]]) {
+  test(`impact verdict distinguishes ${count} affected apps`, async () => {
+    const report = structuredClone(comparison);
+    if (count === null) delete report.result.impact;
+    else report.result.impact.affected_clients = count;
+    if (count !== 1) report.result.changes[0].affected_clients = [];
+    await act(async () => {
+      root = create(React.createElement(ComparisonReport, { comparison: report, versionName: String }));
+    });
+    assert.equal(root.root.findByProps({ className: "impact-verdict" }).children.join(""), verdict);
+    assert.equal(root.root.findAllByProps({ className: "affected-count has-impact" }).length, count === 1 ? 1 : 0);
+    assert.equal(root.root.findAllByProps({ className: "affected-apps-summary" }).length, count === 1 ? 1 : 0);
+    if (count === null) assert.doesNotMatch(text(), /No registered apps affected/);
+  });
+}
 
 test("history and report keep saved version names after both specs are deleted", async () => {
   const saved = { ...comparison, from_spec_id: null, to_spec_id: null,

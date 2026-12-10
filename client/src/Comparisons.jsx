@@ -49,6 +49,17 @@ function ImpactGraph({ paths, severityFilter }) {
 export function ComparisonReport({ comparison, versionName }) {
   const { result } = comparison;
   const unmatched = result.impact?.unmatched_breaking_changes;
+  const affectedCount = result.impact?.affected_clients;
+  // Summarize the saved report, independent of the selected severity filter.
+  const affectedApps = [...new Map(result.changes
+    .filter((change) => change.severity === "breaking")
+    .flatMap((change) => change.affected_clients ?? [])
+    .map((client) => [client.id, client])).values()];
+  const verdict = affectedCount == null
+    ? "App impact unavailable"
+    : affectedCount === 0
+      ? "No registered apps affected"
+      : `${affectedCount} ${pluralize(affectedCount, "app")} affected`;
   const groups = ["breaking", "safe"];
   const [severityFilter, setSeverityFilter] = useState("all");
   const severityOptions = [
@@ -81,7 +92,12 @@ export function ComparisonReport({ comparison, versionName }) {
         Saved {new Date(comparison.created_at).toLocaleString()}. App usage and
         owners reflect the time this comparison was run.
       </p>
+      <p className="impact-verdict">{verdict}</p>
       <dl className="report-summary">
+        <div className={affectedCount > 0 ? "affected-count has-impact" : "affected-count"}>
+          <dt>Affected {pluralize(affectedCount, "app")}</dt>
+          <dd>{affectedCount ?? "Unavailable"}</dd>
+        </div>
         <div>
           <dt>Breaking {pluralize(result.summary.breaking, "change")}</dt>
           <dd>{result.summary.breaking}</dd>
@@ -90,11 +106,20 @@ export function ComparisonReport({ comparison, versionName }) {
           <dt>Safe {pluralize(result.summary.safe, "change")}</dt>
           <dd>{result.summary.safe}</dd>
         </div>
-        <div>
-          <dt>Affected {pluralize(result.impact?.affected_clients, "app")}</dt>
-          <dd>{result.impact?.affected_clients ?? "Unavailable"}</dd>
-        </div>
       </dl>
+      {affectedApps.length > 0 && (
+        <section className="affected-apps-summary" aria-labelledby="affected-apps-heading">
+          <h4 id="affected-apps-heading">Affected apps and owners</h4>
+          <ul className="impact-list">
+            {affectedApps.map((client) => (
+              <li key={client.id}>
+                <strong>{client.name}</strong>
+                <span>{client.owner_name} · {client.owner_contact}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {unmatched > 0 && (
         <p className="notice notice-warning">
           {unmatched} breaking {pluralize(unmatched, "change has", "changes have")} no
@@ -133,16 +158,19 @@ export function ComparisonReport({ comparison, versionName }) {
             const changes = visibleChanges.filter(
               (change) => change.severity === severity,
             );
+            const Group = severity === "safe" ? "details" : "section";
+            const Heading = severity === "safe" ? "summary" : "h4";
             return (
-              <section
-                key={severity}
+              <Group
+                key={`${severity}-${severityFilter}`}
                 aria-label={`${severity} changes`}
                 className="change-group"
+                open={severity === "safe" ? severityFilter === "safe" : undefined}
               >
-                <h4>
+                <Heading>
                   {severity === "breaking" ? "Breaking" : "Safe"} {pluralize(changes.length, "change")} (
                   {changes.length})
-                </h4>
+                </Heading>
                 {changes.length === 0 ? (
                   <p>No {severity} changes.</p>
                 ) : (
@@ -218,7 +246,7 @@ export function ComparisonReport({ comparison, versionName }) {
                     ))}
                   </ul>
                 )}
-              </section>
+              </Group>
             );
           })}
         </>
@@ -412,7 +440,7 @@ export function Comparisons({ project, token, specRevision, role = project.role 
         </p>
       )}
       {report && (
-        <ComparisonReport comparison={report} versionName={versionName} />
+        <ComparisonReport key={report.id} comparison={report} versionName={versionName} />
       )}
     </section>
   );

@@ -95,8 +95,14 @@ spec upload. Loading or invalid-spec errors do not erase saved selections.
 
 In the **Compare** tab, use **Compare versions** to choose a baseline (**From**) and a
 proposed (**To**) spec. Choose distinct versions, then run the comparison.
-The saved report groups breaking and safe changes, shows affected app owners
-and contacts, and lets you expand the matched usage. Comparison history opens
+The saved report leads with an impact verdict, the affected app count (red above
+zero, neutral at zero), and a list of affected apps with owners and contacts.
+Each app appears once in this summary, even if several changes affect it.
+Safe changes are collapsed by default; expand the summary with a click, Enter,
+or Space. Selecting the Safe severity filter opens that list automatically.
+The impact summary always covers the whole saved report, while severity filters
+control the change list and impact map. Breaking changes let you expand matched
+usage. Comparison history opens
 saved snapshots; it does not recompute impact using today's registry. The impact
 map links each breaking change to affected apps and their owners. Use the
 severity filters to narrow both the map and change list.

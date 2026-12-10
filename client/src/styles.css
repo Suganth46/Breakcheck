@@ -487,6 +487,21 @@ select {
   font-size: 28px;
   font-weight: 600;
 }
+.impact-verdict {
+  font-size: 24px;
+  font-weight: 700;
+  margin: 24px 0 16px;
+}
+.affected-count.has-impact dd {
+  color: #a32130;
+}
+.affected-apps-summary {
+  margin: 24px 0;
+}
+.affected-apps-summary h4 {
+  margin: 0 0 12px;
+  font-size: 18px;
+}
 .change-list,
 .impact-list {
   list-style: none;
@@ -506,6 +521,17 @@ select {
 }
 .change-group h4 {
   font-size: 20px;
+}
+.change-group > summary {
+  padding: 16px 0;
+  border-top: 1px solid #dde2ea;
+  font-size: 18px;
+  font-weight: 600;
+  color: #657084;
+}
+.change-group > summary:focus-visible {
+  outline: 2px solid #345bd4;
+  outline-offset: 4px;
 }
 .change-badge {
   display: inline-block;
