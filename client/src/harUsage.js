@@ -1,4 +1,9 @@
-const maxHarLength = 10 * 1024 * 1024;
+import { maxFileBytes, validateFile } from "./uploadFiles";
+
+export async function readHarFile(file, endpoints) {
+  validateFile(file, "har");
+  return suggestHarUsage(await file.text(), endpoints);
+}
 const maxEntries = 10000;
 const maxRequestBodyLength = 2 * 1024 * 1024;
 const maxBodyNodes = 50000;
@@ -176,8 +181,8 @@ function resolveUsageFields(observed, available, hasBody, headerNames, headerFie
 }
 
 export function suggestHarUsage(text, endpoints) {
-  if (typeof text !== "string" || text.length > maxHarLength) {
-    throw invalid("Choose a HAR file no larger than 10 MB.");
+  if (typeof text !== "string" || new TextEncoder().encode(text).length > maxFileBytes) {
+    throw invalid("Choose a HAR file no larger than 2 MB.");
   }
   let har;
   try {

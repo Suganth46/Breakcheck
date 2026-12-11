@@ -122,6 +122,6 @@ test("uses whole-body request usage only when the spec exposes no body fields", 
 test("rejects malformed or oversized HAR input", () => {
   assert.throws(() => suggestHarUsage("{broken", [endpoint]), /valid HAR JSON/);
   assert.throws(() => suggestHarUsage(JSON.stringify({ log: {} }), [endpoint]), /valid HAR archive/);
-  assert.throws(() => suggestHarUsage("x".repeat(10 * 1024 * 1024 + 1), [endpoint]), /10 MB/);
+  assert.throws(() => suggestHarUsage("x".repeat(2 * 1024 * 1024 + 1), [endpoint]), /2 MB/);
   assert.throws(() => suggestHarUsage(har(Array(10001).fill({})), [endpoint]), /too many entries/);
 });

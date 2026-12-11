@@ -8,7 +8,8 @@ import { useCollection, LoadError } from "./collections";
 import { Comparisons } from "./Comparisons";
 import { ClientRegistry } from "./ClientRegistry";
 import { ProjectMembers } from "./ProjectMembers";
-import { prepareSpecUpload } from "./specUpload";
+import { FileDrop } from "./FileDrop";
+import { prepareSpecUpload, validateSpecFile } from "./specUpload";
 import { pluralize } from "./pluralize";
 
 function CreatedDate({ value }) {
@@ -494,19 +495,10 @@ export function SpecVersions({ project, token, onUploaded, role = project.role ?
                 placeholder="e.g. 1.0.0"
               />
             </label>
-            <label>
-              OpenAPI JSON or YAML file
-              <input
-                key={fileKey}
-                name="spec"
-                type="file"
-                accept=".json,.yaml,.yml,application/json,application/yaml,text/yaml"
-                onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-                required
-                disabled={busy}
-                aria-describedby="upload-help"
-              />
-            </label>
+            <FileDrop key={fileKey} inputName="spec" label="OpenAPI JSON or YAML file"
+              accept=".json,.yaml,.yml,application/json,application/yaml,text/yaml"
+              disabled={busy} validate={validateSpecFile}
+              onSelected={(selected) => { setFile(selected); setError(""); setNotice(""); }} />
             <p className="help" id="upload-help">
               Maximum request size: 2 MB, including the version.
             </p>
@@ -520,7 +512,7 @@ export function SpecVersions({ project, token, onUploaded, role = project.role ?
                 {notice}
               </p>
             )}
-            <button className="primary" disabled={busy}>
+            <button className="primary" disabled={busy || !file}>
               {busy ? "Uploading…" : "Upload spec"}
             </button>
           </form>

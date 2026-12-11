@@ -421,6 +421,35 @@ input::file-selector-button {
   color: #2549b8;
   cursor: pointer;
 }
+.file-drop {
+  border: 2px dashed #b4bfd2;
+  border-radius: 8px;
+  background: #f8f9fc;
+  padding: 20px;
+  margin-top: 16px;
+  overflow-wrap: anywhere;
+}
+.file-drop.dragging {
+  border-color: #345bd4;
+  background: #edf1ff;
+}
+.file-drop.disabled {
+  opacity: 0.65;
+}
+.file-drop-label {
+  font-weight: 600;
+}
+.file-drop-input {
+  display: none;
+}
+.file-selection {
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.file-drop .error {
+  margin-bottom: 0;
+}
 @media (max-width: 760px) {
   .dashboard {
     padding: 24px 20px 48px;

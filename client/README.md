@@ -60,8 +60,12 @@ Use Tab to focus the selected tab, Left/Right to move between tab labels,
 Home/End to reach the first/last label, and Enter or Space to open it. Tab then
 moves into the active panel. Inactive panels are hidden from screen readers.
 
-In **Versions**, enter a version and choose an OpenAPI JSON or YAML file,
-then select **Upload spec**.
+In **Versions**, enter a version and drop one OpenAPI JSON or YAML file into
+the upload area, or use **Choose file** with the mouse or keyboard. The area
+shows its name and size and validates the extension, 2 MB file limit, syntax,
+and required `openapi`/`paths` properties immediately. Invalid YAML, duplicate
+keys, cyclic aliases, and excessive alias expansion are rejected in the browser.
+**Upload spec** becomes available after the file passes these checks.
 A successful upload appears in the version list and clears the form. Reusing
 a version shows an error and preserves the selected file for correction.
 The entire JSON request, including the version wrapper, must fit within 2 MB.
@@ -96,8 +100,11 @@ media types share choices because usage is tracked per endpoint/location/field.
 `$` tracks the whole body or a schema-free endpoint. Recursive object choices
 cover descendants; expansion stops when a schema repeats.
 
-Owners and editors can import HAR request logs to suggest fields declared by
-the current OpenAPI spec. Suggestions are matched by HTTP method and path, then
+Owners and editors can drop a `.har` or `.json` request log into the HAR area
+or use its **Choose file** button. HAR files also have a 2 MB limit; invalid
+JSON or an invalid HAR archive is reported immediately, before any suggestions
+are accepted. The name and size remain visible for review. Suggestions are
+matched against the current OpenAPI spec by HTTP method and path, then
 reviewed before they are added to the unsaved client draft. The HAR is analyzed
 in the browser; request values and response data are never saved from it. Logs
 cannot show which response fields a client reads, so response usage is never
