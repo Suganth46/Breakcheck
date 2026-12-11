@@ -335,6 +335,47 @@ dl {
   color: #657084;
   margin: 0;
 }
+.empty-project-action {
+  margin-top: 20px;
+}
+.project-cards .resource-row {
+  padding: 20px 0;
+}
+.project-overview {
+  flex-basis: 100%;
+  min-width: 0;
+}
+.project-counts,
+.project-result {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  margin: 0;
+  font-size: 14px;
+}
+.project-counts {
+  margin-bottom: 10px;
+  font-weight: 600;
+}
+.missing-baseline-badge {
+  display: inline-block;
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: #fff3cd;
+  color: #704600;
+  font-size: 12px;
+  font-weight: 600;
+}
+.project-overview .project-latest-result {
+  margin-top: 12px;
+}
+.project-result {
+  margin-top: 6px;
+}
+.project-result.needs-attention {
+  color: #a32130;
+  font-weight: 600;
+}
 .resource-list {
   list-style: none;
   margin: 20px 0 0;

@@ -319,6 +319,66 @@ test("a project URL redirects signed-out users to login", async () => {
   assert.doesNotMatch(text(), /Upload spec/);
 });
 
+async function mountProjectList(items, options) {
+  const token = `header.${Buffer.from(JSON.stringify({ exp: Date.now() / 1000 + 3600 })).toString("base64url")}.signature`;
+  globalThis.window = new EventTarget();
+  globalThis.sessionStorage = {
+    getItem: () => JSON.stringify({ token, user: { email: "test@example.test" } }),
+    removeItem() {},
+  };
+  globalThis.fetch = async (url) => {
+    assert.equal(url, "/api/projects", "cards must not fetch each project's specs, clients, or reports");
+    return Response.json({ projects: items });
+  };
+  await act(async () => {
+    root = create(React.createElement(MemoryRouter, null,
+      React.createElement(AuthProvider, null, React.createElement(Projects))), options);
+  });
+}
+
+const nodeText = (node) => typeof node === "string" ? node : node.children.map(nodeText).join("");
+
+test("project cards distinguish risky, zero-impact, untested and legacy summaries", async () => {
+  const latest = { id: 1, created_at: project.created_at, breaking: 2, affected_clients: 1 };
+  await mountProjectList([
+    { ...project, role: "owner", version_count: 3, client_count: 1, baseline_spec_id: null, latest_comparison: latest },
+    { ...project, id: 8, name: "Stable", role: "editor", version_count: 1, client_count: 2, baseline_spec_id: 2,
+      latest_comparison: { ...latest, breaking: 0, affected_clients: 0 } },
+    { ...project, id: 9, name: "New", role: "viewer", version_count: 0, client_count: 0, baseline_spec_id: null, latest_comparison: null },
+    { ...project, id: 10, name: "Legacy", role: "viewer", version_count: 2, client_count: 0, baseline_spec_id: 3,
+      latest_comparison: { ...latest, affected_clients: null } },
+  ]);
+  const cards = root.root.findByProps({ className: "resource-list project-cards" }).findAllByType("li");
+  assert.match(nodeText(cards[0]), /3 versions1 client app/);
+  assert.match(nodeText(cards[0]), /2 breaking changes1 app affected/);
+  assert.equal(cards[0].findAllByProps({ className: "missing-baseline-badge" }).length, 1);
+  assert.equal(cards[0].findAllByProps({ className: "project-result needs-attention" }).length, 1);
+  assert.match(nodeText(cards[1]), /1 version2 client apps/);
+  assert.match(nodeText(cards[1]), /0 breaking changes0 apps affected/);
+  assert.equal(cards[1].findAllByProps({ className: "missing-baseline-badge" }).length, 0);
+  assert.equal(cards[1].findAllByProps({ className: "project-result needs-attention" }).length, 0);
+  assert.match(nodeText(cards[2]), /0 versions0 client apps/);
+  assert.match(nodeText(cards[2]), /No comparisons yet/);
+  assert.doesNotMatch(nodeText(cards[2]), /0 apps affected/);
+  assert.match(nodeText(cards[3]), /App impact unavailable/);
+  assert.doesNotMatch(nodeText(cards[3]), /0 apps affected/);
+  assert.equal(root.root.findAllByProps({ className: "row-menu" }).length, 1);
+});
+
+test("new-account call to action focuses the project creation field", async () => {
+  let focused = false;
+  await mountProjectList([], {
+    createNodeMock: (element) => element.type === "input" && element.props.name === "name"
+      ? { focus: () => { focused = true; } } : null,
+  });
+  const action = root.root.findByProps({ className: "primary empty-project-action" });
+  assert.equal(action.props.type, "button");
+  assert.equal(nodeText(action), "Create your first project");
+  await act(async () => action.props.onClick());
+  assert.equal(focused, true);
+  assert.equal(root.root.findAllByProps({ className: "project-overview" }).length, 0);
+});
+
 test("project routes refuse unknown projects without requesting their specs", async () => {
   const token = `header.${Buffer.from(JSON.stringify({ exp: Date.now() / 1000 + 3600 })).toString("base64url")}.signature`;
   globalThis.window = new EventTarget();

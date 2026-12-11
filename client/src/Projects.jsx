@@ -1,6 +1,6 @@
 import { ApiKeys } from "./ApiKeys";
 import { ResourceActions } from "./ResourceActions";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { apiRequest } from "./api";
 import { useAuth } from "./AuthContext";
@@ -9,6 +9,7 @@ import { Comparisons } from "./Comparisons";
 import { ClientRegistry } from "./ClientRegistry";
 import { ProjectMembers } from "./ProjectMembers";
 import { prepareSpecUpload } from "./specUpload";
+import { pluralize } from "./pluralize";
 
 function CreatedDate({ value }) {
   return (
@@ -26,11 +27,12 @@ export function Projects() {
   const { session } = useAuth();
   const { projectId } = useParams();
   const navigate = useNavigate();
-  const projects = useCollection("/projects", session.token, "projects");
+  const projects = useCollection("/projects", session.token, "projects", projectId ?? "list");
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const nameInput = useRef(null);
 
   async function createProject(event) {
     event.preventDefault();
@@ -123,9 +125,13 @@ export function Projects() {
             <div className="empty-state">
               <h3>No projects yet</h3>
               <p>Create your first project to start uploading API specs.</p>
+              <button type="button" className="primary empty-project-action"
+                onClick={() => nameInput.current?.focus()}>
+                Create your first project
+              </button>
             </div>
           ) : (
-            <ul className="resource-list">
+            <ul className="resource-list project-cards">
               {projects.items.map((project) => (
                 <li key={project.id} className="resource-row">
                   <div className="resource-info">
@@ -146,6 +152,31 @@ export function Projects() {
                       deleteMessage="All versions, comparison history, clients, field usage, and API keys will be deleted."
                     />
                   )}
+                  <div className="project-overview">
+                    <p className="project-counts">
+                      <span>{project.version_count ?? 0} {pluralize(project.version_count ?? 0, "version")}</span>
+                      <span>{project.client_count ?? 0} client {pluralize(project.client_count ?? 0, "app")}</span>
+                    </p>
+                    {project.baseline_spec_id == null && (
+                      <span className="missing-baseline-badge">No CI baseline set</span>
+                    )}
+                    {project.latest_comparison ? (
+                      <div className="project-latest-result">
+                        <p className="resource-meta">
+                          Latest comparison · <CreatedDate value={project.latest_comparison.created_at} />
+                        </p>
+                        <p className={project.latest_comparison.breaking > 0 || project.latest_comparison.affected_clients > 0
+                          ? "project-result needs-attention" : "project-result"}>
+                          <span>{project.latest_comparison.breaking ?? "Unknown"} breaking {pluralize(project.latest_comparison.breaking, "change")}</span>
+                          <span>{project.latest_comparison.affected_clients == null
+                            ? "App impact unavailable"
+                            : `${project.latest_comparison.affected_clients} ${pluralize(project.latest_comparison.affected_clients, "app")} affected`}</span>
+                        </p>
+                      </div>
+                    ) : (
+                      <p className="resource-meta project-latest-result">No comparisons yet</p>
+                    )}
+                  </div>
                 </li>
               ))}
             </ul>
@@ -157,6 +188,7 @@ export function Projects() {
             <label>
               Project name
               <input
+                ref={nameInput}
                 name="name"
                 value={name}
                 onChange={(event) => setName(event.target.value)}

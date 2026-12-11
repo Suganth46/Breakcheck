@@ -33,6 +33,22 @@ must route `/api` to the backend and serve `index.html` for client routes.
 
 ## Projects and spec versions
 
+The projects page shows version and client-app counts, the latest saved
+comparison's breaking-change and affected-app counts, and a **No CI baseline
+set** badge where needed. Positive breaking or affected counts are highlighted.
+**No comparisons yet** means the project has not been compared; **App impact
+unavailable** means an older report lacks impact data. These are saved results,
+not a new check of the current specs or client usage. Returning to the projects
+page refreshes the summaries. A new account's **Create your first project**
+button focuses the project-name field.
+
+`GET /api/projects` includes numeric `version_count` and `client_count`, plus
+`latest_comparison` (`null` or `{ id, created_at, breaking, affected_clients }`).
+The latest report is selected by creation time, then ID, both descending.
+Missing counts in legacy reports are `null`. Only owned and shared projects
+are returned. Summaries arrive with the project list; the browser does not
+download individual specs, client lists, or full reports for each card.
+
 After signing in, create a project and select its name. The project page has
 **Versions**, **Compare**, and **Clients** tabs; owners also see **Team** and **CI**.
 Versions opens by default. The selected tab is stored in the URL, for example

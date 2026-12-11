@@ -95,6 +95,11 @@ test('API and SQL work against PostgreSQL', { timeout: 60000 }, async t => {
       ({ project: otherProject } = await request('POST', '/api/projects', bob.token, { name: 'Other API' }, 201));
       base = `/api/projects/${project.id}`;
       assert.deepEqual((await request('GET', '/api/projects', bob.token)).projects.map(p => p.id), [otherProject.id]);
+      const empty = (await request('GET', '/api/projects', alice.token)).projects[0];
+      assert.equal(empty.version_count, 0);
+      assert.equal(empty.client_count, 0);
+      assert.equal(empty.latest_comparison, null);
+      assert.equal(empty.baseline_spec_id, null);
       ({ spec: from } = await request('POST', `${base}/specs`, alice.token, { version: 'v1', content: specs[0] }, 201));
       ({ spec: to } = await request('POST', `${base}/specs`, alice.token, { version: 'v2', content: specs[1] }, 201));
       await request('POST', `${base}/specs`, alice.token, { version: 'v1', content: specs[1] }, 409);
@@ -124,6 +129,54 @@ test('API and SQL work against PostgreSQL', { timeout: 60000 }, async t => {
       key = await request('POST', `${base}/keys`, alice.token, { label: 'Integration' }, 201);
     });
 
+    await t.test('project summaries count independently and select the latest saved comparison', async () => {
+      const summary = async () => (await request('GET', '/api/projects', alice.token)).projects[0];
+      const first = await summary();
+      assert.equal(first.version_count, 2);
+      assert.equal(first.client_count, 1);
+      assert.equal(first.baseline_spec_id, from.id);
+      assert.deepEqual(first.latest_comparison, {
+        id: comparison.id, created_at: first.latest_comparison.created_at,
+        breaking: 1, affected_clients: 1,
+      });
+      assert.equal(new Date(first.latest_comparison.created_at).toISOString(), comparison.created_at);
+      const { client: extraClient } = await request('POST', `${base}/clients`, alice.token, { ...details, name: 'Web' }, 201);
+      const extraIds = [];
+      try {
+        for (const [createdAt, result] of [
+          [null, { summary: { breaking: 0 }, impact: { affected_clients: 0 } }],
+          ['2000-01-01T00:00:00Z', { summary: { breaking: 99 }, impact: { affected_clients: 99 } }],
+        ]) {
+          const { rows } = await pool.query(
+            `INSERT INTO comparisons (project_id, from_version, to_version, result, created_at)
+             VALUES ($1, $2, $3, $4, COALESCE($5::timestamptz,
+               (SELECT created_at FROM comparisons WHERE id = $6))) RETURNING id`,
+            [project.id, 'old', 'new', result, createdAt, comparison.id],
+          );
+          extraIds.push(rows[0].id);
+        }
+        const latest = await summary();
+        assert.equal(latest.version_count, 2);
+        assert.equal(latest.client_count, 2);
+        assert.equal(latest.latest_comparison.id, extraIds[0]);
+        assert.equal(latest.latest_comparison.breaking, 0);
+        assert.equal(latest.latest_comparison.affected_clients, 0);
+        // Older saved reports must not imply zero affected apps when impact is absent.
+        await pool.query('UPDATE comparisons SET result = $1 WHERE id = $2',
+          [{ summary: { breaking: 2 } }, extraIds[0]]);
+        assert.equal((await summary()).latest_comparison.affected_clients, null);
+        const foreign = (await request('GET', '/api/projects', bob.token)).projects;
+        assert.equal(foreign.length, 1);
+        assert.equal(foreign[0].id, otherProject.id);
+        assert.equal(foreign[0].version_count, 1);
+        assert.equal(foreign[0].client_count, 0);
+        assert.equal(foreign[0].latest_comparison, null);
+      } finally {
+        await pool.query('DELETE FROM comparisons WHERE id = ANY($1::int[])', [extraIds]);
+        await request('DELETE', `${base}/clients/${extraClient.id}`, alice.token, undefined, 204);
+      }
+    });
+
     await t.test('project roles share data and block unauthorized changes', async () => {
       const { member: editor } = await request('POST', `${base}/members`, alice.token, {
         email: carol.user.email, role: 'editor',
@@ -136,6 +189,14 @@ test('API and SQL work against PostgreSQL', { timeout: 60000 }, async t => {
 
       const { projects } = await request('GET', '/api/projects', carol.token);
       assert.equal(projects.find(item => item.id === project.id).role, 'editor');
+      for (const user of [carol, dave]) {
+        const shared = (await request('GET', '/api/projects', user.token)).projects;
+        assert.equal(shared.length, 1);
+        assert.equal(shared[0].version_count, 2);
+        assert.equal(shared[0].client_count, 1);
+        assert.equal(shared[0].latest_comparison.breaking, 1);
+        assert.equal(shared[0].latest_comparison.affected_clients, 1);
+      }
       assert.equal((await request('GET', `${base}/specs`, carol.token)).specs.length, 2);
       assert.equal((await request('GET', `${base}/specs/${from.id}`, dave.token)).spec.content.openapi, '3.0.3');
       assert.equal((await request('GET', `${base}/comparisons`, dave.token)).comparisons.length, 1);
@@ -200,6 +261,7 @@ test('API and SQL work against PostgreSQL', { timeout: 60000 }, async t => {
       assert.equal((await request('GET', `${base}/members`, alice.token)).members
         .find(item => item.id === viewer.id).role, 'editor');
       await request('DELETE', `${base}/members/${viewer.id}`, alice.token, undefined, 204);
+      assert.deepEqual((await request('GET', '/api/projects', dave.token)).projects, []);
       await request('GET', `${base}/specs`, dave.token, undefined, 404);
     });
 
