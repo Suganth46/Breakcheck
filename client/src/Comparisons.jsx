@@ -1,3 +1,4 @@
+import { useToast, Skeleton } from "./Feedback";
 import React, { useState } from "react";
 import { apiRequest } from "./api";
 import { useCollection, LoadError } from "./collections";
@@ -256,6 +257,7 @@ export function ComparisonReport({ comparison, versionName }) {
 }
 
 export function Comparisons({ project, token, specRevision, role = project.role ?? "viewer" }) {
+  const toast = useToast();
   const canCompare = role === "owner" || role === "editor";
   const path = `/projects/${project.id}`;
   const specs = useCollection(`${path}/specs`, token, "specs", specRevision);
@@ -298,6 +300,7 @@ export function Comparisons({ project, token, specRevision, role = project.role 
         body: { from: Number(from), to: Number(to) },
       });
       setReport(comparison);
+      toast("Comparison saved.");
       setNotifications(delivery ?? null);
       history.reload();
     } catch (error) {
@@ -317,7 +320,7 @@ export function Comparisons({ project, token, specRevision, role = project.role 
         {canCompare && <section className="panel" aria-label="Run a comparison">
           <h3>Choose your versions</h3>
           {specs.loading ? (
-            <p role="status">Loading comparison versions…</p>
+            <Skeleton>Loading comparison versions…</Skeleton>
           ) : specs.error ? (
             <LoadError error={specs.error} retry={specs.reload} />
           ) : specs.items.length < 2 ? (
@@ -366,7 +369,6 @@ export function Comparisons({ project, token, specRevision, role = project.role 
               </button>
             </form>
           )}
-          {busy && <p role="status">Running comparison…</p>}
           {error && (
             <p role="alert" className="error">
               {error}
@@ -398,7 +400,7 @@ export function Comparisons({ project, token, specRevision, role = project.role 
         <section className="panel" aria-label="Comparison history">
           <h3>Comparison history</h3>
           {history.loading ? (
-            <p role="status">Loading comparison history…</p>
+            <Skeleton>Loading comparison history…</Skeleton>
           ) : history.error ? (
             <LoadError error={history.error} retry={history.reload} />
           ) : history.items.length === 0 ? (
@@ -439,6 +441,7 @@ export function Comparisons({ project, token, specRevision, role = project.role 
           Viewer access: comparison history is read-only.
         </p>
       )}
+      {busy && <Skeleton report>Running comparison…</Skeleton>}
       {report && (
         <ComparisonReport key={report.id} comparison={report} versionName={versionName} />
       )}

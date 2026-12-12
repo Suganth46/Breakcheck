@@ -1,9 +1,11 @@
+import { useToast, Skeleton } from "./Feedback";
 import { FormField, validateField } from './FormField';
 import React, { useState } from "react";
 import { apiRequest } from "./api";
 import { LoadError, useCollection } from "./collections";
 
 export function ProjectMembers({ project, token, role = project.role ?? "viewer" }) {
+  const toast = useToast();
   const path = `/projects/${project.id}/members`;
   const members = useCollection(path, token, "members");
   const [email, setEmail] = useState("");
@@ -36,6 +38,7 @@ export function ProjectMembers({ project, token, role = project.role ?? "viewer"
       setEmail("");
       setEmailError("");
       setNotice(`Added ${member.email} as ${member.role}.`);
+      toast("Member added.");
       members.reload();
     } catch (requestError) {
       if (/User not found|already.*member|already.*project/i.test(requestError.message)) setEmailError(requestError.message);
@@ -58,6 +61,7 @@ export function ProjectMembers({ project, token, role = project.role ?? "viewer"
         body: { role: roleValue },
       });
       setNotice(`Updated ${member.email} to ${roleValue}.`);
+      toast("Member role saved.");
       setPendingRoles((current) => {
         const next = { ...current };
         delete next[member.id];
@@ -79,6 +83,7 @@ export function ProjectMembers({ project, token, role = project.role ?? "viewer"
     try {
       await apiRequest(`${path}/${member.id}`, { token, method: "DELETE" });
       setNotice(`Removed ${member.email}.`);
+      toast("Member removed.");
       members.reload();
     } catch (requestError) {
       setError(requestError.message);
@@ -91,7 +96,7 @@ export function ProjectMembers({ project, token, role = project.role ?? "viewer"
     <section className="project-members panel" aria-labelledby="members-title">
       <h2 id="members-title">Project members</h2>
       {members.loading ? (
-        <p role="status">Loading project members…</p>
+        <Skeleton>Loading project members…</Skeleton>
       ) : members.error ? (
         <LoadError error={members.error} retry={members.reload} />
       ) : (
@@ -141,7 +146,7 @@ export function ProjectMembers({ project, token, role = project.role ?? "viewer"
         </ul>
       )}
       {error && <p role="alert" className="error">{error}</p>}
-      {notice && <p role="status" className="notice">{notice}</p>}
+      {notice && <p className="notice">{notice}</p>}
       {canManage ? (
         <form onSubmit={addMember} noValidate>
           <FormField label="Add registered user by email" type="email" name="member-email"

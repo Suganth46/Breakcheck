@@ -1,3 +1,4 @@
+import { useToast, Skeleton } from "./Feedback";
 import { ApiKeys } from "./ApiKeys";
 import { ResourceActions } from "./ResourceActions";
 import React, { useEffect, useRef, useState } from "react";
@@ -25,6 +26,7 @@ function CreatedDate({ value }) {
 }
 
 export function Projects() {
+  const toast = useToast();
   const { session } = useAuth();
   const { projectId } = useParams();
   const navigate = useNavigate();
@@ -53,6 +55,7 @@ export function Projects() {
       });
       setName("");
       setNotice(`Created ${project.name}.`);
+      toast("Project created.");
       projects.reload();
     } catch (error) {
       setError(error.message);
@@ -69,7 +72,7 @@ export function Projects() {
       <main className="dashboard">
         <Link to="/">All projects</Link>
         {projects.loading ? (
-          <p role="status">Loading project…</p>
+          <Skeleton>Loading project…</Skeleton>
         ) : projects.error ? (
           <LoadError error={projects.error} retry={projects.reload} />
         ) : project ? (
@@ -119,7 +122,7 @@ export function Projects() {
         <section className="panel" aria-labelledby="projects-heading">
           <h2 id="projects-heading">Your projects</h2>
           {projects.loading ? (
-            <p role="status">Loading projects…</p>
+            <Skeleton>Loading projects…</Skeleton>
           ) : projects.error ? (
             <LoadError error={projects.error} retry={projects.reload} />
           ) : projects.items.length === 0 ? (
@@ -205,7 +208,7 @@ export function Projects() {
               </p>
             )}
             {notice && (
-              <p role="status" className="notice">
+              <p className="notice">
                 {notice}
               </p>
             )}
@@ -333,6 +336,7 @@ export function ProjectDetails({ project, token, role, actions }) {
 }
 
 export function SpecVersions({ project, token, onUploaded, role = project.role ?? "viewer" }) {
+  const toast = useToast();
   const canEdit = role === "owner" || role === "editor";
   const path = `/projects/${project.id}/specs`;
   const specs = useCollection(path, token, "specs");
@@ -365,6 +369,7 @@ export function SpecVersions({ project, token, onUploaded, role = project.role ?
         },
       );
       setBaselineId(updated.baseline_spec_id);
+      toast("CI baseline updated.");
       setBaselineNotice("CI baseline updated. New uploads will not change it.");
     } catch (error) {
       setBaselineError(error.message);
@@ -383,6 +388,7 @@ export function SpecVersions({ project, token, onUploaded, role = project.role ?
       const body = await prepareSpecUpload(version, file);
       const { spec } = await apiRequest(path, { token, method: "POST", body });
       setNotice(`Version ${spec.version} uploaded.`);
+      toast("Spec uploaded.");
       setVersion("");
       setFile(null);
       setFileKey((value) => value + 1);
@@ -412,12 +418,12 @@ export function SpecVersions({ project, token, onUploaded, role = project.role ?
             </p>
           )}
           {baselineNotice && (
-            <p role="status" className="notice">
+            <p className="notice">
               {baselineNotice}
             </p>
           )}
           {specs.loading ? (
-            <p role="status">Loading versions…</p>
+            <Skeleton>Loading versions…</Skeleton>
           ) : specs.error ? (
             <LoadError error={specs.error} retry={specs.reload} />
           ) : specs.items.length === 0 ? (
@@ -508,7 +514,7 @@ export function SpecVersions({ project, token, onUploaded, role = project.role ?
               </p>
             )}
             {notice && (
-              <p role="status" className="notice">
+              <p className="notice">
                 {notice}
               </p>
             )}

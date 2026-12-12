@@ -31,6 +31,18 @@ Development requests to `/api` are proxied to port 3000. Production hosting
 must route `/api` to the backend and serve `index.html` for client routes.
 `vite preview` only previews built assets; it is not the production API server.
 
+## Appearance and feedback
+
+Choose **System**, **Light**, or **Dark** in the header or on the sign-in and
+registration pages. On small screens, open **Account** to find the theme
+selector. System follows changes to the device's color scheme. Manual choices
+are saved in this browser under `breakcheck.theme` when storage is available.
+
+Successful saves, deletions, and clipboard copies show a dismissible notification
+for five seconds. Notifications never include an API key. Lists and pending
+comparisons show loading placeholders alongside an accessible status message.
+The placeholders stay still when reduced motion is enabled.
+
 ## Projects and spec versions
 
 The projects page shows version and client-app counts, the latest saved

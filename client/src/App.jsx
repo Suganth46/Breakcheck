@@ -1,3 +1,5 @@
+import { useToast, Skeleton, ToastProvider } from "./Feedback";
+import { ThemeProvider, ThemePicker } from "./Theme";
 import React, { useState } from "react";
 import {
   Link,
@@ -24,6 +26,7 @@ function Brand() {
 }
 
 function AuthPage({ register = false }) {
+  const toast = useToast();
   const auth = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -45,6 +48,7 @@ function AuthPage({ register = false }) {
     try {
       if (register) {
         await apiRequest("/auth/register", { method: "POST", body });
+        toast("Account created.");
         navigate("/login", {
           replace: true,
           state: { message: "Account created. Sign in to continue." },
@@ -93,6 +97,7 @@ function AuthPage({ register = false }) {
       </section>
       <section className="form-panel">
         <div className="auth-form">
+          <ThemePicker />
           <h2>{register ? "Create your account" : "Welcome back"}</h2>
           <p>
             {register
@@ -172,6 +177,7 @@ function Workspace() {
       <header>
         <Brand />
         <nav className="desktop-account-nav" aria-label="Account">
+          <ThemePicker />
           <Link to="/account">Account settings</Link>
           <button className="secondary" onClick={auth.signOut}>Sign out</button>
         </nav>
@@ -184,6 +190,7 @@ function Workspace() {
           }}>
           <summary className="secondary">Account</summary>
           <nav className="account-menu" aria-label="Account">
+            <ThemePicker />
             <Link to="/account" onClick={event => { event.currentTarget.closest('details').open = false; }}>Account settings</Link>
             <button className="secondary" onClick={auth.signOut}>Sign out</button>
           </nav>
@@ -195,7 +202,7 @@ function Workspace() {
       </section>}
       <div className={auth.checking || auth.error ? "account-card" : undefined}>
         {auth.checking ? (
-          <p role="status">Checking your session…</p>
+          <Skeleton>Checking your session…</Skeleton>
         ) : auth.error ? (
           <>
             <h1>Unable to load your account</h1>
@@ -216,13 +223,17 @@ function Workspace() {
 
 export default function App() {
   return (
-    <Routes>
-      <Route path="/login" element={<AuthPage key="login" />} />
-      <Route path="/register" element={<AuthPage key="register" register />} />
-      <Route path="/" element={<Workspace />} />
-      <Route path="/account" element={<Workspace />} />
-      <Route path="/projects/:projectId" element={<Workspace />} />
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+    <ThemeProvider>
+      <ToastProvider>
+        <Routes>
+          <Route path="/login" element={<AuthPage key="login" />} />
+          <Route path="/register" element={<AuthPage key="register" register />} />
+          <Route path="/" element={<Workspace />} />
+          <Route path="/account" element={<Workspace />} />
+          <Route path="/projects/:projectId" element={<Workspace />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </ToastProvider>
+    </ThemeProvider>
   );
 }

@@ -1,3 +1,4 @@
+import { useToast } from "./Feedback";
 import React, { useEffect, useRef, useState } from "react";
 import { apiRequest } from "./api";
 import { RowMenu } from "./RowMenu";
@@ -13,6 +14,7 @@ export function ResourceActions({
   deleteMessage,
   children,
 }) {
+  const toast = useToast();
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(value);
   const [busy, setBusy] = useState(false);
@@ -45,6 +47,7 @@ export function ResourceActions({
         body: { [field]: trimmed },
       });
       setEditing(false);
+      toast(kind === "project" ? "Project renamed." : "Version renamed.");
       onChanged();
     } catch (error) {
       setError(error.message);
@@ -65,6 +68,7 @@ export function ResourceActions({
     setError("");
     try {
       await apiRequest(path, { token, method: "DELETE" });
+      toast(kind === "project" ? "Project deleted." : "Version deleted.");
       onDeleted();
     } catch (error) {
       setError(error.message);

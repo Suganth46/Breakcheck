@@ -1,3 +1,4 @@
+import { useToast, Skeleton } from "./Feedback";
 import { RowMenu } from "./RowMenu";
 import { FormField, validateField } from './FormField';
 import React, { useEffect, useState } from "react";
@@ -22,6 +23,7 @@ const emptyClient = {
 };
 
 export function ClientRegistry({ project, token, specRevision, role = project.role ?? "viewer" }) {
+  const toast = useToast();
   const canEdit = role === "owner" || role === "editor";
   const path = `/projects/${project.id}/clients`;
   const clients = useCollection(path, token, "clients");
@@ -149,6 +151,7 @@ export function ClientRegistry({ project, token, specRevision, role = project.ro
       );
       reset();
       setNotice(`Saved ${client.name}.`);
+      toast("Client app saved.");
       clients.reload();
     } catch (error) {
       setError(error.message);
@@ -205,7 +208,7 @@ export function ClientRegistry({ project, token, specRevision, role = project.ro
         <section className="panel" aria-label="Registered apps">
           <h3>Registered apps</h3>
           {clients.loading ? (
-            <p role="status">Loading client apps…</p>
+            <Skeleton>Loading client apps…</Skeleton>
           ) : clients.error ? (
             <LoadError error={clients.error} retry={clients.reload} />
           ) : clients.items.length === 0 ? (
@@ -315,7 +318,7 @@ export function ClientRegistry({ project, token, specRevision, role = project.ro
               </section>
               <h4>Field usage</h4>
               {catalog.loading ? (
-                <p role="status">Loading fields…</p>
+                <Skeleton>Loading fields…</Skeleton>
               ) : catalog.error ? (
                 <LoadError
                   error={catalog.error}

@@ -1,3 +1,4 @@
+import { useToast, Skeleton } from "./Feedback";
 import React, { useState } from "react";
 import { apiRequest } from "./api";
 import { useCollection, LoadError } from "./collections";
@@ -5,6 +6,7 @@ import { useCollection, LoadError } from "./collections";
 const date = (value) => (value ? new Date(value).toLocaleString() : "Never");
 
 export function ApiKeys({ project, token }) {
+  const toast = useToast();
   const path = `/projects/${project.id}/keys`;
   const keys = useCollection(path, token, "keys");
   const [label, setLabel] = useState("");
@@ -26,6 +28,7 @@ export function ApiKeys({ project, token }) {
         body: { label: label.trim() || null },
       });
       setCreated(key);
+      toast("API key created.");
       setLabel("");
       keys.reload();
     } catch (error) {
@@ -54,6 +57,7 @@ export function ApiKeys({ project, token }) {
       });
       if (created?.id === key.id) setCreated(null);
       setNotice(`Key #${key.id} revoked.`);
+      toast("API key revoked.");
       keys.reload();
     } catch (error) {
       setError(error.message);
@@ -63,11 +67,15 @@ export function ApiKeys({ project, token }) {
   }
 
   async function copy() {
+    setError("");
+    setNotice("");
     try {
       await navigator.clipboard.writeText(created.key);
+      toast("API key copied.");
       setNotice("Key copied. Save it as the BREAKCHECK_API_KEY GitHub secret.");
     } catch {
-      setNotice(
+      toast(null);
+      setError(
         "Clipboard unavailable. Select and copy the key from the field.",
       );
     }
@@ -101,7 +109,7 @@ export function ApiKeys({ project, token }) {
             Refresh keys
           </button>
           {keys.loading ? (
-            <p role="status">Loading API keys…</p>
+            <Skeleton>Loading API keys…</Skeleton>
           ) : keys.error ? (
             <LoadError error={keys.error} retry={keys.reload} />
           ) : keys.items.length === 0 ? (
@@ -168,6 +176,7 @@ export function ApiKeys({ project, token }) {
                   className="secondary"
                   onClick={() => {
                     setCreated(null);
+                    setError("");
                     setNotice("");
                   }}
                 >
@@ -199,7 +208,7 @@ export function ApiKeys({ project, token }) {
             </p>
           )}
           {notice && (
-            <p role="status" className="notice">
+            <p className="notice">
               {notice}
             </p>
           )}

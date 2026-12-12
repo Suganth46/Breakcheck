@@ -1,8 +1,10 @@
+import { useToast } from "./Feedback";
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from './AuthContext';
 
 export function Account() {
+  const toast = useToast();
   const auth = useAuth();
   const navigate = useNavigate();
   const [current, setCurrent] = useState('');
@@ -29,6 +31,7 @@ export function Account() {
         body: deleting ? { current_password: deletePassword, delete_owned_projects: true }
           : { current_password: current, new_password: password },
       });
+      toast(deleting ? "Account deleted." : "Password changed.");
       auth.signOut(deleting ? 'Account deleted.' : 'Password changed. All sessions were signed out. Sign in with your new password.');
       navigate('/login', { replace: true });
     } catch (error) { setError(error.message); }
