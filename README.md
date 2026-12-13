@@ -10,6 +10,8 @@ Upload OpenAPI versions, register client usage, compare versions, and review
 impact in a React dashboard. A GitHub Actions check can reject changes that
 break registered clients.
 
+[Contributing](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Report a vulnerability](SECURITY.md) · [ISC license](LICENSE)
+
 ![Rename report showing a removed id, added userId, and affected Mobile App](docs/screenshots/rename-impact.png)
 
 ## Features
@@ -373,7 +375,7 @@ docker stop breakcheck-test-db
 ```
 
 If `pg_isready` reports startup is still in progress, run it again before testing.
-Expected: twelve passing tests, including account management, the API scenarios, and comparison-history migration.
+All tests should pass, including account management, the API scenarios, and comparison-history migration.
 The suite fails instead of skipping if `TEST_DATABASE_URL` is missing or the
 database is unavailable. Use a disposable test database with permission to create
 schemas. Each run creates a randomly named schema, applies the real schema there,
