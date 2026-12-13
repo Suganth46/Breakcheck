@@ -1,4 +1,32 @@
-# Required API compatibility check
+# Continuous integration
+
+## Protect BreakCheck's main branch
+
+The [CI workflow](.github/workflows/ci.yml) reports **Tests and Docker builds**.
+It runs on pull requests without a deployed BreakCheck service. The separate
+**API compatibility** job below is optional and can be skipped.
+
+To configure `Suganth46/Breakcheck`, use Node.js 22.12+ and GitHub CLI with
+repository administration write access. Run the first command to preview
+the changes and the second to apply them and read back the active rules.
+
+```sh
+node scripts/configure-repository.mjs
+node scripts/configure-repository.mjs --apply
+```
+
+The command adds missing topics, fills a blank description and requires
+**Tests and Docker builds** from GitHub Actions on `main`. It leaves other
+rules in place. Once active, the rule can also reject direct pushes that
+have no passing check. Use a pull request for those changes.
+
+After [the HTTPS deployment](https://github.com/Suganth46/Breakcheck/issues/21),
+verify the public dashboard before setting the About website. Publish
+`v1.0.0` with release notes only once deployment, [secret configuration](https://github.com/Suganth46/Breakcheck/issues/46)
+and [login rate limiting](https://github.com/Suganth46/Breakcheck/issues/47)
+are complete. The settings command leaves the website and releases untouched.
+
+## Required API compatibility check
 
 The `BreakCheck` workflow is triggered on pull requests and can also be started
 manually. Its **API compatibility** job runs only when the repository variable
