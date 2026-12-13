@@ -1,18 +1,41 @@
-# BreakCheck
+# BreakCheck [![CI status on main](https://github.com/Suganth46/Breakcheck/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Suganth46/Breakcheck/actions/workflows/ci.yml)
 
-**Know which apps an API change could break before you merge it.**
+**See which apps an API change could break before you merge.** BreakCheck matches
+OpenAPI changes to the fields each client uses. Rename `id` to `userId` and the
+dashboard shows which app still reads `id` and who owns it. GitHub Actions can
+flag the pull request before it merges.
 
-An API diff tells you what changed. BreakCheck also connects breaking changes
-to the client apps that registered usage of those endpoints and fields, with
-owner contact details so you know whom to involve.
+[Quick start](#quick-start) · [2-minute demo script](docs/DEMO.md) · [Full report](docs/screenshots/rename-impact.png) · [Live demo pending (#21)](https://github.com/Suganth46/Breakcheck/issues/21)
 
-Upload OpenAPI versions, register client usage, compare versions, and review
-impact in a React dashboard. A GitHub Actions check can reject changes that
-break registered clients.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/impact-map-dark.png">
+  <img alt="BreakCheck dashboard showing that removing id from GET /users/{id} affects Mobile App, owned by Alex Chen" src="docs/screenshots/impact-map.png">
+</picture>
+
+## Quick start
+
+With Git and Docker Compose installed, start the local development stack.
+
+```sh
+git clone https://github.com/Suganth46/Breakcheck.git
+cd Breakcheck
+docker compose -f docker-compose.dev.yml up --build
+```
+
+Open <http://127.0.0.1:8080> and create an account, or [load the sample project](#4-prepare-the-demo)
+to reproduce the report above. Use the [production Compose instructions](#run-with-docker-compose)
+for deployment. The development stack uses public defaults.
+
+### What fails on a pull request?
+
+This local replay shows the result of running the CI checker on the
+[sample rename](docs/DEMO.md). Mobile App still reads `id`, so the check exits
+with code 1. [Configure GitHub Actions](CI.md) and require **API compatibility**
+to block merging when this happens.
+
+![Pull request replay showing id renamed to userId, Mobile App affected, and the API compatibility check failing with exit code 1](docs/screenshots/pr-check.gif)
 
 [Contributing](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Report a vulnerability](SECURITY.md) · [ISC license](LICENSE)
-
-![Rename report showing a removed id, added userId, and affected Mobile App](docs/screenshots/rename-impact.png)
 
 ## Features
 
@@ -216,23 +239,17 @@ Compose trusts one proxy hop because the API is reached through the bundled
 nginx container. For another deployment, set `TRUST_PROXY_HOPS` only to the
 known number of trusted proxies; the default is zero.
 
-To seed this stack from the host, use Node.js 22.12+, set your demo credentials
-as described below, and run:
-
-```sh
-DEMO_API_URL=http://localhost:8080 node scripts/demo.mjs
-```
-
-The manual setup below uses the same code and is the path exercised for this
-demo's screenshots. Pull requests and pushes to `main` also run the existing
+To reproduce the dashboard screenshots, [load the sample project](#4-prepare-the-demo)
+from the host with Node.js 22.12+.
+Pull requests and pushes to `main` also run the existing
 CI workflow's server/client tests, client build, and Docker image builds.
 
 ## Run locally
 
 Prerequisites: Node.js **22.12+**, npm, Git, and Docker for the PostgreSQL command
 below. You can use your own PostgreSQL instance instead. Commands assume Bash
-and a fresh local database. A Docker Compose option is also available below. AWS deployment is separate
-from this local demo.
+and a fresh local database. If you used the [Quick start](#quick-start), skip to
+[Prepare the demo](#4-prepare-the-demo).
 
 ### 1. Install dependencies
 
@@ -297,8 +314,15 @@ database is ready. The API also works with Postman, but the demo requires none.
 
 ### 4. Prepare the demo
 
-In a third terminal at the repository root, choose a password of at least eight
-characters (at most 72 UTF-8 bytes):
+Open another Bash terminal at the repository root with Node.js 22.12+.
+If you used Docker Compose, point the demo at the dashboard's API proxy first.
+Skip this command if the API is running directly on port 3000.
+
+```sh
+export DEMO_API_URL=http://127.0.0.1:8080
+```
+
+Choose a password of at least eight characters (at most 72 UTF-8 bytes).
 
 ```sh
 export DEMO_EMAIL=demo@example.test
@@ -320,7 +344,7 @@ The temporary CI key was revoked. Existing projects were not changed.
 
 The project ID varies. The setup script itself exits **0** when the expected CI
 rejection is verified. Sign in to the dashboard with your demo email/password,
-open the printed project, and select **1.0.0 to 2.0.0** in comparison history.
+open the printed project, choose **Compare**, and select **1.0.0 to 2.0.0** in comparison history.
 Do not run the setup script against production: each successful run intentionally
 creates another project. If a run fails partway, partial demo data may remain;
 it does not delete or reset existing data. A reused email requires its original
