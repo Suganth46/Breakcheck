@@ -16,6 +16,10 @@ function Probe() {
   return null;
 }
 async function mount() {
+  const request = globalThis.fetch;
+  globalThis.fetch = async (url, options) => url === "/health"
+    ? Response.json({ status: "ok", database: "connected" })
+    : request(url, options);
   await act(async () => {
     root = create(
       React.createElement(AuthProvider, null, React.createElement(Probe)),

@@ -22,6 +22,11 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react()],
     define: { "import.meta.env.VITE_API_URL": JSON.stringify(apiPrefix(VITE_API_URL)) },
-    server: { proxy: { "/api": "http://127.0.0.1:3000" } },
+    server: {
+      proxy: {
+        "/api": "http://127.0.0.1:3000",
+        "/health": "http://127.0.0.1:3000",
+      },
+    },
   };
 });

@@ -271,6 +271,7 @@ test("creating a project refreshes the list with a link to its spec screen", asy
   };
   let saved = false;
   globalThis.fetch = async (url, options) => {
+    if (url === "/health") return Response.json({ status: "ok", database: "connected" });
     assert.equal(url, "/api/projects");
     assert.equal(options.headers.get("Authorization"), `Bearer ${token}`);
     if (options.method === "POST") {
@@ -303,8 +304,10 @@ test("creating a project refreshes the list with a link to its spec screen", asy
 test("a project URL redirects signed-out users to login", async () => {
   globalThis.window = new EventTarget();
   globalThis.sessionStorage = { getItem: () => null, removeItem() {} };
-  globalThis.fetch = async () => {
-    throw new Error("No request expected");
+  const requests = [];
+  globalThis.fetch = async (url) => {
+    requests.push(url);
+    return Response.json({ status: "ok", database: "connected" });
   };
   await act(async () => {
     root = create(
@@ -316,6 +319,7 @@ test("a project URL redirects signed-out users to login", async () => {
     );
   });
   assert.match(text(), /Welcome back/);
+  assert.deepEqual(requests, ["/health"]);
   assert.doesNotMatch(text(), /Upload spec/);
 });
 
@@ -327,6 +331,7 @@ async function mountProjectList(items, options) {
     removeItem() {},
   };
   globalThis.fetch = async (url) => {
+    if (url === "/health") return Response.json({ status: "ok", database: "connected" });
     assert.equal(url, "/api/projects", "cards must not fetch each project's specs, clients, or reports");
     return Response.json({ projects: items });
   };
@@ -388,6 +393,7 @@ test("project routes refuse unknown projects without requesting their specs", as
     removeItem() {},
   };
   globalThis.fetch = async (url) => {
+    if (url === "/health") return Response.json({ status: "ok", database: "connected" });
     assert.equal(url, "/api/projects");
     return Response.json({ projects: [] });
   };

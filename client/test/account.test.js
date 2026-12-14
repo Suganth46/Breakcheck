@@ -15,6 +15,7 @@ test('account forms validate confirmation, submit own password, and confirm dest
   let confirm = false, calls = [];
   window.confirm = () => confirm;
   globalThis.fetch = async (url, options) => {
+    if (url === '/health') return Response.json({ status: 'ok', database: 'connected' });
     if (url === '/api/projects') return Response.json({ projects: [] });
     calls.push({ url, method: options.method, body: JSON.parse(options.body) });
     return Response.json({ error: 'Current password is incorrect' }, { status: 400 });
