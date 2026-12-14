@@ -243,6 +243,52 @@ known number of trusted proxies; the default is zero.
 Pull requests and pushes to `main` run the server and client tests, build the
 client and Docker images, and run the [browser smoke test](#browser-smoke-test).
 
+## Render API Blueprint
+
+In Render, choose **New → Blueprint** and connect this repository on `main`.
+The root [render.yaml](render.yaml) creates a free Docker web service and a
+private free PostgreSQL 17 database in Oregon. Use a workspace with an available
+free database slot. Enter the exact HTTPS origin of your Netlify site for
+`CORS_ORIGINS`, with no path or trailing slash. Render generates `JWT_SECRET`
+and supplies the internal `DATABASE_URL`. Owner webhooks stay disabled.
+
+The service uses Render's `PORT`. On startup, `BREAKCHECK_INIT_SCHEMA=true`
+applies `server/schema.sql` only to an empty schema before the API listens.
+It does not create demo accounts or run upgrades. For an older database, follow
+the [migration instructions](#upgrade-an-older-database). External database
+connections are blocked by `ipAllowList: []`. If you need external access for
+maintenance or seeding, temporarily allow only your own IP and restore the
+empty list afterward.
+
+The [free web service](https://render.com/docs/free) has no persistent disk.
+BreakCheck stores application data in PostgreSQL. It can take about a minute
+to wake after 15 minutes idle. The free database expires after 30 days and
+has no backups.
+
+### Check the first Render deploy
+
+Set `BREAKCHECK_URL` to the service's public HTTPS origin without a trailing
+slash. Run the health check, then check the login IP limit with an empty
+request body. No credentials are needed.
+
+```sh
+curl -fsS "$BREAKCHECK_URL/health"
+curl -i -H 'Content-Type: application/json' -d '{}' "$BREAKCHECK_URL/api/auth/login"
+```
+
+Expect HTTP 200 with `{"status":"ok","database":"connected"}` for health.
+The empty login returns HTTP 400 and a `RateLimit-Remaining` header. On a
+quiet, freshly started instance, send two empty logins from one network and
+one from another public IP (for example, Wi-Fi then mobile data). Within the
+same 15-minute window, expect **99, 98, 99**. Use separate /56 networks for
+IPv6. Send the requests directly to Render without adding forwarding headers.
+
+If the third request continues the first network's count, confirm the two
+public IPs differ and check the trusted proxy chain. Change `TRUST_PROXY_HOPS`
+from `1` only to match the verified number of trusted hops on every route.
+Redeploy and repeat the check. Trusting extra hops can let callers choose
+the address used for rate limiting.
+
 ## Set up a PostgreSQL database
 
 Run these commands from a full checkout with Node.js 22.12+ and
