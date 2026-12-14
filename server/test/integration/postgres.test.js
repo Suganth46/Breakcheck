@@ -4,6 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { once } from 'node:events';
 import pg from 'pg';
+import { prepareSchema } from '../../src/config/schema.js';
 
 // Never fall back to the application's DATABASE_URL or a local .env file.
 const databaseUrl = process.env.TEST_DATABASE_URL;
@@ -28,7 +29,7 @@ test('API and SQL work against PostgreSQL', { timeout: 60000 }, async t => {
     process.env.BREAKCHECK_OWNER_WEBHOOK_URL = '';
     process.env.TRUST_PROXY_HOPS = '1';
     ({ pool } = await import('../../src/config/db.js'));
-    await pool.query(await readFile(new URL('../../schema.sql', import.meta.url), 'utf8'));
+    await prepareSchema(pool);
     const { app } = await import('../../src/app.js');
     server = app.listen(0, '127.0.0.1');
     await once(server, 'listening');
@@ -52,6 +53,11 @@ test('API and SQL work against PostgreSQL', { timeout: 60000 }, async t => {
     let alice, bob, carol, dave, project, otherProject, from, to, otherSpec, client, comparison, key;
     let base;
 
+    await t.test('fresh database startup connects before health checks pass', async () => {
+      assert.deepEqual(await request('GET', '/health'), { status: 'ok', database: 'connected' });
+      assert.equal((await pool.query('SELECT id FROM users')).rowCount, 0);
+    });
+
     await t.test('register/login persist users and enforce unique email', async () => {
       for (const name of ['Alice', 'Bob', 'Carol', 'Dave']) {
         const email = `${name.toLowerCase()}@example.test`;
@@ -70,6 +76,12 @@ test('API and SQL work against PostgreSQL', { timeout: 60000 }, async t => {
       const { rows } = await pool.query('SELECT password_hash FROM users WHERE id = $1', [alice.user.id]);
       assert.notEqual(rows[0].password_hash, password);
       assert.match(rows[0].password_hash, /^\$2[ab]\$/);
+    });
+
+    await t.test('repeating startup preserves registered users', async () => {
+      await prepareSchema(pool);
+      const { rows } = await pool.query('SELECT email FROM users WHERE id = $1', [alice.user.id]);
+      assert.equal(rows[0].email, 'alice@example.test');
     });
 
     await t.test('successful logins preserve the budget while repeated email failures are limited', async () => {
