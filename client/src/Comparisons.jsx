@@ -256,7 +256,7 @@ export function ComparisonReport({ comparison, versionName }) {
   );
 }
 
-export function Comparisons({ project, token, specRevision, role = project.role ?? "viewer" }) {
+export function Comparisons({ project, token, specRevision, role = project.role ?? "viewer", initialReportId }) {
   const toast = useToast();
   const canCompare = role === "owner" || role === "editor";
   const path = `/projects/${project.id}`;
@@ -264,7 +264,10 @@ export function Comparisons({ project, token, specRevision, role = project.role 
   const history = useCollection(`${path}/comparisons`, token, "comparisons");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
-  const [report, setReport] = useState(null);
+  const [selection, setReport] = useState(undefined);
+  const report = selection === undefined
+    ? history.items.find(item => item.id === initialReportId)
+    : selection;
   const [notifications, setNotifications] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");

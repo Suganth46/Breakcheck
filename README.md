@@ -5,7 +5,13 @@ OpenAPI changes to the fields each client uses. Rename `id` to `userId` and the
 dashboard shows which app still reads `id` and who owns it. GitHub Actions can
 flag the pull request before it merges.
 
-[Quick start](#quick-start) · [2-minute demo script](docs/DEMO.md) · [Full report](docs/screenshots/rename-impact.png) · [Live demo pending (#21)](https://github.com/Suganth46/Breakcheck/issues/21)
+[Live dashboard](https://breakcheck.netlify.app) · [Quick start](#quick-start) · [Deployment guide](docs/DEPLOY.md) · [2-minute demo](docs/DEMO.md) · [Full report](docs/screenshots/rename-impact.png)
+
+**[Try the live demo](https://breakcheck.netlify.app/demo)**. Save your generated
+login privately and choose **Sign in as demo**. Your copy opens the saved
+**1.0.0 to 2.0.0** report. Look for **Mobile App** and its owner **Alex Chen**.
+The free API can take a minute to wake up. Use sample data only. The demo
+database expires and may be reset.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/impact-map-dark.png">
@@ -212,7 +218,7 @@ docker compose -f docker-compose.dev.yml up --build
 
 It explicitly uses `NODE_ENV=development`, public local defaults, a separate
 `postgres-dev-data` volume, and binds the dashboard to loopback. Never deploy this
-file to EC2 or another public server. No production override file is needed.
+file on a public server. No production override file is needed.
 
 Both Compose files pass `PGPASSWORD` separately to the API instead of embedding
 it in a URL, so reserved characters in database passwords are supported.
@@ -245,6 +251,9 @@ client and Docker images, and run the [browser smoke test](#browser-smoke-test).
 
 ## Render API Blueprint
 
+Follow the [Render and Netlify deployment guide](docs/DEPLOY.md) for the full
+setup, smoke test, repository settings and database replacement procedure.
+
 In Render, choose **New → Blueprint** and connect this repository on `main`.
 The root [render.yaml](render.yaml) creates a free Docker web service and a
 private free PostgreSQL 17 database in Oregon. Use a workspace with an available
@@ -254,7 +263,7 @@ and supplies the internal `DATABASE_URL`. Owner webhooks stay disabled.
 
 The service uses Render's `PORT`. On startup, `BREAKCHECK_INIT_SCHEMA=true`
 applies `server/schema.sql` only to an empty schema before the API listens.
-It does not create demo accounts or run upgrades. For an older database, follow
+Startup leaves account creation and upgrades to you. For an older database, follow
 the [migration instructions](#upgrade-an-older-database). External database
 connections are blocked by `ipAllowList: []`. If you need external access for
 maintenance or seeding, temporarily allow only your own IP and restore the
@@ -562,7 +571,8 @@ The optional comparison cross-check against `oasdiff` is documented by
 - [Create/revoke API keys and call the CI endpoint](server/API_KEYS.md).
 - [Frontend behavior and routes](client/README.md).
 
-The compatibility job skips cleanly until `BREAKCHECK_URL` is configured.
+The compatibility job skips until `BREAKCHECK_URL` is configured. For this
+repository, [use the live API and v1 sample](docs/DEPLOY.md#connect-github-actions).
 Once enabled, the workflow needs a deployed HTTPS origin, an uploaded baseline, client usage,
 and a project key in GitHub Secrets. Committing it alone does **not** enable
 merge protection. The required status check must be configured in GitHub.
@@ -584,8 +594,7 @@ Saved reports preserve the registry snapshot from when they were created.
 - The default CI policy passes unmatched breaking changes while warning about
   them; select `BREAKCHECK_FAIL_ON=breaking` to reject all breaking changes.
   Configured Fork/Dependabot runs without secrets fail closed; see the CI guide.
-- The project has local demo instructions, not a claim of production hardening or
-  a completed AWS deployment.
+- The hosted demo uses free Render and Netlify plans. Treat its data as temporary.
 
 To stop the demo database without deleting its data, run
 `docker stop breakcheck-postgres`; restart it with `docker start breakcheck-postgres`.

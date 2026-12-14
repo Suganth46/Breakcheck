@@ -8,6 +8,7 @@
 
 [context.production.environment]
   VITE_API_URL = "https://breakcheck-api.onrender.com"
+  VITE_PUBLIC_DEMO = "true"
 
 # Only the production dashboard origin is allowed by the demo API.
 [context.deploy-preview]

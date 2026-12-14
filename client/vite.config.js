@@ -1,4 +1,5 @@
 import { defineConfig, loadEnv } from "vite";
+import { readFileSync } from "node:fs";
 import react from "@vitejs/plugin-react";
 
 function apiPrefix(value = "") {
@@ -18,10 +19,17 @@ function apiPrefix(value = "") {
 }
 
 export default defineConfig(({ mode }) => {
-  const { VITE_API_URL } = loadEnv(mode, import.meta.dirname, "VITE_API_URL");
+  const { VITE_API_URL, VITE_PUBLIC_DEMO } = loadEnv(mode, import.meta.dirname, "VITE_");
+  // Netlify builds from a full checkout. The standalone client image needs no fixtures.
+  const samples = VITE_PUBLIC_DEMO === "true" ? [1, 2].map(version =>
+    JSON.parse(readFileSync(new URL(`../samples/users-v${version}.json`, import.meta.url), "utf8"))
+  ) : null;
   return {
     plugins: [react()],
-    define: { "import.meta.env.VITE_API_URL": JSON.stringify(apiPrefix(VITE_API_URL)) },
+    define: {
+      "import.meta.env.VITE_API_URL": JSON.stringify(apiPrefix(VITE_API_URL)),
+      "import.meta.env.DEMO_SAMPLES": JSON.stringify(samples),
+    },
     server: {
       proxy: {
         "/api": "http://127.0.0.1:3000",

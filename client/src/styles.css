@@ -271,6 +271,10 @@ input:focus {
   border: 1px solid var(--control);
   border-radius: 7px;
 }
+.demo-password {
+  margin-top: 8px;
+  font-size: 14px;
+}
 .account-card {
   max-width: 560px;
   margin: 90px auto;
