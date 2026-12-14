@@ -66,8 +66,25 @@ jobs:
       - name: Build client
         run: npm run build --prefix client
 
-      - name: Build Docker images
+      - name: Install Playwright Chromium
+        working-directory: client
+        run: npx playwright install --with-deps --only-shell chromium
+
+      - name: Build Docker images and test the demo in Chromium
+        id: demo
+        env:
+          COMPOSE_PROJECT_NAME: breakcheck-e2e
         run: |
           export JWT_SECRET="$(openssl rand -hex 32)"
           export POSTGRES_PASSWORD="$(openssl rand -hex 32)"
-          docker compose build
+          trap 'docker compose down --volumes' EXIT
+          docker compose up --build --wait --wait-timeout 120
+          npm --prefix client run test:e2e
+
+      - name: Upload browser failure screenshots
+        if: failure() && steps.demo.outcome == 'failure'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: demo-failure
+          path: client/test-results/**/*.png
+          retention-days: 7
