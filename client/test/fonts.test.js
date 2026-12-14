@@ -8,7 +8,7 @@ test("Vite bundles Inter locally without external CSS requests", async () => {
   const { output } = await build({
     root,
     logLevel: "silent",
-    build: { write: false, rollupOptions: { input: resolve(root, "src/styles.css") } },
+    build: { write: false, rolldownOptions: { input: resolve(root, "src/styles.css") } },
   });
   const css = output.find((file) => file.fileName.endsWith(".css")).source;
   const font = output.find((file) => file.fileName.endsWith(".woff2"));
