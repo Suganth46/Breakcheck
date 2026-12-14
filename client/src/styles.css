@@ -235,6 +235,13 @@ input:focus {
   padding: 12px;
   font-size: 14px;
 }
+.server-status {
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+  padding: 12px;
+  border-radius: 6px;
+  font-size: 14px;
+}
 .auth-form .notice {
   background: var(--success-soft);
   color: var(--success);

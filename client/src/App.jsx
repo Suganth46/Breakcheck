@@ -13,6 +13,21 @@ import { apiRequest } from "./api";
 import { useAuth } from "./AuthContext";
 import { Account } from "./Account";
 import { Projects } from "./Projects";
+import { LoadError } from "./collections";
+
+function ServerStatus({ server }) {
+  if (server.status === "unavailable") {
+    return <LoadError error="The demo server is still unavailable. Please try again." retry={server.retry} />;
+  }
+  if (server.status === "waking") {
+    return (
+      <p className="server-status" role="status">
+        The demo server is waking up, this can take up to a minute
+      </p>
+    );
+  }
+  return null;
+}
 
 function Brand() {
   return (
@@ -32,10 +47,12 @@ function AuthPage({ register = false }) {
   const location = useLocation();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const canSubmit = !busy && auth.server.status === "ready";
   if (auth.session) return <Navigate to="/" replace />;
 
   async function submit(event) {
     event.preventDefault();
+    if (!canSubmit) return;
     setError("");
     const form = new FormData(event.currentTarget);
     const body = { email: form.get("email"), password: form.get("password") };
@@ -152,7 +169,8 @@ function AuthPage({ register = false }) {
                 {error}
               </p>
             )}
-            <button className="primary" disabled={busy}>
+            <ServerStatus server={auth.server} />
+            <button className="primary" disabled={!canSubmit}>
               {busy ? "Please wait…" : register ? "Create account" : "Sign in"}
             </button>
           </form>
@@ -201,7 +219,9 @@ function Workspace() {
         <button disabled={auth.renewing} onClick={auth.renew}>{auth.renewing ? 'Extending…' : 'Extend session'}</button>
       </section>}
       <div className={auth.checking || auth.error ? "account-card" : undefined}>
-        {auth.checking ? (
+        {auth.server.status === "waking" || auth.server.status === "unavailable" ? (
+          <ServerStatus server={auth.server} />
+        ) : auth.checking ? (
           <Skeleton>Checking your session…</Skeleton>
         ) : auth.error ? (
           <>

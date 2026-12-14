@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useState, useRef } from "react";
 import { apiRequest } from "./api";
+import { useServerHealth } from "./useServerHealth";
 
 const AuthContext = createContext(null);
 const storageKey = "breakcheck.session";
@@ -26,6 +27,7 @@ function readSession() {
 }
 
 export function AuthProvider({ children }) {
+  const server = useServerHealth();
   const [session, setSession] = useState(readSession);
   const [checking, setChecking] = useState(Boolean(session));
   const [error, setError] = useState("");
@@ -70,7 +72,7 @@ export function AuthProvider({ children }) {
   }
 
   useEffect(() => {
-    if (!session) return;
+    if (!session || server.status !== "ready") return;
     let active = true;
     setChecking(true);
     setError("");
@@ -87,7 +89,7 @@ export function AuthProvider({ children }) {
     return () => {
       active = false;
     };
-  }, [session?.user?.email, attempt]);
+  }, [session?.user?.email, attempt, server.status]);
 
   async function renew() {
     const saved = current.current;
@@ -140,6 +142,7 @@ export function AuthProvider({ children }) {
   return (
     <AuthContext.Provider
       value={{
+        server,
         session,
         sessionWarning, renewing, renew, notice,
         checking,

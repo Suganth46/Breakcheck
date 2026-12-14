@@ -1,4 +1,12 @@
-const apiBase = `${import.meta.env?.VITE_API_URL ?? ""}/api`;
+const serverUrl = import.meta.env?.VITE_API_URL ?? "";
+
+export async function checkHealth(signal) {
+  const response = await fetch(`${serverUrl}/health`, { signal, cache: "no-store" });
+  if (!response.ok) return false;
+  // Render can serve an HTML loading page while the service starts.
+  const health = await response.json();
+  return health?.status === "ok" && health.database === "connected";
+}
 
 export async function apiRequest(path, { token, body, ...options } = {}) {
   const headers = new Headers(options.headers);
@@ -6,7 +14,7 @@ export async function apiRequest(path, { token, body, ...options } = {}) {
   if (body !== undefined) headers.set("Content-Type", "application/json");
   let response;
   try {
-    response = await fetch(`${apiBase}${path}`, {
+    response = await fetch(`${serverUrl}/api${path}`, {
       ...options,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),

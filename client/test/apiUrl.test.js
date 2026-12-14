@@ -31,10 +31,13 @@ for (const [value, expected] of [
   ["http://localhost:3000/team/", "http://localhost:3000/team/api/projects"],
 ]) {
   test(`built client requests ${expected}`, async (t) => {
-    const { apiRequest } = await buildApi(value);
-    const fetch = t.mock.method(globalThis, "fetch", async () => Response.json([]));
+    const { apiRequest, checkHealth } = await buildApi(value);
+    const fetch = t.mock.method(globalThis, "fetch", async () =>
+      Response.json({ status: "ok", database: "connected" }));
     await apiRequest("/projects");
     assert.equal(fetch.mock.calls[0].arguments[0], expected);
+    assert.equal(await checkHealth(), true);
+    assert.equal(fetch.mock.calls[1].arguments[0], expected.replace("/api/projects", "/health"));
   });
 }
 

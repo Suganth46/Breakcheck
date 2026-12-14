@@ -481,7 +481,7 @@ Tests cover authentication, parsing, comparison rules, impact matching, registry
 and dashboard state, API-key/CI behavior, the CI executable, and the sample rename.
 The frontend unit suite uses React's deprecated test renderer. The production
 build is written to `client/dist`.
-Production hosting must serve SPA routes and either proxy `/api` to the backend
+Production hosting must serve SPA routes and either proxy `/api` and `/health` to the backend
 or [configure a separate API URL](#cross-origin-browser-access).
 
 ### Browser smoke test
@@ -630,7 +630,7 @@ cascade behavior. Fresh databases use the updated `server/schema.sql` instead.
 ### Cross-origin browser access
 
 By default the API sends no CORS headers. The production nginx dashboard and the
-Vite `/api` proxy use same-origin requests and need no CORS permission. Requests
+Vite proxy use same-origin requests for `/api` and `/health` and need no CORS permission. Requests
 without an `Origin` header, including CI/API clients, continue to work normally.
 
 For a dashboard hosted separately, such as on Netlify, configure both sides.
