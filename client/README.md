@@ -28,9 +28,10 @@ The JWT is kept in sessionStorage for this browser tab and cleared on sign-out,
 expiry, or an authenticated 401 response. A restored session is checked with
 the backend before displaying the workspace. Network errors offer a retry.
 
-Development requests to `/api` are proxied to port 3000. Production hosting
-must route `/api` to the backend and serve `index.html` for client routes.
-`vite preview` only previews built assets; it is not the production API server.
+By default Vite proxies `/api` to port 3000 and Docker uses nginx. For a separate
+API host, set `VITE_API_URL` before building and allow the dashboard origin on
+the server. See [cross-origin browser access](../README.md#cross-origin-browser-access).
+Production hosting must serve `index.html` for client routes.
 
 ## Appearance and feedback
 

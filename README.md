@@ -371,8 +371,8 @@ Tests cover authentication, parsing, comparison rules, impact matching, registry
 and dashboard state, API-key/CI behavior, the CI executable, and the sample rename.
 The frontend unit suite uses React's deprecated test renderer. The production
 build is written to `client/dist`.
-Production hosting must serve SPA routes and proxy `/api` to the backend;
-`vite preview` alone does not supply the API.
+Production hosting must serve SPA routes and either proxy `/api` to the backend
+or [configure a separate API URL](#cross-origin-browser-access).
 
 ### Browser smoke test
 
@@ -521,7 +521,20 @@ By default the API sends no CORS headers. The production nginx dashboard and the
 Vite `/api` proxy use same-origin requests and need no CORS permission. Requests
 without an `Origin` header, including CI/API clients, continue to work normally.
 
-For a separate browser frontend, set `CORS_ORIGINS` to a comma-separated list of
+For a dashboard hosted separately, such as on Netlify, configure both sides.
+
+1. Set `VITE_API_URL=https://api.example.com` in the dashboard's build environment
+   or in `client/.env.local` (see [client/.env.example](client/.env.example)).
+   Rebuild the client or restart the Vite dev server. The client appends `/api`,
+   so a project request goes to `https://api.example.com/api/projects`.
+2. Set `CORS_ORIGINS=https://dashboard.example.com` on the API server using the
+   dashboard's actual origin, then restart the server.
+
+Leave `VITE_API_URL` empty or unset for the default Vite and Docker proxies.
+Vite strips trailing slashes and rejects invalid HTTP(S) URLs, credentials,
+queries and fragments at build time. This value is public in the client bundle.
+
+To allow multiple dashboards, set `CORS_ORIGINS` to a comma-separated list of
 exact origins, for example `https://dashboard.example.com,https://admin.example.com`.
 Surrounding spaces are trimmed; schemes and ports must match. Use origins without
 trailing slashes. Invalid entries (including wildcards, `null`, empty list entries,

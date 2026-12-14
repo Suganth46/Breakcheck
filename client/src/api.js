@@ -1,10 +1,12 @@
+const apiBase = `${import.meta.env?.VITE_API_URL ?? ""}/api`;
+
 export async function apiRequest(path, { token, body, ...options } = {}) {
   const headers = new Headers(options.headers);
   if (token) headers.set("Authorization", `Bearer ${token}`);
   if (body !== undefined) headers.set("Content-Type", "application/json");
   let response;
   try {
-    response = await fetch(`/api${path}`, {
+    response = await fetch(`${apiBase}${path}`, {
       ...options,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
