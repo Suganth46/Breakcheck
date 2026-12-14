@@ -2,15 +2,23 @@ version: 2
 updates:
   - package-ecosystem: npm
     directory: /server
+    open-pull-requests-limit: 3
     schedule:
       interval: weekly
 
   - package-ecosystem: npm
     directory: /client
+    open-pull-requests-limit: 3
+    groups:
+      vite-toolchain:
+        patterns:
+          - "vite"
+          - "@vitejs/plugin-react"
     schedule:
       interval: weekly
 
   - package-ecosystem: github-actions
     directory: /
+    open-pull-requests-limit: 3
     schedule:
       interval: weekly
