@@ -1,6 +1,16 @@
 # BreakCheck: two-minute demo
 
-## Before presenting
+## Hosted walkthrough
+
+Open [the demo](https://breakcheck.netlify.app/demo) in a signed-out tab.
+Save the generated login privately before clicking **Sign in as demo**.
+Each visitor gets a separate account with a saved report. Scroll to **1.0.0 to
+2.0.0** and expand **Matched usage** to see why Mobile App depends on `id`.
+To return, use [Sign in](https://breakcheck.netlify.app/login) with the saved
+details, open **Users API → Compare**, then select **1.0.0 to 2.0.0**.
+Use **Account settings** to delete your demo account when finished.
+
+## Before presenting locally
 
 Follow the [Quick start](../README.md#quick-start) and [load the sample project](../README.md#4-prepare-the-demo).
 Sign in, open the printed project, choose **Compare**, and select

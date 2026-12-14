@@ -177,10 +177,10 @@ export async function runCheck(env = process.env, args = []) {
     let response;
     try {
       response = await fetch(new URL('/api/ci/check', url), {
-        method: 'POST', redirect: 'error', signal: AbortSignal.timeout(30000),
+        method: 'POST', redirect: 'error', signal: AbortSignal.timeout(90000),
         headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, body: payload,
       });
-    } catch { throw new Error('Could not reach BreakCheck (network failure, redirect, or 30-second timeout).'); }
+    } catch { throw new Error('Could not reach BreakCheck (network failure, redirect, or 90-second timeout).'); }
     if (!response.ok) throw new Error(`BreakCheck request failed with HTTP ${response.status}.`);
     let report;
     try { report = await response.json(); } catch { invalidReport(); }

@@ -14,6 +14,9 @@ import { useAuth } from "./AuthContext";
 import { Account } from "./Account";
 import { Projects } from "./Projects";
 import { LoadError } from "./collections";
+import { createDemoProject } from "./demo";
+
+const samples = import.meta.env?.DEMO_SAMPLES;
 
 function ServerStatus({ server }) {
   if (server.status === "unavailable") {
@@ -40,14 +43,24 @@ function Brand() {
   );
 }
 
-function AuthPage({ register = false }) {
+function AuthPage({ register = false, demo = false }) {
   const toast = useToast();
   const auth = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const canSubmit = !busy && auth.server.status === "ready";
+  const [demoReport, setDemoReport] = useState(null);
+  const [demoCreated, setDemoCreated] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [login] = useState(() => demo && {
+    email: `demo-${crypto.randomUUID().slice(0, 18)}@example.test`,
+    password: crypto.randomUUID(),
+  });
+  const canSubmit = !busy && !demoCreated && auth.server.status === "ready";
+  if (auth.session && demoReport) {
+    return <Navigate to={`/projects/${demoReport.project_id}?tab=compare`} replace state={{ reportId: demoReport.id }} />;
+  }
   if (auth.session) return <Navigate to="/" replace />;
 
   async function submit(event) {
@@ -63,7 +76,14 @@ function AuthPage({ register = false }) {
     }
     setBusy(true);
     try {
-      if (register) {
+      if (demo) {
+        await apiRequest("/auth/register", { method: "POST", body: { ...body, name: "Demo Developer" } });
+        setDemoCreated(true);
+        const session = await apiRequest("/auth/login", { method: "POST", body });
+        const { comparison } = await createDemoProject(apiRequest, session.token, samples);
+        setDemoReport(comparison);
+        auth.signIn(session);
+      } else if (register) {
         await apiRequest("/auth/register", { method: "POST", body });
         toast("Account created.");
         navigate("/login", {
@@ -115,11 +135,11 @@ function AuthPage({ register = false }) {
       <section className="form-panel">
         <div className="auth-form">
           <ThemePicker />
-          <h2>{register ? "Create your account" : "Welcome back"}</h2>
+          <h2>{demo ? "Try BreakCheck" : register ? "Create your account" : "Welcome back"}</h2>
           <p>
-            {register
-              ? "Start checking your API changes."
-              : "Sign in to your BreakCheck workspace."}
+            {demo
+              ? "Save these generated details to return to your private demo. Sign in to create the account and see the sample report."
+              : register ? "Start checking your API changes." : "Sign in to your BreakCheck workspace."}
           </p>
           {(auth.notice || location.state?.message) && (
             <p className="notice" role="status">
@@ -142,6 +162,8 @@ function AuthPage({ register = false }) {
               Email address
               <input
                 name="email"
+                readOnly={demo}
+                defaultValue={login?.email}
                 type="email"
                 autoComplete="email"
                 maxLength={254}
@@ -152,13 +174,21 @@ function AuthPage({ register = false }) {
               Password
               <input
                 name="password"
-                type="password"
-                autoComplete={register ? "new-password" : "current-password"}
+                readOnly={demo}
+                defaultValue={login?.password}
+                type={showPassword ? "text" : "password"}
+                autoComplete={register || demo ? "new-password" : "current-password"}
                 minLength={register ? 8 : undefined}
                 required
                 aria-describedby={register ? "password-help" : undefined}
               />
             </label>
+            {demo && (
+              <button type="button" className="secondary demo-password"
+                onClick={() => setShowPassword(value => !value)}>
+                {showPassword ? "Hide password" : "Show password"}
+              </button>
+            )}
             {register && (
               <p className="help" id="password-help">
                 At least 8 characters, up to 72 UTF-8 bytes.
@@ -167,18 +197,20 @@ function AuthPage({ register = false }) {
             {error && (
               <p className="error" role="alert">
                 {error}
+                {demoCreated && " Your account was created. Save these details to sign in or reload to try a new demo."}
               </p>
             )}
             <ServerStatus server={auth.server} />
             <button className="primary" disabled={!canSubmit}>
-              {busy ? "Please wait…" : register ? "Create account" : "Sign in"}
+              {busy ? "Please wait…" : demo ? "Sign in as demo" : register ? "Create account" : "Sign in"}
             </button>
           </form>
           <p className="switch">
-            {register ? "Already have an account? " : "New to BreakCheck? "}
-            <Link to={register ? "/login" : "/register"}>
-              {register ? "Sign in" : "Create an account"}
+            {register || demo ? "Already have an account? " : "New to BreakCheck? "}
+            <Link to={register || demo ? "/login" : "/register"}>
+              {register || demo ? "Sign in" : "Create an account"}
             </Link>
+            {samples && !register && !demo && <> · <Link to="/demo">Try the demo</Link></>}
           </p>
         </div>
       </section>
@@ -247,6 +279,7 @@ export default function App() {
       <ToastProvider>
         <Routes>
           <Route path="/login" element={<AuthPage key="login" />} />
+          {samples && <Route path="/demo" element={<AuthPage key="demo" demo />} />}
           <Route path="/register" element={<AuthPage key="register" register />} />
           <Route path="/" element={<Workspace />} />
           <Route path="/account" element={<Workspace />} />

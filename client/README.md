@@ -42,6 +42,12 @@ Production hosting must serve `index.html` for client routes.
 
 ## Netlify
 
+See the [deployment guide](../docs/DEPLOY.md) for the complete setup.
+Netlify production sets `VITE_PUBLIC_DEMO=true` to bundle the two JSON
+samples from the full repository. The optional `/demo` page generates a
+separate login and sample report for each visitor. Leave the flag unset
+when building just the client directory.
+
 Import the repository into Netlify with `main` as the production branch.
 The root [netlify.toml](../netlify.toml) selects Node 22, runs `npm run build`
 in `client` and publishes `client/dist`. It sets the public production

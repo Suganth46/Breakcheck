@@ -2,7 +2,7 @@ import { useToast, Skeleton } from "./Feedback";
 import { ApiKeys } from "./ApiKeys";
 import { ResourceActions } from "./ResourceActions";
 import React, { useEffect, useRef, useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { apiRequest } from "./api";
 import { useAuth } from "./AuthContext";
 import { useCollection, LoadError } from "./collections";
@@ -223,6 +223,7 @@ export function Projects() {
 }
 
 export function ProjectDetails({ project, token, role, actions }) {
+  const { state } = useLocation();
   const [revision, setRevision] = useState(0);
   const [params, setParams] = useSearchParams();
   const tabs = [
@@ -281,6 +282,7 @@ export function ProjectDetails({ project, token, role, actions }) {
     compare: (
       <Comparisons
         key={revision}
+        initialReportId={state?.reportId}
         project={project}
         token={token}
         role={role}

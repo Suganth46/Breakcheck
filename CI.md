@@ -20,11 +20,11 @@ The command adds missing topics, fills a blank description and requires
 rules in place. Once active, the rule can also reject direct pushes that
 have no passing check. Use a pull request for those changes.
 
-After [the HTTPS deployment](https://github.com/Suganth46/Breakcheck/issues/21),
-verify the public dashboard before setting the About website. Publish
-`v1.0.0` with release notes only once deployment, [secret configuration](https://github.com/Suganth46/Breakcheck/issues/46)
-and [login rate limiting](https://github.com/Suganth46/Breakcheck/issues/47)
-are complete. The settings command leaves the website and releases untouched.
+For the hosted demo, follow [the deployment guide](docs/DEPLOY.md#connect-github-actions)
+to publish the [dashboard](https://breakcheck.netlify.app) as the repository
+homepage, connect the live API and verify the release. The demo checks
+`samples/users-v1.json` against its pinned v1 baseline. The v2 sample is the
+deliberately breaking test case.
 
 ## Required API compatibility check
 
@@ -56,7 +56,7 @@ compatibility even if its status is required by branch protection.
 2. Create a project API key using the owner JWT (see `server/API_KEYS.md`).
 3. Under **Settings → Secrets and variables → Actions**, set:
    - Secret `BREAKCHECK_API_KEY`: the returned project key.
-   - Variable `BREAKCHECK_URL`: the HTTPS origin, such as `https://breakcheck.example.com`.
+   - Variable `BREAKCHECK_URL`: the HTTPS origin, such as `https://breakcheck-api.onrender.com`.
    - Variable `BREAKCHECK_SPEC_PATH`: the repository-relative OpenAPI JSON or YAML path;
      use a `.yaml` or `.yml` extension for YAML. The default is `openapi.json`.
      Use a normal file in the repository.
@@ -101,7 +101,7 @@ The API still returns the same report; the script applies the policy locally.
 - `2`: missing configuration, invalid policy/spec/report, oversized request, auth
   error, network timeout, redirect, or other check failure. Errors never pass silently.
 
-The check uses a 30-second request timeout and a five-minute job timeout. API keys
+The API request allows 90 seconds for a cold start. The job allows five minutes. API keys
 are sent only to the configured HTTPS origin, never through redirects. Loopback
 HTTP is allowed for local tests. The full JSON request limit is 2 MB.
 
