@@ -222,8 +222,8 @@ role credential and application configuration together. Do not delete volumes to
 resolve a credential mismatch if they contain data you need.
 
 To check startup configuration without printing secrets, run `docker compose
-config --quiet`. CI generates temporary build-only secrets before building images;
-these environment values are not Docker build arguments or image contents.
+config --quiet`. CI generates temporary runtime secrets for its disposable
+Compose stack and keeps them out of Docker build arguments and images.
 The server startup regression checks run with `npm --prefix server test`.
 
 For a database volume created before project sharing, apply migration 038 once
@@ -239,10 +239,8 @@ Compose trusts one proxy hop because the API is reached through the bundled
 nginx container. For another deployment, set `TRUST_PROXY_HOPS` only to the
 known number of trusted proxies; the default is zero.
 
-To reproduce the dashboard screenshots, [load the sample project](#4-prepare-the-demo)
-from the host with Node.js 22.12+.
-Pull requests and pushes to `main` also run the existing
-CI workflow's server/client tests, client build, and Docker image builds.
+Pull requests and pushes to `main` run the server and client tests, build the
+client and Docker images, and run the [browser smoke test](#browser-smoke-test).
 
 ## Run locally
 
@@ -355,8 +353,8 @@ Afterward, `unset DEMO_PASSWORD` removes the password from that shell's environm
 
 ![Project list after the demo setup](docs/screenshots/projects.png)
 
-These screenshots were captured from the running app with the sample data.
-Dates and project IDs will differ on your machine.
+The [Playwright demo](client/e2e/demo.spec.js) captures the project list,
+comparison report and both themes of the impact map. Dates vary by run.
 
 ## Tests and production build
 
@@ -371,10 +369,45 @@ npm --prefix client run build
 
 Tests cover authentication, parsing, comparison rules, impact matching, registry
 and dashboard state, API-key/CI behavior, the CI executable, and the sample rename.
-The frontend suite uses React's deprecated test renderer; it does not substitute
-for browser verification. The production build is written to `client/dist`.
+The frontend unit suite uses React's deprecated test renderer. The production
+build is written to `client/dist`.
 Production hosting must serve SPA routes and proxy `/api` to the backend;
 `vite preview` alone does not supply the API.
+
+### Browser smoke test
+
+The required **Tests and Docker builds** check runs Chromium against the
+production Compose stack. Playwright signs up, signs in, creates a project,
+uploads `samples/users-v1.json` and registers Mobile App while the field picker
+still lists `id`. It uploads `samples/users-v2.json`, compares the versions and
+checks that the report links the removed field to Mobile App and Alex Chen.
+
+To run locally, free port 8080 and start a disposable development stack from
+the repository root with Docker Compose and Node.js 22.12+.
+
+```sh
+npm ci --prefix client
+cd client
+npx playwright install --with-deps --only-shell chromium
+cd ..
+docker compose -p breakcheck-e2e -f docker-compose.dev.yml up --build --wait --wait-timeout 120
+npm --prefix client run test:e2e
+```
+
+Expect `1 passed`. Each run creates a fresh account at `http://127.0.0.1:8080`.
+On failure, look for a PNG under `client/test-results/`. GitHub Actions keeps
+the `demo-failure` screenshot artifact for seven days.
+
+To regenerate the four README images in `docs/screenshots/`, run
+`UPDATE_README_SCREENSHOTS=1 npm --prefix client run test:e2e` in Bash before
+cleanup. In PowerShell, set `$env:UPDATE_README_SCREENSHOTS = '1'`, run the test,
+then run `Remove-Item Env:UPDATE_README_SCREENSHOTS`.
+
+When finished, remove the test stack and its disposable database.
+
+```sh
+docker compose -p breakcheck-e2e -f docker-compose.dev.yml down --volumes
+```
 
 ### PostgreSQL integration tests
 

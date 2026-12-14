@@ -20,8 +20,9 @@ npm run build
 
 Tests check authentication, project creation, spec validation, upload errors,
 and list loading/retry states. A successful build writes
-`dist/`. The tests use React's deprecated test renderer for component state;
-they do not replace browser testing.
+`dist/`. Unit tests use React's deprecated test renderer for component state.
+See the [Playwright smoke test](../README.md#browser-smoke-test) to run the
+full demo in Chromium or regenerate the README screenshots.
 
 The JWT is kept in sessionStorage for this browser tab and cleared on sign-out,
 expiry, or an authenticated 401 response. A restored session is checked with
