@@ -52,6 +52,10 @@ test("renaming id identifies Mobile App and its owner", async ({ page }) => {
 
   await uploadVersion(page, "2.0.0", "users-v2.json");
   await page.getByRole("tab", { name: "Compare" }).click();
+  await expect(page).toHaveURL(/\/projects\/\d+\?tab=compare$/);
+  const reload = await page.reload();
+  expect(reload.status()).toBe(200);
+  await expect(page.getByRole("tab", { name: "Compare", selected: true })).toBeVisible();
   await page.getByLabel("From version (baseline)").selectOption({ label: "1.0.0" });
   await page.getByLabel("To version (proposed)").selectOption({ label: "2.0.0" });
   await page.getByRole("button", { name: "Compare versions" }).click();

@@ -33,6 +33,24 @@ API host, set `VITE_API_URL` before building and allow the dashboard origin on
 the server. See [cross-origin browser access](../README.md#cross-origin-browser-access).
 Production hosting must serve `index.html` for client routes.
 
+## Netlify
+
+Import the repository into Netlify with `main` as the production branch.
+The root [netlify.toml](../netlify.toml) selects Node 22, runs `npm run build`
+in `client` and publishes `client/dist`. It sets the public production
+`VITE_API_URL` to `https://breakcheck-api.onrender.com`. If the API moves,
+update both this value and the `connect-src` origin in the same file and rebuild.
+
+On Render, set `CORS_ORIGINS` on the API to the exact production Netlify HTTPS
+origin without a trailing slash. Save and redeploy the API. Git-based PR
+previews and branch deploys are skipped so they do not use the demo API.
+Keep preview origins out of the API allowlist.
+
+To check routing, sign in, open a project's **Compare** tab and reload.
+The document should return HTTP 200, the tab should remain selected, and the
+browser console should show no CSP or CORS errors. The final rewrite leaves
+existing scripts, stylesheets and fonts intact.
+
 ## Appearance and feedback
 
 Vite bundles Inter with the app. To check the local fonts, block external
