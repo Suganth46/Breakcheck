@@ -33,6 +33,11 @@ must route `/api` to the backend and serve `index.html` for client routes.
 
 ## Appearance and feedback
 
+Vite bundles Inter with the app. To check the local fonts, block external
+requests and reload `/login` with the browser cache disabled. The Network
+panel should show WOFF2 files served from the app's own origin. The build
+includes [Inter's license](public/inter-license.txt).
+
 Choose **System**, **Light**, or **Dark** in the header or on the sign-in and
 registration pages. On small screens, open **Account** to find the theme
 selector. System follows changes to the device's color scheme. Manual choices
