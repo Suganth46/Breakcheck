@@ -17,7 +17,7 @@ function Probe() {
 }
 async function mount() {
   const request = globalThis.fetch;
-  globalThis.fetch = async (url, options) => url === "/health"
+  globalThis.fetch = async (url, options) => url === "/api/health"
     ? Response.json({ status: "ok", database: "connected" })
     : request(url, options);
   await act(async () => {

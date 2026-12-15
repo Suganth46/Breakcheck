@@ -54,7 +54,9 @@ test('API and SQL work against PostgreSQL', { timeout: 60000 }, async t => {
     let base;
 
     await t.test('fresh database startup connects before health checks pass', async () => {
-      assert.deepEqual(await request('GET', '/health'), { status: 'ok', database: 'connected' });
+      const health = await request('GET', '/health');
+      assert.deepEqual(health, { status: 'ok', database: 'connected' });
+      assert.deepEqual(await request('GET', '/api/health'), health);
       assert.equal((await pool.query('SELECT id FROM users')).rowCount, 0);
     });
 

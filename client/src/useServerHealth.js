@@ -1,16 +1,20 @@
 import { useEffect, useState } from "react";
 import { checkHealth } from "./api";
 
+const fastFailureMs = 500;
 const slowAfter = 2_000;
 const requestTimeout = 12_000;
 const startupTimeout = 75_000;
 
-export function useServerHealth() {
+export function useServerHealth(enabled = true) {
   const [status, setStatus] = useState("checking");
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    if (!enabled) return;
+    setStatus("checking");
     let stopped = false;
+    let fastFailures = 0;
     let delay = 1_000;
     let retryTimer;
     let request;
@@ -33,19 +37,23 @@ export function useServerHealth() {
     async function check() {
       request = new AbortController();
       requestTimer = setTimeout(() => request.abort(), requestTimeout);
+      const start = Date.now();
       let ready = false;
       try {
         ready = await checkHealth(request.signal);
+        fastFailures = 0;
       } catch {
-        // A timeout, a network failure or a non-JSON response can be temporary.
+        // Fetch hides the cause of a network failure. Confirm it with one retry.
+        const fast = !request.signal.aborted && Date.now() - start < fastFailureMs;
+        fastFailures = fast ? fastFailures + 1 : 0;
       } finally {
         clearTimeout(requestTimer);
         request = null;
       }
       if (stopped) return;
-      if (ready) {
+      if (ready || fastFailures >= 2) {
         stop();
-        setStatus("ready");
+        setStatus(ready ? "ready" : "blocked");
         return;
       }
 
@@ -56,7 +64,7 @@ export function useServerHealth() {
 
     check();
     return stop;
-  }, [attempt]);
+  }, [enabled, attempt]);
 
   function retry() {
     setStatus("checking");
