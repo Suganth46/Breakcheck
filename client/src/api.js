@@ -1,10 +1,10 @@
 const serverUrl = import.meta.env?.VITE_API_URL ?? "";
 
 export async function checkHealth(signal) {
-  const response = await fetch(`${serverUrl}/health`, { signal, cache: "no-store" });
+  const response = await fetch(`${serverUrl}/api/health`, { signal, cache: "no-store" });
   if (!response.ok) return false;
   // Render can serve an HTML loading page while the service starts.
-  const health = await response.json();
+  const health = await response.json().catch(() => null);
   return health?.status === "ok" && health.database === "connected";
 }
 

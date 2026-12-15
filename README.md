@@ -490,7 +490,7 @@ Tests cover authentication, parsing, comparison rules, impact matching, registry
 and dashboard state, API-key/CI behavior, the CI executable, and the sample rename.
 The frontend unit suite uses React's deprecated test renderer. The production
 build is written to `client/dist`.
-Production hosting must serve SPA routes and either proxy `/api` and `/health` to the backend
+Production hosting must serve SPA routes and either proxy `/api` to the backend
 or [configure a separate API URL](#cross-origin-browser-access).
 
 ### Browser smoke test
@@ -500,6 +500,8 @@ production Compose stack. Playwright signs up, signs in, creates a project,
 uploads `samples/users-v1.json` and registers Mobile App while the field picker
 still lists `id`. It uploads `samples/users-v2.json`, compares the versions and
 checks that the report links the removed field to Mobile App and Alex Chen.
+A second test blocks health requests and verifies that registration, sign-in
+and session restoration still work.
 
 To run locally, free port 8080 and start a disposable development stack from
 the repository root with Docker Compose and Node.js 22.12+.
@@ -513,7 +515,7 @@ docker compose -p breakcheck-e2e -f docker-compose.dev.yml up --build --wait --w
 npm --prefix client run test:e2e
 ```
 
-Expect `1 passed`. Each run creates a fresh account at `http://127.0.0.1:8080`.
+Expect `2 passed`. Each test creates a fresh account at `http://127.0.0.1:8080`.
 On failure, look for a PNG under `client/test-results/`. GitHub Actions keeps
 the `demo-failure` screenshot artifact for seven days.
 

@@ -50,6 +50,22 @@ Keep credentials out of Netlify's public client bundle, logs and commits.
 For an existing database [apply missing migrations](../README.md#upgrade-an-older-database)
 before deploying. The web service's local disk is temporary.
 
+### Browser and infrastructure health checks
+
+Render and Docker use `GET /health`. The dashboard calls
+[`GET /api/health`](https://breakcheck-api.onrender.com/api/health) directly
+on the API host. Both paths use the same database check and response.
+The [uBlock Origin logger result in #84](https://github.com/Suganth46/Breakcheck/issues/84)
+identified `||onrender.com/health` in [EasyPrivacy](https://ublockorigin.github.io/uAssets/thirdparties/easyprivacy.txt),
+a default uBlock Origin list. This rule matches the root path on Render
+subdomains and leaves `/api/health` alone.
+
+If a browser blocks the probe or goes offline, two quick network failures
+trigger a notice. Browsers do not disclose the exact cause to the app.
+Sign-in and session restoration still use their own API requests. To diagnose
+a failure, check the extension logger for the matching filter and the browser
+Network panel for the status of the actual login or project request.
+
 ## 3. Verify the deployment
 
 Run from the repository root with Node.js 22.12 or newer. Pass an API origin,

@@ -10,7 +10,7 @@ const healthy = () => Response.json({ status: "ok", database: "connected" });
 const waking = "The demo server is waking up, this can take up to a minute";
 
 async function openPage(t, fetch, path = "/login", session = null) {
-  t.mock.timers.enable({ apis: ["setTimeout"] });
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: Date.now() });
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   globalThis.window = new EventTarget();
   globalThis.sessionStorage = { getItem: () => JSON.stringify(session), removeItem() {} };
@@ -41,22 +41,22 @@ test("login starts a single health check and only shows progress when slow", asy
     calls.push([url, options.method ?? "GET"]);
     return new Promise(done => { resolve = done; });
   });
-  assert.equal(page.submit().props.disabled, true);
+  assert.equal(page.submit().props.disabled, false);
   await page.tick(1999);
   assert.ok(!page.text().includes(waking));
   await page.tick(1);
   assert.ok(page.text().includes(waking));
-  await act(async () => page.root.root.findByType("form").props.onSubmit({ preventDefault() {} }));
-  assert.deepEqual(calls, [["/health", "GET"]]);
+  assert.equal(page.submit().props.disabled, false);
+  assert.deepEqual(calls, [["/api/health", "GET"]]);
   await act(async () => resolve(healthy()));
   assert.equal(page.submit().props.disabled, false);
   await page.tick(80_000);
   assert.ok(!page.text().includes(waking));
-  assert.doesNotMatch(page.text(), /unavailable/);
+  assert.doesNotMatch(page.text(), /couldn't confirm/);
   assert.equal(calls.length, 1);
 });
 
-test("registration waits through transient failures with increasing delays", async t => {
+test("registration stays usable through transient failures with increasing delays", async t => {
   let calls = 0;
   const page = await openPage(t, async () => {
     calls++;
@@ -68,15 +68,15 @@ test("registration waits through transient failures with increasing delays", asy
   for (const [i, delay] of [1000, 2000, 4000].entries()) {
     await page.tick(delay - 1);
     assert.equal(calls, i + 1);
-    assert.equal(page.submit().props.disabled, true);
-    assert.doesNotMatch(page.text(), /unavailable/);
+    assert.equal(page.submit().props.disabled, false);
+    assert.doesNotMatch(page.text(), /content blocker|couldn't confirm/);
     await page.tick(1);
   }
   assert.equal(calls, 4);
   assert.equal(page.submit().props.disabled, false);
 });
 
-test("an unavailable server stops retrying and offers a fresh manual check", async t => {
+test("an inconclusive probe stops retrying and offers a manual check", async t => {
   let online = false;
   let calls = 0;
   const page = await openPage(t, async () => {
@@ -86,8 +86,8 @@ test("an unavailable server stops retrying and offers a fresh manual check", asy
   await page.tick(3000);
   assert.ok(page.text().includes(waking));
   await page.tick(72_000);
-  assert.match(page.root.root.findByProps({ role: "alert" }).children[0], /unavailable/);
-  assert.equal(page.submit().props.disabled, true);
+  assert.match(page.root.root.findByProps({ role: "alert" }).children[0], /couldn't confirm/);
+  assert.equal(page.submit().props.disabled, false);
   const attempts = calls;
   await page.tick(30_000);
   assert.equal(calls, attempts);
@@ -95,7 +95,7 @@ test("an unavailable server stops retrying and offers a fresh manual check", asy
   await act(async () => page.root.root.findByProps({ children: "Try again" }).props.onClick());
   assert.equal(calls, attempts + 1);
   assert.equal(page.submit().props.disabled, false);
-  assert.doesNotMatch(page.text(), /unavailable/);
+  assert.doesNotMatch(page.text(), /couldn't confirm/);
 });
 
 test("a stalled request times out and unmount cancels the next probe", async t => {
@@ -114,20 +114,77 @@ test("a stalled request times out and unmount cancels the next probe", async t =
   assert.equal(signals.length, 2);
 });
 
-test("a restored session waits for the server before loading projects", async t => {
-  const claims = Buffer.from(JSON.stringify({ exp: Date.now() / 1000 + 3600 })).toString("base64url");
-  const session = { token: `header.${claims}.signature`, user: { email: "demo@example.test" } };
-  const calls = [];
-  let resolve;
-  const page = await openPage(t, async url => {
-    calls.push(url);
-    if (url === "/health") return new Promise(done => { resolve = done; });
-    return Response.json({ projects: [] });
-  }, "/", session);
-  await page.tick(3000);
+test("two fast network failures show a non-blocking notice and stop retries", async t => {
+  let calls = 0;
+  const page = await openPage(t, async () => {
+    calls++;
+    throw new TypeError("Failed to fetch");
+  });
+  await page.tick(999);
+  assert.doesNotMatch(page.text(), /content blocker/);
+  await page.tick(1);
+  assert.match(page.text(), /offline/);
+  assert.match(page.text(), /content blocker/);
+  assert.equal(page.submit().props.disabled, false);
+  await page.tick(80_000);
+  assert.equal(calls, 2);
+  assert.doesNotMatch(page.text(), /waking up|couldn't confirm/);
+});
+
+test("a slow network failure resets the count of fast failures", async t => {
+  let calls = 0;
+  const page = await openPage(t, async () => {
+    calls++;
+    if (calls === 2) await new Promise(resolve => setTimeout(resolve, 700));
+    if (calls === 4) return healthy();
+    throw new TypeError("network");
+  });
+  await page.tick(1000);
+  await page.tick(700);
+  await page.tick(2000);
+  assert.equal(calls, 3);
   assert.ok(page.text().includes(waking));
-  assert.deepEqual(calls, ["/health"]);
-  await act(async () => resolve(healthy()));
-  assert.equal(calls[1], "/api/projects");
+  assert.doesNotMatch(page.text(), /content blocker/);
+  await page.tick(4000);
+  assert.equal(calls, 4);
+  assert.ok(!page.text().includes(waking));
+});
+
+function savedSession() {
+  const claims = Buffer.from(JSON.stringify({ exp: Date.now() / 1000 + 3600 })).toString("base64url");
+  return { token: `header.${claims}.signature`, user: { email: "demo@example.test" } };
+}
+
+test("session restore loads the workspace and cancels a pending health check", async t => {
+  let signal;
+  const page = await openPage(t, async (url, options) => {
+    if (url === "/api/health") {
+      signal = options.signal;
+      return new Promise((resolve, reject) =>
+        signal.addEventListener("abort", () => reject(signal.reason)));
+    }
+    assert.equal(url, "/api/projects");
+    return Response.json({ projects: [] });
+  }, "/", savedSession());
+  assert.equal(signal.aborted, true);
+  await page.tick(80_000);
   assert.match(page.text(), /No projects yet/);
+  assert.doesNotMatch(page.text(), /waking up|content blocker|couldn't confirm/);
+});
+
+test("a blocked probe never replaces the session result or repeats the session request", async t => {
+  let resolve;
+  let requests = 0;
+  const page = await openPage(t, async url => {
+    if (url === "/api/health") throw new TypeError("network");
+    requests++;
+    return new Promise(done => { resolve = done; });
+  }, "/", savedSession());
+  await page.tick(1000);
+  assert.match(page.text(), /content blocker/);
+  assert.equal(requests, 1);
+  await act(async () => resolve(Response.json({ error: "Could not load projects" }, { status: 503 })));
+  assert.match(page.text(), /Could not load projects/);
+  assert.doesNotMatch(page.text(), /content blocker/);
+  assert.equal(requests, 1);
 });

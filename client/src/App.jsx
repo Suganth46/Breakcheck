@@ -19,8 +19,15 @@ import { createDemoProject } from "./demo";
 const samples = import.meta.env?.DEMO_SAMPLES;
 
 function ServerStatus({ server }) {
+  if (server.status === "blocked") {
+    return (
+      <p className="server-status" role="status">
+        You may be offline, or a content blocker may be preventing the health check.
+      </p>
+    );
+  }
   if (server.status === "unavailable") {
-    return <LoadError error="The demo server is still unavailable. Please try again." retry={server.retry} />;
+    return <LoadError error="We couldn't confirm the demo server's status." retry={server.retry} />;
   }
   if (server.status === "waking") {
     return (
@@ -57,7 +64,7 @@ function AuthPage({ register = false, demo = false }) {
     email: `demo-${crypto.randomUUID().slice(0, 18)}@example.test`,
     password: crypto.randomUUID(),
   });
-  const canSubmit = !busy && !demoCreated && auth.server.status === "ready";
+  const canSubmit = !busy && !demoCreated;
   if (auth.session && demoReport) {
     return <Navigate to={`/projects/${demoReport.project_id}?tab=compare`} replace state={{ reportId: demoReport.id }} />;
   }
@@ -251,10 +258,11 @@ function Workspace() {
         <button disabled={auth.renewing} onClick={auth.renew}>{auth.renewing ? 'Extending…' : 'Extend session'}</button>
       </section>}
       <div className={auth.checking || auth.error ? "account-card" : undefined}>
-        {auth.server.status === "waking" || auth.server.status === "unavailable" ? (
-          <ServerStatus server={auth.server} />
-        ) : auth.checking ? (
-          <Skeleton>Checking your session…</Skeleton>
+        {auth.checking ? (
+          <>
+            <Skeleton>Checking your session…</Skeleton>
+            <ServerStatus server={auth.server} />
+          </>
         ) : auth.error ? (
           <>
             <h1>Unable to load your account</h1>

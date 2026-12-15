@@ -27,9 +27,9 @@ function readSession() {
 }
 
 export function AuthProvider({ children }) {
-  const server = useServerHealth();
   const [session, setSession] = useState(readSession);
   const [checking, setChecking] = useState(Boolean(session));
+  const server = useServerHealth(!session || checking);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [sessionWarning, setSessionWarning] = useState('');
@@ -72,7 +72,7 @@ export function AuthProvider({ children }) {
   }
 
   useEffect(() => {
-    if (!session || server.status !== "ready") return;
+    if (!session) return;
     let active = true;
     setChecking(true);
     setError("");
@@ -89,7 +89,7 @@ export function AuthProvider({ children }) {
     return () => {
       active = false;
     };
-  }, [session?.user?.email, attempt, server.status]);
+  }, [session?.user?.email, attempt]);
 
   async function renew() {
     const saved = current.current;

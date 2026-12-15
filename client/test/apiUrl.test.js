@@ -37,7 +37,7 @@ for (const [value, expected] of [
     await apiRequest("/projects");
     assert.equal(fetch.mock.calls[0].arguments[0], expected);
     assert.equal(await checkHealth(), true);
-    assert.equal(fetch.mock.calls[1].arguments[0], expected.replace("/api/projects", "/health"));
+    assert.equal(fetch.mock.calls[1].arguments[0], expected.replace("/projects", "/health"));
   });
 }
 

@@ -28,16 +28,17 @@ The JWT is kept in sessionStorage for this browser tab and cleared on sign-out,
 expiry, or an authenticated 401 response. A restored session is checked with
 the backend before displaying the workspace. Network errors offer a retry.
 
-On page load the dashboard calls `GET /health` before enabling sign-in,
-registration or session restoration. If the API takes longer than two seconds,
-the dashboard shows a wake-up notice. It retries failed health checks with
-increasing delays and offers **Try again** after 75 seconds. You can fill in
-the form while waiting. The dashboard never retries a form submission.
+The dashboard calls `GET /api/health` in the background. Registration, sign-in
+and session restoration proceed independently. Two consecutive network failures
+in under 500 ms each trigger an offline or content blocker notice and stop
+automatic retries. A slow startup shows progress after two seconds. The
+dashboard retries the probe with increasing delays and offers **Try again**
+after 75 seconds. It never retries form submissions.
 
 By default Vite proxies `/api` and `/health` to port 3000. Docker uses nginx for
-both routes. For a separate
-API host, set `VITE_API_URL` before building and allow the dashboard origin on
-the server. See [cross-origin browser access](../README.md#cross-origin-browser-access).
+both routes. For a separate API host, set `VITE_API_URL` before building and
+allow the dashboard origin on the server.
+See [cross-origin browser access](../README.md#cross-origin-browser-access).
 Production hosting must serve `index.html` for client routes.
 
 ## Netlify
