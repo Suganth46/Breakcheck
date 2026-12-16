@@ -1,0 +1,100 @@
+{
+  "changes": [
+    {
+      "type": "response_added",
+      "severity": "safe",
+      "method": "DELETE",
+      "path": "/orgs/{org}/members/{username}",
+      "location": "response",
+      "status": "451",
+      "field": "$",
+      "message": "DELETE /orgs/{org}/members/{username} response 451 was added"
+    },
+    {
+      "type": "field_removed",
+      "severity": "breaking",
+      "method": "GET",
+      "path": "/gists/public",
+      "location": "response",
+      "status": "200",
+      "mediaType": "application/json",
+      "field": "[].forks",
+      "message": "GET /gists/public response field [].forks was removed"
+    },
+    {
+      "type": "field_removed",
+      "severity": "breaking",
+      "method": "GET",
+      "path": "/gists/public",
+      "location": "response",
+      "status": "200",
+      "mediaType": "application/json",
+      "field": "[].history",
+      "message": "GET /gists/public response field [].history was removed"
+    },
+    {
+      "type": "field_removed",
+      "severity": "breaking",
+      "method": "GET",
+      "path": "/gists/public",
+      "location": "response",
+      "status": "200",
+      "mediaType": "application/json",
+      "field": "[].user",
+      "message": "GET /gists/public response field [].user was removed"
+    },
+    {
+      "type": "field_removed",
+      "severity": "breaking",
+      "method": "GET",
+      "path": "/rate_limit",
+      "location": "response",
+      "status": "200",
+      "mediaType": "application/json",
+      "field": "rate",
+      "message": "GET /rate_limit response field rate was removed"
+    },
+    {
+      "type": "field_removed",
+      "severity": "safe",
+      "method": "POST",
+      "path": "/repos/{owner}/{repo}/actions/workflows/{workflow_id}/dispatches",
+      "location": "request",
+      "mediaType": "application/json",
+      "field": "return_run_details",
+      "message": "POST /repos/{owner}/{repo}/actions/workflows/{workflow_id}/dispatches request field return_run_details was removed"
+    },
+    {
+      "type": "response_removed",
+      "severity": "breaking",
+      "method": "POST",
+      "path": "/repos/{owner}/{repo}/actions/workflows/{workflow_id}/dispatches",
+      "location": "response",
+      "status": "204",
+      "field": "$",
+      "message": "POST /repos/{owner}/{repo}/actions/workflows/{workflow_id}/dispatches response 204 was removed"
+    },
+    {
+      "type": "type_changed",
+      "severity": "breaking",
+      "method": "PUT",
+      "path": "/orgs/{org}/dependabot/secrets/{secret_name}",
+      "location": "request",
+      "mediaType": "application/json",
+      "field": "selected_repository_ids[]",
+      "message": "PUT /orgs/{org}/dependabot/secrets/{secret_name} request field selected_repository_ids[] changed type from integer | string to integer",
+      "before": [
+        "integer",
+        "string"
+      ],
+      "after": [
+        "integer"
+      ]
+    }
+  ],
+  "summary": {
+    "total": 8,
+    "breaking": 6,
+    "safe": 2
+  }
+}
