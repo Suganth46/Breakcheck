@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
-import { evaluateReport, renderSummary, updatePullRequestComment } from './check-api.mjs';
+import { evaluateReport, renderSummary, runCheck, updatePullRequestComment } from './check-api.mjs';
 
 function report(severity = 'breaking', clients = []) {
   return { result: { summary: { total: 1, breaking: severity === 'breaking' ? 1 : 0, safe: severity === 'safe' ? 1 : 0 }, changes: [
@@ -131,14 +131,18 @@ test('CLI uploads authenticated JSON and YAML and returns real exit codes with a
     });
   }
   try {
-    assert.equal((await run()).code, 1);
+    const failing = await run({ BREAKCHECK_SPEC_PATH: 'specs/users.json', BREAKCHECK_PR_NUMBER: '42', BREAKCHECK_GITHUB_TOKEN: '' });
+    assert.equal(failing.code, 1);
+    assert.match(failing.output, /^::error file=specs\/users.json::Field removed$/m);
     assert.match(await readFile(summary, 'utf8'), /Mobile/);
     assert.equal((await run({ BREAKCHECK_FAIL_ON: 'breaking' })).code, 1);
     response = report('safe');
     assert.equal((await run()).code, 0);
     assert.equal((await run({ BREAKCHECK_FAIL_ON: 'breaking' })).code, 0);
     response = report('breaking');
-    assert.equal((await run()).code, 0);
+    const warning = await run({ BREAKCHECK_SPEC_PATH: 'specs/users.json' });
+    assert.equal(warning.code, 0);
+    assert.match(warning.output, /^::warning file=specs\/users.json::Field removed$/m);
     const strict = await run({ BREAKCHECK_FAIL_ON: 'breaking' });
     assert.equal(strict.code, 1);
     assert.match(strict.output, /No matched app usage/);
@@ -187,4 +191,42 @@ test('CLI uploads authenticated JSON and YAML and returns real exit codes with a
     await new Promise(resolve => server.close(resolve));
     await rm(directory, { recursive: true, force: true });
   }
+});
+
+test('unavailable comment permissions do not replace the summary or change the policy result', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'breakcheck-comment-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const env = {
+    BREAKCHECK_URL: 'https://api.example.test',
+    BREAKCHECK_API_KEY: 'bc_' + 'a'.repeat(64),
+    BREAKCHECK_SPEC: 'samples/users-v2.json',
+    BREAKCHECK_SPEC_PATH: 'samples/users-v2.json',
+    BREAKCHECK_PR_NUMBER: '42',
+    GITHUB_REPOSITORY: 'example/repo',
+    GITHUB_STEP_SUMMARY: join(dir, 'summary.md'),
+  };
+  const log = t.mock.method(console, 'log', () => {});
+  const warn = t.mock.method(console, 'warn', () => {});
+  const calls = [];
+  let result = report('safe');
+  const request = async (url, options) => {
+    if (url instanceof URL && url.hostname === 'api.example.test') return Response.json(result);
+    calls.push(options.method);
+    if (options.method === 'GET') return Response.json([]);
+    return new Response(null, { status: 403 });
+  };
+
+  assert.equal(await runCheck(env, [], request), 0);
+  assert.deepEqual(calls, []);
+  env.BREAKCHECK_GITHUB_TOKEN = 'read-only-test-token';
+  assert.equal(await runCheck(env, [], request), 0);
+  result = report('breaking', [client]);
+  assert.equal(await runCheck(env, [], request), 1);
+  assert.deepEqual(calls, ['GET', 'POST', 'GET', 'POST']);
+  assert.equal(warn.mock.callCount(), 2);
+  assert.equal(log.mock.calls.filter(call => call.arguments[0].startsWith('::error ')).length, 1);
+  const summary = await readFile(env.GITHUB_STEP_SUMMARY, 'utf8');
+  assert.equal(summary.match(/## BreakCheck/g).length, 3);
+  assert.match(summary, /Mobile/);
+  assert.doesNotMatch(summary, /403|test-token/);
 });

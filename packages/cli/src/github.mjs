@@ -1,0 +1,111 @@
+// Both the standalone CLI and the dependency-free hosted runner use this file.
+const maxChanges = 20;
+const maxApps = 10;
+const maxAnnotations = 10;
+
+function shorten(text) {
+  return text.length > 240 ? text.slice(0, 239) + '…' : text;
+}
+
+export function escapeMarkdown(text) {
+  return shorten(text).replace(/[\r\n]+/g, ' ').replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/([\\`*_{}\[\]()#+.!|~-])/g, '\\$1');
+}
+
+// Failures come first so the cap cannot hide them behind safe changes.
+function groupChanges(changes, failOn) {
+  const errors = [];
+  const warnings = [];
+  const safe = [];
+  for (const change of changes) {
+    if (change.severity === 'safe') safe.push(change);
+    else if (failOn === 'breaking' || change.affected_clients?.length) errors.push(change);
+    else warnings.push(change);
+  }
+  return { errors, warnings, safe };
+}
+
+export function renderSummary({ result }, decision) {
+  const { failOn, failed, clients } = decision;
+  const { errors, warnings, safe } = groupChanges(result.changes, failOn);
+  const strict = failOn === 'breaking';
+  const outcome = strict
+    ? (failed ? 'Failed: breaking changes detected.' : 'Passed: no breaking changes detected.')
+    : (failed ? 'Failed: breaking changes affect registered apps.' : 'Passed: no breaking changes matched registered app usage.');
+  const lines = ['## BreakCheck', '', `**${outcome}**`, '',
+    `Policy (fail-on): **${failOn}**`, '',
+    `Changes: ${result.summary.breaking} breaking, ${result.summary.safe} safe.`, ''];
+  if (warnings.length) {
+    lines.push('Breaking changes exist without matched app usage. This is not proof of compatibility.', '');
+  }
+  if (result.changes.length) {
+    lines.push('| Severity | Operation | Change |', '| --- | --- | --- |');
+    const rows = [...errors, ...warnings, ...safe].slice(0, maxChanges);
+    for (const change of rows) {
+      const operation = `${change.method} ${change.path}`;
+      const detail = change.message.startsWith(operation + ' ')
+        ? change.message.slice(operation.length + 1) : change.message;
+      let impact = '';
+      if (change.severity === 'breaking' && change.affected_clients) {
+        const names = change.affected_clients.slice(0, maxApps).map(app => app.name);
+        const extra = change.affected_clients.length - names.length;
+        const more = extra ? ` and ${extra} more` : '';
+        impact = names.length ? ` (${escapeMarkdown(names.join(', '))}${more})` : ' (No matched app usage)';
+      }
+      lines.push(`| ${change.severity} | ${escapeMarkdown(operation)} | ${escapeMarkdown(detail)}${impact} |`);
+    }
+    lines.push('');
+    if (result.changes.length > maxChanges) lines.push(`Change rows omitted: ${result.changes.length - maxChanges}.`, '');
+    const omitted = errors.length + warnings.length - maxAnnotations;
+    if (omitted > 0) lines.push(`Annotations omitted: ${omitted}.`, '');
+  }
+  if (clients.length) {
+    lines.push('### Affected apps', '', '| App | Owner | Contact |', '| --- | --- | --- |');
+    for (const client of clients.slice(0, maxApps)) {
+      lines.push(`| ${escapeMarkdown(client.name)} | ${escapeMarkdown(client.owner_name)} | ${escapeMarkdown(client.owner_contact)} |`);
+    }
+    if (clients.length > maxApps) lines.push('', `App rows omitted: ${clients.length - maxApps}.`);
+  }
+  return lines.join('\n') + '\n';
+}
+
+function escapeCommand(value) {
+  return value.replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A');
+}
+
+// Use the surviving operation as the anchor, including for removed fields.
+// An absent or ambiguous endpoint gets a file-only annotation.
+function operationLine(lines, { path, method }) {
+  if (lines.length === 1 && lines[0].includes(JSON.stringify(path) + ':')) return 1;
+  const keys = [JSON.stringify(path), "'" + path.replaceAll("'", "''") + "'", path];
+  let index = -1;
+  for (const [i, raw] of lines.entries()) {
+    const line = raw.trimStart();
+    if (!keys.some(key => line.startsWith(key) && line.slice(key.length).trimStart().startsWith(':'))) continue;
+    if (index !== -1) return;
+    index = i;
+  }
+  if (index < 0) return;
+  const indent = lines[index].search(/\S/);
+  for (let i = index + 1; i < lines.length; i++) {
+    const depth = lines[i].search(/\S/);
+    if (depth < 0 || lines[i].trimStart().startsWith('#')) continue;
+    if (depth <= indent) break;
+    const match = /^\s*["']?([a-z]+)["']?\s*:/.exec(lines[i]);
+    if (match?.[1] === method.toLowerCase()) return i + 1;
+  }
+  return index + 1;
+}
+
+export function annotations(result, failOn, file, source) {
+  const { errors, warnings } = groupChanges(result.changes, failOn);
+  if (!errors.length && !warnings.length) return [];
+  const lines = source.trimEnd().split(/\r\n?|\n/);
+  const path = escapeCommand(file).replaceAll(':', '%3A').replaceAll(',', '%2C');
+  return [...errors, ...warnings].slice(0, maxAnnotations).map((change, index) => {
+    const level = index < errors.length ? 'error' : 'warning';
+    const line = operationLine(lines, change);
+    const location = line ? `file=${path},line=${line}` : `file=${path}`;
+    return `::${level} ${location}::${escapeCommand(shorten(change.message))}`;
+  });
+}

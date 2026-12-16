@@ -1,3 +1,4 @@
+import { annotations, escapeMarkdown, renderSummary } from '../packages/cli/src/github.mjs';
 import { validateOpenApi } from '../packages/engine/src/openapi.mjs';
 import { readFile, appendFile, stat } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
@@ -34,42 +35,13 @@ export function evaluateReport(report, failOn = 'affected') {
   return { counts, clients: [...affected.values()], failOn, failed: failOn === 'breaking' ? counts.breaking > 0 : affected.size > 0 };
 }
 
-function escapeMarkdown(value) {
-  return String(value).replace(/[\r\n]+/g, ' ').replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/([\\`*_{}\[\]()#+.!|~-])/g, '\\$1');
-}
-
-export function renderSummary(report, decision) {
-  const strict = decision.failOn === 'breaking';
-  const outcome = strict
-    ? (decision.failed ? 'Failed: breaking changes detected.' : 'Passed: no breaking changes detected.')
-    : (decision.failed ? 'Failed: breaking changes affect registered apps.' : 'Passed: no breaking changes matched registered app usage.');
-  const lines = ['## BreakCheck', '', `**${outcome}**`, '',
-    `Policy (fail-on): **${decision.failOn}** — ${strict ? 'fail on any breaking change.' : 'fail on breaking changes affecting registered apps.'}`, '',
-    `Changes: ${decision.counts.breaking} breaking, ${decision.counts.safe} safe.`, ''];
-  if (decision.counts.breaking && !decision.failed) {
-    lines.push('Breaking changes exist without matched app usage. This is not proof of compatibility.', '');
-  }
-  if (decision.clients.length) {
-    lines.push('### Affected apps', '', '| App | Owner | Contact |', '| --- | --- | --- |');
-    for (const client of decision.clients) lines.push(`| ${escapeMarkdown(client.name)} | ${escapeMarkdown(client.owner_name)} | ${escapeMarkdown(client.owner_contact)} |`);
-  }
-  if (decision.failed) {
-    lines.push('', strict ? '### Breaking changes' : '### Breaking changes affecting apps', '');
-    for (const change of report.result.changes) {
-      if (change.severity === 'breaking' && (strict || change.affected_clients.length)) {
-        lines.push(`- ${escapeMarkdown(change.method)} ${escapeMarkdown(change.path)}: ${escapeMarkdown(change.message)} (${change.affected_clients.map(client => escapeMarkdown(client.name)).join(', ') || 'No matched app usage'})`);
-      }
-    }
-  }
-  return lines.join('\n') + '\n';
-}
+export { renderSummary };
 
 const pullRequestCommentMarker = '<!-- breakcheck-impact-report -->';
 
 export async function updatePullRequestComment(summary, env, fetchImpl = fetch) {
   const pullNumber = env.BREAKCHECK_PR_NUMBER;
-  if (!pullNumber) return null;
+  if (!pullNumber || !env.BREAKCHECK_GITHUB_TOKEN) return null;
 
   const repository = env.GITHUB_REPOSITORY;
   const token = env.BREAKCHECK_GITHUB_TOKEN;
@@ -79,7 +51,6 @@ export async function updatePullRequestComment(summary, env, fetchImpl = fetch) 
   if (!repository || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository)) {
     throw new Error('GITHUB_REPOSITORY must identify the current repository.');
   }
-  if (!token) throw new Error('BREAKCHECK_GITHUB_TOKEN is required to update the pull request comment.');
 
   const [owner, name] = repository.split('/');
   const commentsUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/issues/${pullNumber}/comments`;
@@ -133,13 +104,25 @@ export async function updatePullRequestComment(summary, env, fetchImpl = fetch) 
   return existing ? 'updated' : 'created';
 }
 
-export async function runCheck(env = process.env, args = []) {
+export async function runCheck(env = process.env, args = [], fetchImpl = fetch) {
   const key = env.BREAKCHECK_API_KEY;
-  const redact = value => key ? value.split(key).join('[REDACTED]').split(escapeMarkdown(key)).join('[REDACTED]') : value;
+  const secrets = [key, env.BREAKCHECK_GITHUB_TOKEN].filter(Boolean);
+  function redact(value) {
+    for (const secret of secrets) {
+      value = value.replaceAll(secret, '[REDACTED]').replaceAll(escapeMarkdown(secret), '[REDACTED]');
+    }
+    return value;
+  }
   async function publish(summary) {
     const output = redact(summary);
     console.log(output);
     if (env.GITHUB_STEP_SUMMARY) await appendFile(env.GITHUB_STEP_SUMMARY, output);
+    // A missing or read-only token must never change the policy result.
+    try {
+      await updatePullRequestComment(output, env, fetchImpl);
+    } catch {
+      console.warn('BreakCheck could not update the optional PR comment. See the job summary.');
+    }
   }
   try {
     if (args.length && (args.length !== 2 || args[0] !== '--fail-on')) {
@@ -176,7 +159,7 @@ export async function runCheck(env = process.env, args = []) {
     if (Buffer.byteLength(payload) > 2 * 1024 * 1024) throw new Error('CI request exceeds 2 MB.');
     let response;
     try {
-      response = await fetch(new URL('/api/ci/check', url), {
+      response = await fetchImpl(new URL('/api/ci/check', url), {
         method: 'POST', redirect: 'error', signal: AbortSignal.timeout(90000),
         headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, body: payload,
       });
@@ -187,8 +170,9 @@ export async function runCheck(env = process.env, args = []) {
     const decision = evaluateReport(report, failOn);
     const summary = renderSummary(report, decision);
     await publish(summary);
-    if (env.BREAKCHECK_PR_NUMBER) {
-      await updatePullRequestComment(redact(summary), env);
+    if (env.GITHUB_STEP_SUMMARY || env.GITHUB_ACTIONS === 'true') {
+      const file = env.BREAKCHECK_SPEC_PATH || env.BREAKCHECK_SPEC;
+      for (const command of annotations(report.result, failOn, file, source)) console.log(redact(command));
     }
     return decision.failed ? 1 : 0;
   } catch (error) {
@@ -197,12 +181,6 @@ export async function runCheck(env = process.env, args = []) {
     const summary = `## BreakCheck\n\n**Check failed:** ${escapeMarkdown(message)}\n`;
     try { await publish(summary); }
     catch { console.error('BreakCheck failed to write the job summary.'); }
-    if (env.BREAKCHECK_PR_NUMBER) {
-      try { await updatePullRequestComment(redact(summary), env); }
-      catch (commentError) {
-        console.error(`BreakCheck could not update the pull request comment: ${commentError.message}`);
-      }
-    }
     return 2;
   }
 }

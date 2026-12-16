@@ -42,31 +42,57 @@ neither file to the API. The sample rename prints one breaking change and
 one safe change in the log, then fails the job. Enter the v1 path in both
 fields for a passing run. Supplying only one path is a usage error.
 
-Leave both fields empty to run the configured hosted check. Pull requests
-continue to use the hosted check.
+Leave both fields empty to run the configured hosted check.
+
+## Job summaries and annotations
+
+Open the workflow run to see the BreakCheck summary. Both comparison modes
+write a Markdown table to `GITHUB_STEP_SUMMARY`. The first 20 changes appear
+in priority order, with policy failures first and safe changes last. The
+hosted summary also shows up to 10 affected apps with their owners. Each
+limit includes an omitted count when exceeded. Counts and exit codes always
+cover the complete comparison.
+
+GitHub displays up to 10 annotations on the proposed spec. Errors mark policy
+failures. Warnings mark breaking changes without matched usage under the
+hosted `affected` policy. Safe changes appear only in the table. The annotation
+points to the current operation or its path in JSON or YAML. If the endpoint
+is gone or the location is ambiguous, the annotation names the file only.
+
+To produce the same output locally, run the following from a checkout with
+the CLI installed. The sample returns exit code 1 and points to line 9.
+
+```sh
+npx --offline breakcheck compare samples/users-v1.json samples/users-v2.json --format github
+```
 
 ## Required API compatibility check
 
-The `BreakCheck` workflow is triggered on pull requests and can also be started
-manually. Its **API compatibility** job runs only when the repository variable
-`BREAKCHECK_URL` is non-empty. It reads the proposed OpenAPI JSON or YAML, sends it to `/api/ci/check`, and
-prints affected apps, owners, contacts, and breaking changes in the job summary.
-It does not install or execute application code from the pull request.
-For pull requests, it also creates or updates one bot comment with the report;
-manual runs only write the job summary. The compatibility job grants
-`contents: read` for checkout and `pull-requests: write` only for maintaining
-that comment.
+The **API compatibility** job uses the trusted base commit for its code
+and the pull request head for the candidate file. It accepts a regular,
+tracked spec. The proposed revision supplies no scripts or dependencies.
 
-When `BREAKCHECK_URL` is unset or empty, the job is skipped cleanly, including
-manual runs. This lets this repository accept PRs without a deployed service,
-API key, or default `openapi.json`. The separate `CI` workflow still runs
-`scripts/*.test.mjs`, including the sample-spec comparison self-test.
+| Configuration | Pull request behavior |
+| --- | --- |
+| `BREAKCHECK_SPEC_PATH` only | Compare the file at that path on the base and head commits using the standalone CLI. |
+| `BREAKCHECK_URL` on a same-repository PR | Send the spec to `/api/ci/check` and apply the configured policy to the project baseline and registered usage. |
+| Fork or Dependabot PR with either variable set | Compare the base and head files locally without passing an API key or comment token. |
+| Neither variable set | Skip **API compatibility**. The separate **CI** workflow still runs. |
 
-Setting `BREAKCHECK_URL` opts into the hosted check. It then fails closed for
-missing/invalid keys, missing specs, invalid URLs, and service failures; those
-conditions do not skip the job. Protect access to repository variables: clearing
-`BREAKCHECK_URL` disables the check, and a skipped job does not enforce API
-compatibility even if its status is required by branch protection.
+Standalone PR comparisons require the file in both revisions and fail on
+any breaking change. They cannot check the hosted registry. Missing files
+fail the job. Hosted runs fail on missing credentials, invalid responses
+or service failures. Protect access to the configuration variables because
+a skipped job does not enforce compatibility.
+
+### Optional PR comment
+
+To update a single bot comment on hosted, same-repository PRs, set the
+repository variable `BREAKCHECK_PR_COMMENT` to `true` and allow the job's
+`pull-requests: write` permission. Only this mode passes the built-in token
+to the comment helper. Missing or denied comment access leaves the job
+summary, annotations and comparison exit code intact. Manual runs, forks
+and Dependabot PRs never request a comment.
 
 ## Configure the consuming repository
 
@@ -84,11 +110,11 @@ compatibility even if its status is required by branch protection.
      page with **Use as CI baseline**. A new upload does not change it.
    - Optional variable `BREAKCHECK_FAIL_ON`: `affected` (default) or `breaking`.
      Choose `breaking` to reject breaking changes even with no matched client usage.
-4. Keep `.github/workflows/breakcheck.yml`, `scripts/check-api.mjs`, and
-   `packages/engine/src/openapi.mjs` on the base branch. To use this in a different
-   API repository, copy all three files there with the same directory layout.
-   The first PR adding the workflow may fail until the trusted script exists
-   on its base branch. This repository does not include a default API spec.
+4. Keep the workflow, `scripts/check-api.mjs`, `packages/`, and the root
+   npm manifests on the trusted base branch. The hosted runner imports
+   `packages/engine/src/openapi.mjs` and `packages/cli/src/github.mjs`.
+   Standalone comparisons need the CLI workspace and its locked dependencies.
+   Verify these files exist on the base branch before requiring the check.
 5. Run the workflow once with valid configuration so its check is discoverable.
 6. Under **Settings → Rules → Rulesets** (or branch protection), require the
    **API compatibility** status check for your base branch and require pull
@@ -124,27 +150,20 @@ The API request allows 90 seconds for a cold start. The job allows five minutes.
 are sent only to the configured HTTPS origin, never through redirects. Loopback
 HTTP is allowed for local tests. The full JSON request limit is 2 MB.
 
-Fork and Dependabot PRs normally cannot access repository secrets. This workflow
-therefore fails closed for those runs when `BREAKCHECK_URL` is configured; it does not use `pull_request_target` or
-expose a key to fork code. A maintainer can review and bring a trusted spec change
-to a same-repository branch for testing. Do not weaken secret protections merely
-to get a green status.
-
-The proposed spec is read from the PR head, while the executable check script is
-read from the trusted base commit. No candidate dependencies or scripts run.
-Checks against a newer base/baseline should be rerun when needed. Enable GitHub's
-up-to-date-branch requirement if required by your merge policy.
+The workflow uses `pull_request` for PRs. It installs only the trusted CLI
+workspace with install scripts disabled for local comparisons. Rerun checks
+after changing the base revision or hosted baseline.
 
 ## Local verification
 
 From the repository root with Node.js 22:
 
 ```sh
-node --test scripts/check-api.test.mjs
+node --test scripts/check-api.test.mjs packages/cli/test/github.test.js
 ```
 
-Expected: seven passing tests, including child-process checks of exit codes and
-HTTP upload/summary handling. To check your own spec, set `BREAKCHECK_API_KEY`,
+Expect passing tests for exit codes, summaries, annotations, permissions and
+HTTP uploads. To check your own spec, set `BREAKCHECK_API_KEY`,
 `BREAKCHECK_URL`, `BREAKCHECK_SPEC` (a local JSON or YAML path), and optionally
 `BREAKCHECK_FROM` in your environment, then run:
 
@@ -161,7 +180,7 @@ value) exit with code 2 before an HTTP request. The workflow uses `affected` whe
 the repository variable is unset or empty.
 
 `GITHUB_STEP_SUMMARY` is supplied by Actions; locally, the summary prints to the
-terminal. A missing key fails with exit code 2.
+terminal. A missing API key fails the hosted check with exit code 2.
 
 ## Verify merge blocking
 

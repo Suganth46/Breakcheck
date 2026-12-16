@@ -137,7 +137,8 @@ every pull request. The check covers the configured sample contract only.
 The setup command starts **Actions → BreakCheck** on `main`. For manual setup,
 choose **Run workflow** on `main` yourself. Verify the **API
 compatibility** job actually ran and passed. A skipped job means the check
-was not exercised. On a same-repository PR check the report comment as well.
+was not exercised. Check the job summary. For same-repository PRs,
+enable the optional report comment with `BREAKCHECK_PR_COMMENT=true`.
 See [CI.md](../CI.md) for secret restrictions on forks and branch rules.
 
 ## Replace the free database before expiry

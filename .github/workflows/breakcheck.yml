@@ -36,15 +36,22 @@ jobs:
         env:
           BASELINE: ${{ inputs.baseline }}
           CURRENT: ${{ inputs.spec }}
-        run: npx --offline breakcheck compare --fail-on breaking --format markdown -- "$BASELINE" "$CURRENT"
+        run: npx --offline breakcheck compare --fail-on breaking --format github -- "$BASELINE" "$CURRENT"
 
   compatibility:
     name: API compatibility
     permissions:
       contents: read
       pull-requests: write
-    # Opt in with a repository variable; configured checks still fail closed.
-    if: ${{ vars.BREAKCHECK_URL != '' && inputs.baseline == '' && inputs.spec == '' }}
+    if: >-
+      inputs.baseline == '' && inputs.spec == '' &&
+      (vars.BREAKCHECK_URL != '' || (github.event_name == 'pull_request' && vars.BREAKCHECK_SPEC_PATH != ''))
+    env:
+      BREAKCHECK_SPEC_PATH: ${{ vars.BREAKCHECK_SPEC_PATH || 'openapi.json' }}
+      LOCAL_COMPARE: >-
+        ${{ github.event_name == 'pull_request' &&
+            (vars.BREAKCHECK_URL == '' || github.event.pull_request.head.repo.full_name != github.repository ||
+             github.event.pull_request.user.login == 'dependabot[bot]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -55,11 +62,12 @@ jobs:
           ref: ${{ github.event.pull_request.base.sha || github.sha }}
           path: runner
           persist-credentials: false
-          # The trusted base revision may predate the engine workspace.
           sparse-checkout: |
             scripts/check-api.mjs
-            packages/engine/src/openapi.mjs
-            server/src/services/openapi.mjs
+            /package.json
+            /package-lock.json
+            /packages/
+            ${{ env.BREAKCHECK_SPEC_PATH }}
           sparse-checkout-cone-mode: false
       - name: Check out proposed spec
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -67,18 +75,32 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           path: candidate
           persist-credentials: false
-          sparse-checkout: ${{ vars.BREAKCHECK_SPEC_PATH || 'openapi.json' }}
+          sparse-checkout: ${{ env.BREAKCHECK_SPEC_PATH }}
           sparse-checkout-cone-mode: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
+      - name: Require a regular tracked spec file
+        run: |
+          mode=$(git -C candidate --literal-pathspecs ls-files --stage -- "$BREAKCHECK_SPEC_PATH" | cut -d' ' -f1)
+          if [[ "$mode" != 100644 && "$mode" != 100755 ]]; then
+            echo "Expected one regular spec file in the proposed revision."
+            exit 2
+          fi
+      - name: Compare against the trusted base without secrets
+        if: env.LOCAL_COMPARE == 'true'
+        run: |
+          npm ci --prefix runner --workspace @breakcheck/cli --ignore-scripts
+          node runner/packages/cli/bin/breakcheck.js compare --format github -- \
+            "runner/$BREAKCHECK_SPEC_PATH" "candidate/$BREAKCHECK_SPEC_PATH"
       - name: Check API compatibility
+        if: env.LOCAL_COMPARE != 'true'
         env:
           BREAKCHECK_API_KEY: ${{ secrets.BREAKCHECK_API_KEY }}
           BREAKCHECK_URL: ${{ vars.BREAKCHECK_URL }}
           BREAKCHECK_FAIL_ON: ${{ vars.BREAKCHECK_FAIL_ON || 'affected' }}
           BREAKCHECK_FROM: ${{ vars.BREAKCHECK_FROM }}
-          BREAKCHECK_SPEC: candidate/${{ vars.BREAKCHECK_SPEC_PATH || 'openapi.json' }}
-          BREAKCHECK_GITHUB_TOKEN: ${{ github.token }}
-          BREAKCHECK_PR_NUMBER: ${{ github.event.pull_request.number }}
+          BREAKCHECK_SPEC: candidate/${{ env.BREAKCHECK_SPEC_PATH }}
+          BREAKCHECK_GITHUB_TOKEN: ${{ github.event_name == 'pull_request' && vars.BREAKCHECK_PR_COMMENT == 'true' && github.token || '' }}
+          BREAKCHECK_PR_NUMBER: ${{ vars.BREAKCHECK_PR_COMMENT == 'true' && github.event.pull_request.number || '' }}
         run: node runner/scripts/check-api.mjs
