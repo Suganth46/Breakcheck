@@ -1,0 +1,15 @@
+{
+  "name": "@breakcheck/input",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/parseOpenApiInput.js",
+  "license": "ISC",
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@breakcheck/engine": "1.0.0",
+    "yaml": "^2.9.1"
+  }
+}

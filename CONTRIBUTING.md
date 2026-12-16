@@ -33,7 +33,7 @@ docker compose -f docker-compose.dev.yml down
 
 ## Test your changes
 
-Run the engine, server, dashboard and script tests, then build the dashboard.
+Run the workspace, dashboard and script tests, then build the dashboard.
 
 ```sh
 npm test

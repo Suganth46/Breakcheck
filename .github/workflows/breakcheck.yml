@@ -3,6 +3,13 @@ name: BreakCheck
 on:
   pull_request:
   workflow_dispatch:
+    inputs:
+      baseline:
+        description: Baseline file path for a standalone comparison
+        type: string
+      spec:
+        description: Current file path for a standalone comparison
+        type: string
 
 permissions:
   contents: read
@@ -12,13 +19,32 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  compare-files:
+    name: Compare local specs
+    if: ${{ inputs.baseline != '' || inputs.spec != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+      - run: npm ci --workspace @breakcheck/cli --ignore-scripts
+      - name: Compare baseline with current spec
+        env:
+          BASELINE: ${{ inputs.baseline }}
+          CURRENT: ${{ inputs.spec }}
+        run: npx --offline breakcheck compare --fail-on breaking --format markdown -- "$BASELINE" "$CURRENT"
+
   compatibility:
     name: API compatibility
     permissions:
       contents: read
       pull-requests: write
     # Opt in with a repository variable; configured checks still fail closed.
-    if: ${{ vars.BREAKCHECK_URL != '' }}
+    if: ${{ vars.BREAKCHECK_URL != '' && inputs.baseline == '' && inputs.spec == '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

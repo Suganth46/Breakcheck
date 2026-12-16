@@ -46,6 +46,11 @@ jobs:
       - name: Test the engine before installing server dependencies
         run: npm test --workspace @breakcheck/engine
 
+      - name: Test standalone comparisons without the server
+        run: |
+          npm ci --workspace @breakcheck/cli --ignore-scripts
+          npm test --workspace @breakcheck/input --workspace @breakcheck/cli
+
       - name: Install workspace dependencies
         run: npm ci
 

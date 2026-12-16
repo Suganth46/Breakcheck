@@ -32,6 +32,34 @@ Open <http://127.0.0.1:8080> and create an account, or [load the sample project]
 to reproduce the report above. Use the [production Compose instructions](#run-with-docker-compose)
 for deployment. The development stack uses public defaults.
 
+### Compare two files without a server
+
+From a checkout with Node.js 22.12 or newer, install just the CLI and run
+the sample rename. No API key, project or database is needed.
+
+```sh
+npm ci --workspace @breakcheck/cli --ignore-scripts
+npx --offline breakcheck compare samples/users-v1.json samples/users-v2.json --fail-on breaking
+```
+
+The example exits with **1**. Removing `id` from the response is breaking and
+adding `userId` is safe. Comparing v1 with itself exits with **0**.
+The CLI accepts OpenAPI 3.0.x and 3.1.x in JSON or YAML, up to 2 MB per file.
+It uses the same comparison rules as the dashboard. App impact requires a
+connected project with registered field usage.
+
+Use `--format markdown` (default) or `--format json`. JSON output contains
+`changes` and `summary`. Both formats print the full report to stdout even
+when the policy fails. The standalone policy defaults to `breaking`.
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | No breaking changes |
+| 1 | At least one breaking change |
+| 2 | Invalid command, unreadable file or invalid input. See stderr. |
+
+[Run the same comparison in GitHub Actions](CI.md#compare-two-files).
+
 ### What fails on a pull request?
 
 This local replay shows the result of running the CI checker on the
@@ -164,6 +192,8 @@ sessionStorage and clears it on sign-out, expiry, or an authenticated 401.
 
 ```text
 client/                  React dashboard and component tests
+packages/cli/            Standalone file comparison command
+packages/input/          Shared JSON and YAML validation
 packages/engine/         OpenAPI parsing, comparison and client impact reports
 server/src/config/       PostgreSQL and auth configuration
 server/src/middleware/   Authentication, ownership and error handling
@@ -178,8 +208,8 @@ scripts/                 Demo setup, CI checker and tests
 .github/workflows/       GitHub Actions compatibility check
 ```
 
-The server and [comparison engine](packages/engine/README.md) share the root
-npm workspace lockfile. The dashboard installs separately in `client`.
+The server, CLI, input parser and [comparison engine](packages/engine/README.md)
+share the root npm workspace lockfile. The dashboard installs separately in `client`.
 
 ## Run with Docker Compose
 
@@ -250,7 +280,7 @@ Compose trusts one proxy hop because the API is reached through the bundled
 nginx container. For another deployment, set `TRUST_PROXY_HOPS` only to the
 known number of trusted proxies; the default is zero.
 
-Pull requests and pushes to `main` run the engine, server and client tests, build the
+Pull requests and pushes to `main` run the CLI, engine, server and client tests, build the
 client and Docker images, and run the [browser smoke test](#browser-smoke-test).
 
 ## Render API Blueprint
@@ -542,7 +572,7 @@ users, unique spec versions, saved comparisons, client usage replacement and
 transaction rollback, API key revocation, and foreign-key cascades. No database
 queries are mocked. The database scripts also run against isolated schemas to
 check setup, repeat runs, production safeguards and rollback after a failed seed.
-Run `npm test` for the engine and server suites without a database.
+Run `npm test` for all workspace suites without a database.
 
 To run the integration suite locally with Docker and installed server dependencies:
 

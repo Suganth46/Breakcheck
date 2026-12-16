@@ -3,6 +3,8 @@
   "private": true,
   "workspaces": [
     "packages/engine",
+    "packages/input",
+    "packages/cli",
     "server"
   ],
   "scripts": {

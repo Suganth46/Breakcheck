@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { compareSpecs } from '@breakcheck/engine';
-import { parseOpenApiInput } from '../src/services/parseOpenApiInput.js';
+import { parseOpenApiInput } from '@breakcheck/input';
 
 const yaml = `openapi: 3.0.3
 paths:
