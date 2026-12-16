@@ -29,9 +29,11 @@ jobs:
           ref: ${{ github.event.pull_request.base.sha || github.sha }}
           path: runner
           persist-credentials: false
+          # The trusted base revision may predate the engine workspace.
           sparse-checkout: |
             scripts/check-api.mjs
             packages/engine/src/openapi.mjs
+            server/src/services/openapi.mjs
           sparse-checkout-cone-mode: false
       - name: Check out proposed spec
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
