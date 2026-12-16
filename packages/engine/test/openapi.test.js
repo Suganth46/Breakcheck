@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { validateOpenApi } from '../src/services/openapi.js';
-import { validateOpenApi as sharedValidator } from '../src/services/openapi.mjs';
+import { validateOpenApi } from '@breakcheck/engine';
+import { validateOpenApi as sharedValidator } from '../src/openapi.mjs';
 
 for (const version of ['3.0.0', '3.0.3', '3.0.12', '3.1.0', '3.1.1', '3.1.99']) {
   test(`accepts OpenAPI ${version} without changing the spec`, () => {

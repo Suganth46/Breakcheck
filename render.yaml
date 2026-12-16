@@ -5,8 +5,8 @@ services:
     runtime: docker
     plan: free
     region: oregon
-    rootDir: server
-    dockerfilePath: ./Dockerfile
+    rootDir: .
+    dockerfilePath: ./server/Dockerfile
     dockerContext: .
     healthCheckPath: /health
     envVars:

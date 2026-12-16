@@ -1,8 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import bcrypt from 'bcrypt';
-import { compareSpecs } from '../src/services/compareSpecs.js';
-import { addImpactReport } from '../src/services/impactReport.js';
+import { addImpactReport, compareSpecs } from '@breakcheck/engine';
 
 async function addSpec(db, projectId, filename) {
   const file = new URL(`../../samples/${filename}`, import.meta.url);

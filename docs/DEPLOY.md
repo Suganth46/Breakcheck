@@ -24,8 +24,12 @@ A Netlify proxy would time out sooner, so keep the API connection direct.
 ## 2. Deploy the Render Blueprint
 
 1. In Render select **New → Blueprint**, connect this repository and select
-   `main`. Review [render.yaml](../render.yaml). It uses the Dockerfile in
-   `server`, a free web service and a private PostgreSQL 17 database in Oregon.
+   `main`. Review [render.yaml](../render.yaml). The web service builds
+   `./server/Dockerfile` with both Root Directory and Docker Build Context set
+   to the repository root (`.`). This includes the root lockfile and the engine.
+   If upgrading an existing Blueprint, sync it and check that Root Directory
+   has changed from `server` before redeploying. The free web service and
+   private PostgreSQL 17 database run in Oregon.
    Check that your workspace has a free database slot.
 2. Enter the production Netlify origin for `CORS_ORIGINS`, with no path or
    trailing slash. Apply the Blueprint and wait for the health check. For

@@ -11,8 +11,8 @@ test('Render uses the server Dockerfile and a private database in the same regio
   const db = blueprint.databases.find(item => item.name === env.DATABASE_URL.fromDatabase.name);
   assert.equal(env.DATABASE_URL.fromDatabase.property, 'connectionString');
   assert.equal(web.runtime, 'docker');
-  assert.equal(web.rootDir, 'server');
-  assert.equal(web.dockerfilePath, './Dockerfile');
+  assert.equal(web.rootDir, '.');
+  assert.equal(web.dockerfilePath, './server/Dockerfile');
   assert.equal(web.dockerContext, '.');
   assert.equal(web.healthCheckPath, '/health');
   assert.equal(web.plan, 'free');

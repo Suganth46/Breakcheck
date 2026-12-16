@@ -66,7 +66,7 @@ compatibility even if its status is required by branch protection.
    - Optional variable `BREAKCHECK_FAIL_ON`: `affected` (default) or `breaking`.
      Choose `breaking` to reject breaking changes even with no matched client usage.
 4. Keep `.github/workflows/breakcheck.yml`, `scripts/check-api.mjs`, and
-   `server/src/services/openapi.mjs` on the base branch. To use this in a different
+   `packages/engine/src/openapi.mjs` on the base branch. To use this in a different
    API repository, copy all three files there with the same directory layout.
    The first PR adding the workflow may fail until the trusted script exists
    on its base branch. This repository does not include a default API spec.

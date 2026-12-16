@@ -14,7 +14,7 @@ commands from the repository root.
 ```sh
 git clone https://github.com/Suganth46/Breakcheck.git
 cd Breakcheck
-npm ci --prefix server
+npm ci
 npm ci --prefix client
 docker compose -f docker-compose.dev.yml up --build
 ```
@@ -33,10 +33,10 @@ docker compose -f docker-compose.dev.yml down
 
 ## Test your changes
 
-Run the server, dashboard and script tests, then build the dashboard.
+Run the engine, server, dashboard and script tests, then build the dashboard.
 
 ```sh
-npm --prefix server test
+npm test
 npm --prefix client test
 node --test scripts/*.test.mjs
 npm --prefix client run build

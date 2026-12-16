@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFile } from 'node:fs/promises';
-import { compareSpecs } from '../server/src/services/compareSpecs.js';
-import { addImpactReport } from '../server/src/services/impactReport.js';
+import { addImpactReport, compareSpecs } from '@breakcheck/engine';
 
 test('sample rename removes id, adds userId, and affects the registered mobile app', async () => {
   const specs = await Promise.all([1, 2].map(async version => JSON.parse(await readFile(new URL(`../samples/users-v${version}.json`, import.meta.url), 'utf8'))));

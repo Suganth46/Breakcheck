@@ -1,4 +1,4 @@
-import { validateOpenApi } from './openapi.js';
+import { validateOpenApi } from './openapi.mjs';
 
 const methods = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace'];
 const schemaTypes = new Set(['object', 'array', 'string', 'number', 'integer', 'boolean', 'null']);

@@ -1,5 +1,5 @@
 import { parse } from 'yaml';
-import { validateOpenApi } from './openapi.js';
+import { validateOpenApi } from '@breakcheck/engine';
 
 const maxSpecBytes = 2 * 1024 * 1024;
 

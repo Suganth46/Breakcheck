@@ -164,11 +164,12 @@ sessionStorage and clears it on sign-out, expiry, or an authenticated 401.
 
 ```text
 client/                  React dashboard and component tests
+packages/engine/         OpenAPI parsing, comparison and client impact reports
 server/src/config/       PostgreSQL and auth configuration
 server/src/middleware/   Authentication, ownership and error handling
 server/src/routes/       HTTP routes
 server/src/controllers/  Input validation and responses
-server/src/services/     SQL services and pure comparison logic
+server/src/services/     SQL services and API workflows
 server/scripts/          Database setup and demo seeding
 server/schema.sql        Complete schema for a fresh database
 server/migrations/       Incremental changes for existing databases
@@ -176,6 +177,9 @@ samples/                 Before/after OpenAPI rename demo
 scripts/                 Demo setup, CI checker and tests
 .github/workflows/       GitHub Actions compatibility check
 ```
+
+The server and [comparison engine](packages/engine/README.md) share the root
+npm workspace lockfile. The dashboard installs separately in `client`.
 
 ## Run with Docker Compose
 
@@ -246,7 +250,7 @@ Compose trusts one proxy hop because the API is reached through the bundled
 nginx container. For another deployment, set `TRUST_PROXY_HOPS` only to the
 known number of trusted proxies; the default is zero.
 
-Pull requests and pushes to `main` run the server and client tests, build the
+Pull requests and pushes to `main` run the engine, server and client tests, build the
 client and Docker images, and run the [browser smoke test](#browser-smoke-test).
 
 ## Render API Blueprint
@@ -301,7 +305,7 @@ the address used for rate limiting.
 ## Set up a PostgreSQL database
 
 Run these commands from a full checkout with Node.js 22.12+ and
-`npm ci --prefix server` completed. Set `DATABASE_URL` in your shell or
+`npm ci` completed. Set `DATABASE_URL` in your shell or
 `server/.env` (see [server/.env.example](server/.env.example)). An exported
 shell value takes precedence. The scripts connect directly to PostgreSQL.
 They need neither a running API nor a JWT secret. Docker Compose already
@@ -373,7 +377,7 @@ and a fresh local database. If you used the [Quick start](#quick-start), skip to
 ```sh
 git clone https://github.com/Suganth46/Breakcheck.git
 cd Breakcheck
-npm ci --prefix server
+npm ci
 npm ci --prefix client
 ```
 
@@ -480,7 +484,7 @@ comparison report and both themes of the impact map. Dates vary by run.
 From the repository root:
 
 ```sh
-npm --prefix server test
+npm test
 npm --prefix client test
 node --test scripts/*.test.mjs
 npm --prefix client run build
@@ -538,8 +542,7 @@ users, unique spec versions, saved comparisons, client usage replacement and
 transaction rollback, API key revocation, and foreign-key cascades. No database
 queries are mocked. The database scripts also run against isolated schemas to
 check setup, repeat runs, production safeguards and rollback after a failed seed.
-The normal `npm --prefix server test` command remains the
-fast suite without a database.
+Run `npm test` for the engine and server suites without a database.
 
 To run the integration suite locally with Docker and installed server dependencies:
 
@@ -564,8 +567,8 @@ need no manual reset. JWT secrets and account passwords are generated per run;
 application `DATABASE_URL` and `.env` credentials are not used. Trust authentication
 in this example is for the temporary, loopback-only test container.
 
-The optional comparison cross-check against `oasdiff` is documented by
-[server/scripts/check-oasdiff.js](server/scripts/check-oasdiff.js).
+With `oasdiff` on your PATH, run `npm run test:oasdiff --workspace @breakcheck/engine`
+for an optional cross-check of the comparison fixtures.
 
 ## CI and API references
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { compareSpecs } from '../src/services/compareSpecs.js';
+import { compareSpecs } from '@breakcheck/engine';
 import { comparisonCases } from './fixtures/comparisonCases.js';
 
 for (const sample of comparisonCases) {

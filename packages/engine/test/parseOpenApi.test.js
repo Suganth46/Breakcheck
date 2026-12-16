@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { parseOpenApi } from '../src/services/parseOpenApi.js';
+import { parseOpenApi } from '@breakcheck/engine';
 
 function documentFor(schema, openapi = '3.0.3') {
   return { openapi, paths: { '/users': {

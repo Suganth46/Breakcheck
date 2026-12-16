@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { addImpactReport } from '../src/services/impactReport.js';
-import { compareSpecs } from '../src/services/compareSpecs.js';
+import { addImpactReport, compareSpecs } from '@breakcheck/engine';
 
 const usage = { method: 'GET', path: '/users', location: 'response', field: 'user.id' };
 const client = { id: 1, name: 'Web', owner_name: 'Alice', owner_contact: 'alice@example.com', field_usage: [usage] };

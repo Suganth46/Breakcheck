@@ -1,7 +1,6 @@
+import { addImpactReport, compareSpecs } from '@breakcheck/engine';
 import { pool } from '../config/db.js';
-import { compareSpecs } from './compareSpecs.js';
 import { findClients } from './clients.js';
-import { addImpactReport } from './impactReport.js';
 
 export async function createComparison(projectId, userId, fromSpecId, toSpecId) {
   const client = await pool.connect();

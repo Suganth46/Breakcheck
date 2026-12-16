@@ -1,5 +1,4 @@
-import { parseOpenApi } from './parseOpenApi.js';
-import { describeSchema, schemaExpression } from './schemaView.js';
+import { describeSchema, parseOpenApi, schemaExpression } from '@breakcheck/engine';
 
 function propertyPath(parent, name) {
   if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) return parent ? `${parent}.${name}` : name;
