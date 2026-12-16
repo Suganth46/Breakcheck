@@ -10,7 +10,7 @@
     "db:seed-demo": "node scripts/database.js seed-demo",
     "test": "node --test test/*.test.js",
     "test:integration": "node --test test/integration/*.test.js",
-    "test:oasdiff": "node scripts/check-oasdiff.js"
+    "test:oasdiff": "npm --prefix ../packages/engine run test:oasdiff"
   },
   "keywords": [],
   "author": "",
@@ -20,6 +20,7 @@
     "node": ">=22.12.0"
   },
   "dependencies": {
+    "@breakcheck/engine": "1.0.0",
     "bcrypt": "^6.0.0",
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",

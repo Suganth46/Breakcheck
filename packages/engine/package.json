@@ -1,0 +1,14 @@
+{
+  "name": "@breakcheck/engine",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Compare OpenAPI documents and match breaking changes to client field usage.",
+  "type": "module",
+  "exports": "./src/index.js",
+  "files": ["src"],
+  "license": "ISC",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "test:oasdiff": "node scripts/check-oasdiff.js"
+  }
+}

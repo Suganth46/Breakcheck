@@ -1,7 +1,6 @@
+import { addImpactReport, compareSpecs } from '@breakcheck/engine';
 import { pool } from '../config/db.js';
 import { parseOpenApiInput } from './parseOpenApiInput.js';
-import { compareSpecs } from './compareSpecs.js';
-import { addImpactReport } from './impactReport.js';
 import { findClients } from './clients.js';
 
 export async function checkSpec(apiKey, body) {

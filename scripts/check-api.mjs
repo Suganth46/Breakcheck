@@ -1,4 +1,4 @@
-import { validateOpenApi } from '../server/src/services/openapi.mjs';
+import { validateOpenApi } from '../packages/engine/src/openapi.mjs';
 import { readFile, appendFile, stat } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 

@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { compareSpecs } from '../src/services/compareSpecs.js';
+import { compareSpecs } from '@breakcheck/engine';
 import { comparisonCases, expectedOasdiffChecks } from '../test/fixtures/comparisonCases.js';
 
 const executable = process.env.OASDIFF_BIN || 'oasdiff';

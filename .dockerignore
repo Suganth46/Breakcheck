@@ -1,0 +1,12 @@
+# Only the API runtime and workspace manifests belong in the server build.
+**
+!package.json
+!package-lock.json
+!packages/engine/package.json
+!packages/engine/src/**
+!server/package.json
+!server/schema.sql
+!server/src/**
+**/.env
+**/.env.*
+**/node_modules

@@ -1,0 +1,11 @@
+{
+  "name": "breakcheck",
+  "private": true,
+  "workspaces": [
+    "packages/engine",
+    "server"
+  ],
+  "scripts": {
+    "test": "npm test --workspaces"
+  }
+}

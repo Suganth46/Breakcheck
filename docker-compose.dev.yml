@@ -17,7 +17,8 @@ services:
 
   server:
     build:
-      context: ./server
+      context: .
+      dockerfile: server/Dockerfile
     environment:
       NODE_ENV: development
       PGHOST: db
