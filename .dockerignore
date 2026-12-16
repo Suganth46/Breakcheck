@@ -4,6 +4,8 @@
 !package-lock.json
 !packages/engine/package.json
 !packages/engine/src/**
+!packages/input/package.json
+!packages/input/src/**
 !server/package.json
 !server/schema.sql
 !server/src/**

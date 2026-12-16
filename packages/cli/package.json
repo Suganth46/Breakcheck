@@ -1,0 +1,18 @@
+{
+  "name": "@breakcheck/cli",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/compare.js",
+  "bin": {
+    "breakcheck": "bin/breakcheck.js"
+  },
+  "license": "ISC",
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@breakcheck/engine": "1.0.0",
+    "@breakcheck/input": "1.0.0"
+  }
+}

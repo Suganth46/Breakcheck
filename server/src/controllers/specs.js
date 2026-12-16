@@ -1,4 +1,4 @@
-import { parseOpenApiInput } from '../services/parseOpenApiInput.js';
+import { parseOpenApiInput } from '@breakcheck/input';
 import { renameSpec, removeSpec, findSpecById, findSpecsByProject, insertSpec } from '../services/specs.js';
 
 export async function uploadSpec(req, res) {

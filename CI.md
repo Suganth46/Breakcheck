@@ -26,6 +26,25 @@ homepage, connect the live API and verify the release. The demo checks
 `samples/users-v1.json` against its pinned v1 baseline. The v2 sample is the
 deliberately breaking test case.
 
+## Compare two files
+
+In this repository, open **Actions → BreakCheck → Run workflow**. Select a
+branch and enter paths relative to the root of that branch for both inputs.
+
+| Input | Example |
+| --- | --- |
+| `baseline` | `samples/users-v1.json` |
+| `spec` | `samples/users-v2.json` |
+
+The **Compare local specs** job runs the [standalone CLI](README.md#compare-two-files-without-a-server)
+with `--fail-on breaking`. It needs no BreakCheck credentials and sends
+neither file to the API. The sample rename prints one breaking change and
+one safe change in the log, then fails the job. Enter the v1 path in both
+fields for a passing run. Supplying only one path is a usage error.
+
+Leave both fields empty to run the configured hosted check. Pull requests
+continue to use the hosted check.
+
 ## Required API compatibility check
 
 The `BreakCheck` workflow is triggered on pull requests and can also be started

@@ -1,7 +1,7 @@
 import { parse } from 'yaml';
 import { validateOpenApi } from '@breakcheck/engine';
 
-const maxSpecBytes = 2 * 1024 * 1024;
+export const maxSpecBytes = 2 * 1024 * 1024;
 
 function invalid(message) {
   return Object.assign(new Error(message), { status: 400, expose: true });
@@ -48,7 +48,7 @@ export function parseOpenApiInput(content) {
   if (typeof content === 'string') {
     let serialized;
     try {
-      document = parse(content, { maxAliasCount: 20 });
+      document = parse(content, { maxAliasCount: 20, logLevel: 'error' });
       assertJsonCompatible(document);
       serialized = JSON.stringify(document);
     } catch {
