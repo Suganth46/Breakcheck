@@ -48,7 +48,8 @@ The CLI accepts OpenAPI 3.0.x and 3.1.x in JSON or YAML, up to 2 MB per file.
 It uses the same comparison rules as the dashboard. App impact requires a
 connected project with registered field usage.
 
-Use `--format markdown` (default) or `--format json`. JSON output contains
+Use `--format github` for a capped job summary and file annotations.
+For a full report, use `--format markdown` (default) or `--format json`. JSON contains
 `changes` and `summary`. Both formats print the full report to stdout even
 when the policy fails. The standalone policy defaults to `breaking`.
 
@@ -628,7 +629,8 @@ Saved reports preserve the registry snapshot from when they were created.
   at repeated schema objects; selecting an object covers its descendants.
 - The default CI policy passes unmatched breaking changes while warning about
   them; select `BREAKCHECK_FAIL_ON=breaking` to reject all breaking changes.
-  Configured Fork/Dependabot runs without secrets fail closed; see the CI guide.
+  Fork and Dependabot PRs compare the spec with the base commit and fail on
+  any breaking change. See the [CI guide](CI.md#job-summaries-and-annotations).
 - The hosted demo uses free Render and Netlify plans. Treat its data as temporary.
 
 To stop the demo database without deleting its data, run
