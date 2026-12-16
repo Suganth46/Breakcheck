@@ -64,6 +64,10 @@ parsing throws an `Error` with `status: 400` and `expose: true`.
 ## Tests
 
 Run `npm test --workspace @breakcheck/engine` from the repository root.
-The engine suite runs even before installing server dependencies. For the
-optional independent cross-check, install `oasdiff` on your PATH or set
+The engine suite runs even before installing server dependencies. It includes
+the [public API fixtures](test/fixtures/public/README.md), their reference
+checks, a two-second limit per comparison and a reviewed GitHub API snapshot.
+To run only those tests, use `node --test packages/engine/test/publicApis.test.js`.
+
+For the optional independent cross-check, install `oasdiff` on your PATH or set
 `OASDIFF_BIN`, then run `npm run test:oasdiff --workspace @breakcheck/engine`.

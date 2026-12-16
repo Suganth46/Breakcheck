@@ -56,7 +56,8 @@ npm --prefix server run test:integration
 
 - Keep the change focused on one issue. Include a regression test for a bug.
 - For comparison rules, use small, synthetic OpenAPI examples and check which
-  registered clients the change affects.
+  registered clients the change affects. For a regression found in a public
+  spec, follow the [fixture and snapshot guide](packages/engine/test/fixtures/public/README.md).
 - For API changes, validate input, use parameterized SQL and check project
   permissions against the authenticated identity.
 - Link the issue and describe how you tested the change. Include screenshots
