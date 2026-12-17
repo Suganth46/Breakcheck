@@ -1,5 +1,8 @@
-name: BreakCheck
-description: Compare an OpenAPI spec with a baseline using the local BreakCheck CLI.
+name: BreakCheck OpenAPI Compatibility
+description: Compare OpenAPI specs on your runner and flag breaking changes and warnings on pull requests.
+branding:
+  icon: git-pull-request
+  color: blue
 inputs:
   spec:
     description: Current OpenAPI JSON or YAML file
@@ -49,6 +52,6 @@ runs:
         args=(--format github --fail-on "$FAIL_ON" --on-missing-baseline "$ON_MISSING")
         if [[ -n "$RUN_ID" ]]; then args+=(--run-id "$RUN_ID"); fi
         status=0
-        node "$GITHUB_ACTION_PATH/packages/cli/bin/breakcheck.js" compare "${args[@]}" -- "$BASELINE" "$SPEC" || status=$?
+        node "$GITHUB_ACTION_PATH/dist/breakcheck.mjs" compare "${args[@]}" -- "$BASELINE" "$SPEC" || status=$?
         echo "exit-code=$status" >> "$GITHUB_OUTPUT"
         exit "$status"

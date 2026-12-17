@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -151,4 +151,42 @@ test('the workflow verifier rejects masked failures and reports with incorrect c
   const wrongChange = run();
   assert.equal(wrongChange.status, 1);
   assert.match(wrongChange.stderr, /breaking changes/);
+});
+
+test('a separate repository can compare against its own Git history using only the distributed action', async t => {
+  const directory = await scratch(t);
+  const actionPath = join(directory, 'installed action');
+  const consumer = join(directory, 'consumer');
+  await mkdir(consumer);
+  await mkdir(actionPath);
+  await cp(join(root, 'dist'), join(actionPath, 'dist'), { recursive: true });
+  await cp(join(root, 'action.yml'), join(actionPath, 'action.yml'));
+  const action = parse(await readFile(join(actionPath, 'action.yml'), 'utf8'));
+  const step = action.runs.steps.find(({ id }) => id === 'compare');
+
+  function git(...args) {
+    const result = spawnSync('git', args, { cwd: consumer, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+  }
+  git('init', '-q');
+  await cp(join(root, 'samples/enum-v1.yaml'), join(consumer, 'api.yaml'));
+  git('add', 'api.yaml');
+  git('-c', 'user.name=Test', '-c', 'user.email=test@example.org', 'commit', '-qm', 'Baseline');
+  await cp(join(root, 'samples/enum-v2.yaml'), join(consumer, 'api.yaml'));
+
+  const output = join(directory, 'outputs');
+  const result = spawnSync(step.shell, ['-eo', 'pipefail', '-c', step.run], {
+    cwd: consumer, encoding: 'utf8', timeout: 5000,
+    env: {
+      PATH: process.env.PATH, RUNNER_TEMP: directory,
+      GITHUB_ACTION_PATH: actionPath, GITHUB_OUTPUT: output,
+      SPEC: 'api.yaml', BASELINE: 'git:HEAD:api.yaml', FAIL_ON: 'never', ON_MISSING: 'fail',
+    },
+  });
+  assert.equal(result.status, 0, result.stderr || result.error?.message);
+  const values = await readFile(output, 'utf8');
+  assert.match(values, /^breaking-count=1$/m);
+  assert.match(values, /^warning-count=1$/m);
+  assert.match(values, /^safe-count=2$/m);
+  assert.match(values, /^exit-code=0$/m);
 });

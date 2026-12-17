@@ -52,6 +52,14 @@ running the command below. Never use a shared or production database.
 npm --prefix server run test:integration
 ```
 
+## Update the GitHub Action
+
+After changing the CLI, input parser, engine or a bundled dependency,
+run `npm run build:action` after `npm ci`. Commit the generated files in
+`dist/` with the source changes. CI rebuilds them and rejects differences.
+Run `node --test scripts/action-self-test.test.mjs` to check the bundle.
+See [release steps](docs/DEPLOY.md#tag-the-verified-release) for publishing.
+
 ## Submit a pull request
 
 - Keep the change focused on one issue. Include a regression test for a bug.

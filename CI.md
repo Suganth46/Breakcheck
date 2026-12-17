@@ -28,11 +28,11 @@ deliberately breaking test case.
 
 ## Local action self-test
 
+Use the [GitHub Action](README.md#github-action) in a consumer repository.
 [Action self-test](.github/workflows/action-self-test.yml) runs on pull
-requests and pushes of `v*` tags. It installs the CLI workspace once with
-`npm ci --workspace @breakcheck/cli --ignore-scripts` before calling the
-repository's local composite action (`uses: ./`). This source checkout
-requires Node.js 22.12+ and Bash.
+requests and is called by the [release workflow](.github/workflows/release.yml)
+for stable v1 tags. It runs the committed bundle with Bash and Node.js 22
+before installing any npm dependencies.
 
 | Case | Expected action result |
 | --- | --- |
@@ -51,7 +51,7 @@ uploads a new artifact with one-day retention.
 
 To verify the failure case locally in a disposable checkout, temporarily
 classify a removed response field as safe in `packages/engine/src/compareSpecs.js`
-and run the workflow's first comparison. The check expects exit 1 and one
+and run `npm run build:action` before the workflow's first comparison. The check expects exit 1 and one
 breaking change. Returning exit 0 fails the outcome assertion.
 
 ## Compare two files

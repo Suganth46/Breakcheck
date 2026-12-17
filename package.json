@@ -8,6 +8,10 @@
     "server"
   ],
   "scripts": {
-    "test": "npm test --workspaces"
+    "test": "npm test --workspaces",
+    "build:action": "node scripts/build-action.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
   }
 }
