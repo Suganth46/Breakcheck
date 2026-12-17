@@ -138,6 +138,18 @@ export function ComparisonReport({ comparison, versionName }) {
           <dd>{result.summary.safe}</dd>
         </div>
       </dl>
+      {result.coverage && (
+        <section aria-label="Client coverage">
+          <h4>Client coverage at comparison time</h4>
+          <p className="help">Reviews last 30 days. Unknown coverage can hide affected apps.</p>
+          {!result.coverage.length && <p>Unknown coverage · no clients registered</p>}
+          <ul>{result.coverage.map((row, index) => <li key={index}>
+            <strong>{row.name}</strong> · {row.state === "matched" ? "Matched" : row.state === "reviewed" ? "Reviewed, no match" : "Unknown"}
+            {row.state === "matched" && !row.fresh && " · stale or unverified"}
+            {" · "}{row.source} {row.revision} {row.verified_at && new Date(row.verified_at).toLocaleDateString()}
+          </li>)}</ul>
+        </section>
+      )}
       {affectedApps.length > 0 && (
         <section className="affected-apps-summary" aria-labelledby="affected-apps-heading">
           <h4 id="affected-apps-heading">Affected apps and owners</h4>

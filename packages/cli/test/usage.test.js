@@ -18,7 +18,8 @@ test('offline JSON and Markdown name only matched consumers', () => {
   assert.deepEqual(JSON.parse(result.stdout).changes[0].affected_clients.map(app => app.name), ['Mobile']);
   const markdown = run(...args, '--format', 'markdown');
   assert.match(markdown.stdout, /Mobile team/);
-  assert.doesNotMatch(markdown.stdout, /Admin/);
+  assert.doesNotMatch(markdown.stdout.split("### Affected apps").at(-1), /Admin/);
+  assert.match(markdown.stdout, /Admin — unknown/);
   assert.equal(run('--usage', fixture + '.missing', '--on-missing-baseline','notice').status, 2);
   assert.equal(run('--usage', fixture, '--fail-on', 'never').status, 0);
 });
@@ -34,4 +35,14 @@ test('usage must have unambiguous client names and valid path templates', () => 
     assert.throws(() => read({...app, usage:[{...entry,path}]}), /path template/);
   }
   assert.throws(() => read({...app, foo:true}), /expects only/);
+});
+
+test('usage reviews accept a revision and require a UTC timestamp', () => {
+  const app = { name:'Admin', owner:'Team', usage:[{ method:'GET', path:'/users', location:'response', field:'id' }] };
+  const parse = () => parseUsage(JSON.stringify({version:1, clients:[app]}))[0];
+  assert.equal(parse().review, undefined);
+  app.review = { revision:'2.1', verified_at:'invalid' };
+  assert.throws(parse, /UTC/);
+  app.review.verified_at = '2026-01-30T00:00:00Z';
+  assert.deepEqual(parse().review, app.review);
 });

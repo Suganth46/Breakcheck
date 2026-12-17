@@ -4,11 +4,11 @@ import { appendFile, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { annotations, failsPolicy, renderSummary } from './github.mjs';
+import { annotations, effectivePolicy, failsPolicy, renderSummary } from './github.mjs';
 import { MissingBaseline } from './download.js';
 import { compareFiles, formatMarkdown } from './compare.js';
 
-const usage = 'Usage: breakcheck compare <baseline> <current> [--usage FILE] [--fail-on breaking|warning|affected|never] [--format json|markdown|github] [--run-id ID] [--on-missing-baseline fail|notice]';
+const usage = 'Usage: breakcheck compare <baseline> <current> [--usage FILE] [--fail-on breaking|warning|affected|review|never] [--format json|markdown|github] [--run-id ID] [--on-missing-baseline fail|notice]';
 
 function parseCommand(args) {
   const { positionals, values } = parseArgs({
@@ -27,7 +27,7 @@ function parseCommand(args) {
     throw new Error(usage);
   }
   const failOn = values['fail-on'];
-  if (!['breaking', 'warning', 'affected', 'never'].includes(failOn)) throw new Error('fail-on must be breaking, warning, affected or never.');
+  if (!['breaking', 'warning', 'affected', 'review', 'never'].includes(failOn)) throw new Error('fail-on must be breaking, warning, affected, review or never.');
   if (!['json', 'markdown', 'github'].includes(values.format)) throw new Error('format must be json, markdown or github.');
   if (!['notice', 'fail'].includes(values['on-missing-baseline'])) {
     throw new Error('on-missing-baseline must be notice or fail.');
@@ -61,7 +61,7 @@ export async function run(args, connected) {
   }
   const { baseline, current, format, failOn, runId, onMissing, usageFile } = parseCommand(args);
   if (connected && usageFile) throw new Error('Connected checks use the project registry.');
-  if (failOn === 'affected' && !usageFile && !connected) throw new Error('The affected policy requires --usage.');
+  if (['affected','review'].includes(failOn) && !usageFile && !connected) throw new Error('Impact policies require --usage.');
   const usage = usageFile && await readUsage(usageFile);
   let report;
   try {
@@ -78,11 +78,12 @@ export async function run(args, connected) {
     return 0;
   }
   if (usage) {
-    report = addImpactReport(report, usage.clients);
+    report = addImpactReport(report, usage.clients, Date.now());
     if (usage.base) report.usage = { base: usage.base, proposedChanges: usage.proposedChanges };
   }
   if (failOn === 'affected' && !report.impact) throw new Error('The affected policy needs an impact report.');
-  const failed = report.changes.some(change => failsPolicy(change, failOn));
+  const policy = effectivePolicy(report, failOn);
+  const failed = report.changes.some(change => failsPolicy(change, policy));
   const clients = [...new Map(report.changes.flatMap(c => c.affected_clients ?? []).map(c => [c.id, c])).values()];
   const summary = renderSummary({ result: report }, { failOn, failed, clients });
   if (format === 'github') {

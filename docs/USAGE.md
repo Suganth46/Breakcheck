@@ -71,3 +71,24 @@ repository-relative file, positive line, optional GitHub repository and full
 tested commit. Providing both repository and commit enables a pinned link.
 Without either, the summary retains the file and line as text. This is evidence
 from that test run, independent of which version has reached production.
+
+## Coverage and review policy
+
+Each client may include a review, for example
+`review: { revision: "mobile-1.4", verified_at: "2026-01-31T00:00:00Z" }`.
+Use the actual reviewed client version or commit and its UTC verification time.
+A generated test record alone does not assert a complete review. In the
+dashboard enter the reviewed client version when saving the selected usage.
+Saving without verification clears that review.
+
+Reports snapshot each registered client as matched, reviewed without a match
+or unknown. A nonempty registration reviewed within the previous 30 days
+(inclusive) is fresh. Older, future or missing reviews are unverified.
+Matches remain visible even when stale. Public shares omit the coverage roster.
+Previously saved reports retain their original evidence.
+
+Choose `--fail-on review`, Action `fail-on: review`, or hosted
+`BREAKCHECK_FAIL_ON=review` to block breaking changes with matches or
+incomplete coverage. An empty registry and reports without coverage fall back
+to blocking all breaks. The default breaking policy is unchanged. None of
+these checks can identify every unregistered consumer.

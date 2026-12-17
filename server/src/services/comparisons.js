@@ -24,7 +24,7 @@ export async function createComparison(projectId, userId, fromSpecId, toSpecId) 
     if (!from || !to) throw Object.assign(new Error('Not Found'), { status: 404 });
 
     const clients = await findClients(projectId, userId, null, client);
-    const result = addImpactReport(compareSpecs(from.content, to.content), clients);
+    const result = addImpactReport(compareSpecs(from.content, to.content), clients, Date.now());
     const saved = await client.query(
       `INSERT INTO comparisons (project_id, from_spec_id, to_spec_id, result, from_version, to_version)
        VALUES ($1, $2, $3, $4::jsonb, $5, $6)

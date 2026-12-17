@@ -24,8 +24,9 @@ export async function prepareSchema(db, { requireEmpty = false } = {}) {
   }
   // Additive upgrades for existing Render databases. Avoid locks once installed.
   const { rows: columns } = await db.query(
-    "SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND (table_name, column_name) IN (('projects','spec_url'), ('comparisons','share_hash'))");
-  if (columns.length < 2) {
+    "SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND (table_name, column_name) IN (('projects','spec_url'), ('comparisons','share_hash'), ('clients','review'))");
+  if (columns.length < 3) {
+    await db.query('ALTER TABLE clients ADD COLUMN IF NOT EXISTS review JSONB');
     await db.query('ALTER TABLE projects ADD COLUMN IF NOT EXISTS spec_url TEXT');
     await db.query('ALTER TABLE comparisons ADD COLUMN IF NOT EXISTS share_hash TEXT');
   }

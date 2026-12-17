@@ -26,7 +26,7 @@ export async function checkSpec(apiKey, body) {
   const report = {
     project_id: apiKey.project_id,
     baseline: { id: baseline.id, version: baseline.version },
-    result: addImpactReport(compareSpecs(baseline.content, candidate), clients),
+    result: addImpactReport(compareSpecs(baseline.content, candidate), clients, Date.now()),
   };
   if (body.save_report === true) {
     const { rows } = await pool.query(

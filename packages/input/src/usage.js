@@ -39,7 +39,7 @@ export function parseUsage(source) {
   const names = new Set();
   return doc.clients.map((client, index) => {
     const label = 'clients[' + index + ']';
-    keys(client, ['name','owner','usage'], label);
+    keys(client, ['name','owner','usage','review'], label);
     const name = text(client.name, label + '.name');
     check(!names.has(name.toLowerCase()), 'duplicate client at ' + label);
     names.add(name.toLowerCase());
@@ -61,6 +61,16 @@ export function parseUsage(source) {
       const source = row.source === undefined ? null : sourceInfo(row.source, at);
       return { method, path, location, field, ...(source && { source }) };
     });
-    return { id: index + 1, name, owner_name: owner, owner_contact: '', field_usage: usage };
+    let review;
+    if (client.review !== undefined) {
+      keys(client.review, ['revision','verified_at'], label + '.review');
+      const revision = text(client.review.revision, label + '.review.revision');
+      const verified_at = client.review.verified_at;
+      check(typeof verified_at === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{3})?Z$/.test(verified_at)
+        && Number.isFinite(Date.parse(verified_at))
+        && new Date(verified_at).toISOString().slice(0, 19) === verified_at.slice(0, 19), 'expected a UTC verification timestamp');
+      review = { revision, verified_at };
+    }
+    return { id: index + 1, name, review, source: usage.some(row => row.source) ? 'test' : 'manifest', owner_name: owner, owner_contact: '', field_usage: usage };
   });
 }

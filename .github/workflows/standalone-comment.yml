@@ -41,7 +41,7 @@ jobs:
         env:
           INPUT_SPEC: ${{ runner.temp }}/candidate
           INPUT_BASELINE: ${{ vars.BREAKCHECK_BASELINE || env.SPEC }}
-          INPUT_FAIL-ON: ${{ vars.BREAKCHECK_FAIL_ON == 'affected' && 'breaking' || vars.BREAKCHECK_FAIL_ON || 'breaking' }}
+          INPUT_FAIL-ON: ${{ (vars.BREAKCHECK_FAIL_ON == 'affected' || vars.BREAKCHECK_FAIL_ON == 'review') && 'breaking' || vars.BREAKCHECK_FAIL_ON || 'breaking' }}
           INPUT_ON-MISSING-BASELINE: ${{ vars.BREAKCHECK_ON_MISSING_BASELINE || 'fail' }}
           INPUT_GITHUB-TOKEN: ${{ (startsWith(vars.BREAKCHECK_BASELINE, 'artifact:') || startsWith(vars.BREAKCHECK_BASELINE, 'release:')) && github.token || '' }}
         run: |

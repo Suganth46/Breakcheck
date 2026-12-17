@@ -16,7 +16,7 @@ inputs:
   usage:
     description: Optional repository-relative client usage file. PRs enforce the trusted base copy.
   fail-on:
-    description: Block breaking changes (breaking), warnings and breaking changes (warning), affected apps (affected with usage), or neither (never)
+    description: Block breaking changes (breaking), warnings and breaking changes (warning), matched apps (affected), incomplete coverage or matches (review), or neither (never)
     default: breaking
   on-missing-baseline:
     description: Fail the check (fail) or skip with a notice (notice)

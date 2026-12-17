@@ -30,7 +30,7 @@ test('strict policy fails every breaking change, including unmatched changes', (
     assert.equal(evaluateReport(empty, policy).failed, false);
   }
   for (const policy of ['', 'all', 'BREAKING', null]) {
-    assert.throws(() => evaluateReport(report(), policy), /fail-on must be breaking, warning or affected/);
+    assert.throws(() => evaluateReport(report(), policy), /fail-on must be breaking, warning, affected or review/);
   }
 });
 test('summary explains the policy and unmatched strict failures', () => {
@@ -264,4 +264,21 @@ test('warning threshold includes breaks and never treats matched warnings as bre
   assert.equal(evaluateReport(old).counts.warning, 0);
   old.result.summary.warning = 1;
   assert.throws(() => evaluateReport(old), /invalid report/);
+});
+
+test('review policy falls back to blocking breaks without fresh coverage', () => {
+  const value = report();
+  assert.ok(evaluateReport(value, 'review').failed);
+  value.result.coverage = [];
+  assert.ok(evaluateReport(value, 'review').failed);
+  const row = { name:'Admin', state:'reviewed', fresh:true, source:'manual', revision:'2' };
+  value.result.coverage = [row];
+  assert.equal(evaluateReport(value, 'review').failed, false);
+  row.state = 'unknown';
+  row.fresh = false;
+  const decision = evaluateReport(value, 'review');
+  assert.ok(decision.failed);
+  assert.match(renderSummary(value, decision), /Admin — unknown/);
+  assert.equal(evaluateReport(value, 'affected').failed, false);
+  assert.equal(evaluateReport(report('safe'), 'review').failed, false);
 });
