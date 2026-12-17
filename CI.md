@@ -181,7 +181,7 @@ commit (for example, `baselines/api.yaml`) or use one of the four
 baseline temporarily, set `BREAKCHECK_ON_MISSING_BASELINE` to `notice`.
 The proposed file is always required. Standalone checks use `breaking` by
 default, support `warning` and cannot check the hosted registry. A hosted
-`affected` setting falls back to `breaking` on standalone PRs.
+`affected` or `review` setting falls back to `breaking` on standalone PRs.
 
 Hosted runs fail on missing credentials, invalid responses
 or service failures. Protect access to the configuration variables because
@@ -217,7 +217,7 @@ as code. The regular PR check enforces policy even if comments are disabled.
      CI uses the project’s explicitly selected baseline. Select it on the project
      page with **Use as CI baseline**. A new upload does not change it.
    - Optional variable `BREAKCHECK_FAIL_ON` sets the threshold to `breaking`
-     (default), `warning`, or `affected` for the hosted check.
+     (default), `warning`, `affected` or `review` for the hosted check.
 4. Keep the workflow, `scripts/check-api.mjs`, `packages/`, and the root
    npm manifests on the trusted base branch. The hosted runner imports
    `packages/engine/src/openapi.mjs` and `packages/cli/src/github.mjs`.
@@ -244,7 +244,8 @@ the PR workflow.
 | --- | --- |
 | `breaking` (default) | Any breaking change, including unmatched changes. |
 | `warning` | Any warning or breaking change. |
-| `affected` (hosted only) | A breaking change matches a registered client. |
+| `affected` | A breaking change matches a registered client. Requires a connected project or [offline usage](docs/USAGE.md). |
+| `review` | A breaking change matches a client or coverage is incomplete. Requires the same setup as `affected`. |
 | `never` (standalone CLI and action only) | No change blocks the job. Invalid inputs still fail. |
 
 **Upgrading hosted checks** — If you previously relied on the default

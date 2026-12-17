@@ -90,11 +90,17 @@ Keep `contents: read` and add `actions: read` under `permissions`. Replace the l
 
 ### Inputs
 
+The examples pinned to v2.0.0 use the released spec-only check. To use
+offline client evidence and the review policy, pin a reviewed commit that
+includes these changes. See [the usage guide](docs/USAGE.md).
+
 | Name | Use |
 | --- | --- |
 | `spec` | Required. Current JSON or YAML file in the workspace. Each spec can be up to 2 MB. |
 | `baseline` | Required in standalone mode. File path, `git:ref:path`, `artifact:name`, `release:asset` or `url:https://…`. |
-| `fail-on` | `breaking` (default), `warning` to block warnings too, or `never` for reports only. Input errors always fail. |
+| `usage` | Optional client usage file from the repository. PRs enforce the trusted base version. |
+| `fail-on` | `breaking` (default), `warning`, `affected`, `review` or `never`. The two impact policies require client usage or a connected project. |
+| `api-url` and `api-key` | Optional connected mode. Configure both together and omit `usage`. |
 | `on-missing-baseline` | `fail` (default) or `notice` to skip a missing baseline on a first run. |
 | `run-id` | Optional artifact run ID. Defaults to the latest matching successful non-PR run on the default branch. |
 | `github-token` | Pass `${{ github.token }}` for artifacts (`actions: read`) or private release assets (`contents: read`). |
@@ -116,6 +122,12 @@ Use `if: always()` on a reporting step that should also run after a policy failu
 
 The job summary and annotations highlight changes. The [dashboard](#quick-start)
 can also match changes to registered client apps.
+
+## Upgrading an existing database
+
+Enable `BREAKCHECK_INIT_SCHEMA=true` for additive upgrades or apply
+[131_client_review.sql](server/migrations/131_client_review.sql) to a v2.0.0
+database before deploying this API. Existing registrations start unverified.
 
 ## Live demo
 
@@ -799,7 +811,7 @@ client releases. A report with no affected apps is not a guarantee of safety.
 Saved reports preserve the registry snapshot from when they were created.
 
 - Only the implemented OpenAPI compatibility rules are checked; semantic behavior,
-  latency, authentication changes and every JSON Schema constraint are not covered.
+  latency, runtime authentication behavior and every JSON Schema constraint are not covered.
 - Only local references are supported. External/network references are rejected.
 - Usage is keyed by method, path, request/response location and field; response
   statuses and media types share usage entries. Recursive picker expansion stops

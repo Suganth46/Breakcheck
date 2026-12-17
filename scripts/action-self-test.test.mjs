@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { appendFile, cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -222,22 +222,40 @@ test('consumer PR cannot remove a match by changing its usage file', async t => 
   }
   git('init', '-q');
   await cp(join(root,'samples'), join(cwd,'samples'), {recursive:true});
+  const usage = join(cwd, 'samples/usage.yaml');
+  const revision = process.env.GITHUB_SHA || 'b'.repeat(40);
+  const sample = spawnSync(process.execPath, ['samples/consumer.mjs'], {
+    cwd:root, encoding:'utf8', env:{ GITHUB_SHA:revision, GITHUB_REPOSITORY:process.env.GITHUB_REPOSITORY || 'example/mobile' },
+  });
+  assert.equal(sample.status, 0, sample.stderr);
+  const manifest = JSON.parse(sample.stdout);
+  manifest.clients.push(parse(await readFile(usage, 'utf8')).clients[1]);
+  await writeFile(usage, JSON.stringify(manifest));
   git('add', 'samples/usage.yaml');
   git('-c','user.name=Fixture','-c','user.email=fixture@example.test','commit','-qm','base');
   const sha = git('rev-parse','HEAD');
   const event = join(cwd, 'event.json');
   await writeFile(event, JSON.stringify({ pull_request:{ base:{sha} } }));
-  const usage = join(cwd, 'samples/usage.yaml');
-  await writeFile(usage, (await readFile(usage,'utf8')).replace('field: id', 'field: name'));
+  manifest.clients.shift();
+  await writeFile(usage, JSON.stringify(manifest));
+  const summary = join(cwd, 'report.md');
   const check = () => spawnSync(process.execPath, [join(root,'dist/breakcheck.mjs')], {
     cwd, encoding:'utf8', env: { PATH:process.env.PATH, INPUT_SPEC:v2, INPUT_BASELINE:v1,
-      GITHUB_EVENT_PATH:event, GITHUB_EVENT_NAME:'pull_request', INPUT_USAGE:'samples/usage.yaml',
+      GITHUB_STEP_SUMMARY:summary, GITHUB_EVENT_PATH:event, GITHUB_EVENT_NAME:'pull_request', INPUT_USAGE:'samples/usage.yaml',
       'INPUT_FAIL-ON':'affected', RUNNER_TEMP:cwd },
   });
   const result = check();
   assert.equal(result.status, 1, result.stdout + result.stderr);
   assert.match(result.stdout, /Usage edits proposed/);
   assert.match(result.stdout, /Mobile team/);
+  const markdown = await readFile(summary, 'utf8');
+  assert.ok(markdown.includes('/blob/' + revision + '/samples/consumer.mjs#L'));
+  assert.match(markdown, /Admin — unknown/);
+  assert.doesNotMatch(markdown, /example@example.test|checkout.*Alex/);
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    await appendFile(process.env.GITHUB_STEP_SUMMARY,
+      '## Simulated consumer PR · expected rejection\n\nThe proposed usage file drops Mobile. The base still protects it.\n\n' + markdown);
+  }
   await writeFile(usage, 'invalid');
   assert.equal(check().status, 2);
   await rm(usage);
