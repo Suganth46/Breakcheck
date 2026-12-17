@@ -29,7 +29,6 @@ export function compareParsedSpecs(before, after) {
   const afterViews = new Map();
 
   function report(type, severity, context, field, message, details = {}) {
-    if (context.location === 'response' && context.headerName && !type.startsWith('enum_') && !['constraint_changed', 'deprecated'].includes(type)) return;
     changes.push({
       type, severity, ...context, field,
       message: `${context.method} ${context.path} ${context.schemaBranch ? `schema branch ${context.schemaBranch} ` : ''}${message}`,
@@ -207,9 +206,13 @@ export function compareParsedSpecs(before, after) {
     for (const name of keys(previous, next)) {
       const oldHeader = previous.get(name);
       const newHeader = next.get(name);
-      if (!oldHeader || !newHeader) continue;
       const details = { ...context, headerName: name };
       const field = `header:${name}`;
+      if (!oldHeader || !newHeader) {
+        report(newHeader ? 'header_added' : 'header_removed', newHeader ? 'safe' : 'breaking',
+          details, field, `response header ${name} was ${newHeader ? 'added' : 'removed'}`);
+        continue;
+      }
       compareSchemas(schemaExpression(oldHeader.schema), schemaExpression(newHeader.schema), details, field);
       compareContent(oldHeader.content, newHeader.content, details, field);
     }

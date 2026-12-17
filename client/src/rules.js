@@ -2,6 +2,8 @@
 export const rules = {
   endpoint_removed: ["GET /users", "Absent", "Breaking", "Existing calls lose their route."],
   endpoint_added: ["Absent", "GET /users", "Safe", "Existing routes remain available."],
+  header_removed: ["X-Total", "Absent", "Breaking", "A reader loses its pagination count."],
+  header_added: ["Absent", "X-Total", "Safe", "Existing headers are still available."],
   response_removed: ["200 response", "Absent", "Breaking", "A documented result disappeared."],
   response_added: ["200", "200 and 202", "Warning", "A second success status can surprise clients. Other additions are safe."],
   media_type_removed: ["JSON and XML", "JSON only", "Breaking", "XML users lose a supported representation."],

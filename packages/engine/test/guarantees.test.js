@@ -28,3 +28,20 @@ test('a response guarantee can disappear inside a referenced array item', () => 
   assert.equal(compare(b, a, '[].id')[0].severity, 'safe');
   assert.deepEqual(compare(a, a, '[].id'), []);
 });
+
+test('match response headers by status and case-insensitive name', () => {
+  const a = spec({ headers: { 'X-Total': { $ref: '#/components/headers/Count' } } });
+  a.components = { headers: { Count: { schema: { type: 'integer' } } } };
+  const header = type => spec({ headers: { 'x-total': { schema: { type } } } });
+  for (const b of [spec({}), header('string')]) {
+    const changes = compare(a, b, 'header:X-Total');
+    assert.equal(changes.length, 1);
+    assert.deepEqual([changes[0].status, changes[0].field, changes[0].severity], ['200','header:x-total','breaking']);
+    assert.deepEqual(changes[0].affected_clients.map(c => c.id), [1]);
+  }
+  assert.equal(compare(spec({}), a, 'header:x-total')[0].severity, 'safe');
+  assert.deepEqual(compare(a, header('integer'), 'header:x-total'), []);
+  const removed = spec({});
+  removed.paths['/users'].get.responses = {};
+  assert.deepEqual(compare(a, removed, 'header:x-total').map(c => c.type), ['response_removed']);
+});
