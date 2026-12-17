@@ -45,3 +45,22 @@ test('match response headers by status and case-insensitive name', () => {
   removed.paths['/users'].get.responses = {};
   assert.deepEqual(compare(a, removed, 'header:x-total').map(c => c.type), ['response_removed']);
 });
+
+for (const openapi of ['3.0.3', '3.1.0']) {
+  test(openapi + ' nullable scalar guarantees follow sender direction', () => {
+    function document(nullable) {
+      const id = openapi === '3.0.3' ? { type: 'string', nullable } : { type: nullable ? ['string','null'] : 'string' };
+      const body = { content: { 'application/json': { schema: { type: 'object', properties: { id } } } } };
+      const doc = spec(body);
+      doc.openapi = openapi;
+      doc.paths['/users'].get.requestBody = body;
+      return doc;
+    }
+    const a = document(false);
+    const b = document(true);
+    const widen = compare(a,b,'id');
+    assert.deepEqual(widen.map(c => c.severity), ['safe','breaking']);
+    assert.deepEqual(widen.map(c => c.affected_clients.length), [0,1]);
+    assert.deepEqual(compare(b,a,'id').map(c => c.severity), ['breaking','safe']);
+  });
+}

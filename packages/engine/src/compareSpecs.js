@@ -75,8 +75,17 @@ export function compareParsedSpecs(before, after) {
         const previousTypes = typeNames(previous);
         const nextTypes = typeNames(next);
         if (JSON.stringify(previousTypes) !== JSON.stringify(nextTypes)) {
-          report('type_changed', 'breaking', details, field,
-            `${details.location} field ${field} changed type from ${previousTypes.join(' | ')} to ${nextTypes.join(' | ')}`,
+          // Widening inputs and narrowing outputs preserve old callers for a simple scalar.
+          const scalar = previousTypes.filter(type => type !== 'null');
+          const nullableOnly = scalar.length === 1 && ['string', 'integer', 'number', 'boolean'].includes(scalar[0])
+            && previous.identity.length === 1 && next.identity.length === 1
+            && !previous.branches.size && !next.branches.size && !details.schemaBranch
+            && nextTypes.filter(type => type !== 'null').join() === scalar[0];
+          const request = details.location === 'request';
+          const safe = nullableOnly && (request === nextTypes.includes('null'));
+          const reason = nullableOnly ? (request ? '. Clients send this value' : '. Clients receive this value') : '';
+          report('type_changed', safe ? 'safe' : 'breaking', details, field,
+            `${details.location} field ${field} changed type from ${previousTypes.join(' | ')} to ${nextTypes.join(' | ')}${reason}`,
             { before: previousTypes, after: nextTypes });
         }
         if (details.location === 'response' && task.fromRequired !== task.toRequired && !task.root) {

@@ -16,3 +16,11 @@
 ## v1.0.0
 
 - Added the dashboard, project registry and API compatibility reports.
+
+## Upcoming compatibility rules
+
+A simple scalar that starts accepting null in requests or stops returning null
+in responses now passes the breaking threshold. The reverse directions remain
+breaking. Losing a required response guarantee, removing a response header or
+changing its type incompatibly can now block a PR. Zero minimum string lengths
+and array sizes compare equally to omitted limits.

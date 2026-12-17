@@ -20,7 +20,7 @@ export const rules = {
   output_required: ["Optional response id", "Required id", "Safe", "The API now guarantees this existing field."],
   input_required: ["Optional email", "Required email", "Breaking", "Requests without email may fail."],
   input_optional: ["Required email", "Optional email", "Safe", "Old requests remain valid."],
-  type_changed: ["Integer id", "String id", "Breaking", "Callers may parse the wrong type. Changes to nullability also count."],
+  type_changed: ["Integer id", "String id", "Breaking", "Callers may parse the wrong type. Allowing null in a scalar request or removing null from a scalar response is safe. The reverse can break old clients."],
   enum_value_added: ["Output A", "Output A or B", "Warning", "Readers may omit case B. More request choices are safe."],
   enum_value_removed: ["Input A or B", "Input A only", "Breaking", "Senders may still use B. Fewer output choices are safe."],
   enum_restricted: ["Any string", "Input A only", "Breaking", "The first enum restricts senders. Restricting outputs is safe."],
