@@ -26,6 +26,33 @@ homepage, connect the live API and verify the release. The demo checks
 `samples/users-v1.json` against its pinned v1 baseline. The v2 sample is the
 deliberately breaking test case.
 
+## Local action self-test
+
+[Action self-test](.github/workflows/action-self-test.yml) runs on pull
+requests and pushes of `v*` tags. It installs the CLI workspace once with
+`npm ci --workspace @breakcheck/cli --ignore-scripts` before calling the
+repository's local composite action (`uses: ./`). This source checkout
+requires Node.js 22.12+ and Bash.
+
+| Case | Expected action result |
+| --- | --- |
+| Users v1 to v2, with a file, Git or uploaded artifact baseline | Exit 1. Removing `id` breaks the API and adding `userId` is safe. |
+| Empty API to users v1 | Exit 0 with one safe endpoint addition. |
+| Users v1 to v2 with `fail-on: never` | Exit 0 with the same changes and a warning annotation. |
+| Missing baseline, including with `fail-on: never` | Exit 2 without a report. |
+| Missing baseline with `on-missing-baseline: notice` | Exit 0 with a skipped report. |
+
+The final step checks the original step outcomes, `exit-code`, severity counts
+and JSON files at `report-path`. The counts describe the changes themselves.
+A warning annotation in report-only mode still counts as a breaking change.
+The artifact step uses the current run ID and a read-only token. Each rerun
+uploads a new artifact with one-day retention.
+
+To verify the failure case locally in a disposable checkout, temporarily
+classify a removed response field as safe in `packages/engine/src/compareSpecs.js`
+and run the workflow's first comparison. The check expects exit 1 and one
+breaking change. Returning exit 0 fails the outcome assertion.
+
 ## Compare two files
 
 In this repository, open **Actions → BreakCheck → Run workflow**. Select a

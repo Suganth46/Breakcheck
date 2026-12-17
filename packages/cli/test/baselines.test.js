@@ -112,6 +112,7 @@ test('artifact selects the newest successful default-branch upload, then downloa
       case '/repos/owner/repo/actions/runs/103': return response({ event: 'push', conclusion: 'failure' });
       case '/repos/owner/repo/actions/runs/102': return response({ event: 'push', conclusion: 'success' });
       case '/repos/owner/repo/actions/artifacts/2/zip':
+        if (headers.Accept !== 'application/vnd.github+json') return response({}, 415);
         return response({}, 302, { location: 'https://storage.example/download' });
       default: assert.fail('unexpected API request');
     }
@@ -124,8 +125,9 @@ test('artifact selects the newest successful default-branch upload, then downloa
 test('explicit run ID, expired or missing artifacts, invalid archives and missing credentials', async () => {
   let artifacts = [];
   let zip = archive;
-  const options = withNetwork(url => {
-    if (url.pathname.endsWith('/zip')) return response(zip);
+  const options = withNetwork((url, { headers }) => {
+    assert.equal(headers.Accept, 'application/vnd.github+json');
+    if (url.pathname === '/repos/owner/repo/actions/artifacts/8/zip') return response(zip);
     assert.equal(url.pathname, '/repos/owner/repo/actions/runs/42/artifacts');
     return response({ artifacts });
   });
@@ -145,6 +147,7 @@ test('explicit run ID, expired or missing artifacts, invalid archives and missin
 test('release downloads the named binary asset from the latest release', async () => {
   const options = withNetwork((url, { headers }) => {
     if (url.pathname.endsWith('/releases/latest')) {
+      assert.equal(headers.Accept, 'application/vnd.github+json');
       return response({ assets: [{ id: 1, name: 'other' }, { id: 2, name: 'openapi.json' }] });
     }
     assert.equal(url.pathname, '/repos/owner/repo/releases/assets/2');

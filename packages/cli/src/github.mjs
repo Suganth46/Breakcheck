@@ -28,14 +28,18 @@ function groupChanges(changes, failOn) {
 export function renderSummary({ result }, decision) {
   const { failOn, failed, clients } = decision;
   const { errors, warnings, safe } = groupChanges(result.changes, failOn);
-  const strict = failOn === 'breaking';
-  const outcome = strict
-    ? (failed ? 'Failed: breaking changes detected.' : 'Passed: no breaking changes detected.')
-    : (failed ? 'Failed: breaking changes affect registered apps.' : 'Passed: no breaking changes matched registered app usage.');
+  let outcome;
+  if (failOn === 'never') {
+    outcome = 'Report only: changes do not fail this check.';
+  } else if (failOn === 'breaking') {
+    outcome = failed ? 'Failed: breaking changes detected.' : 'Passed: no breaking changes detected.';
+  } else {
+    outcome = failed ? 'Failed: breaking changes affect registered apps.' : 'Passed: no breaking changes matched registered app usage.';
+  }
   const lines = ['## BreakCheck', '', `**${outcome}**`, '',
     `Policy (fail-on): **${failOn}**`, '',
     `Changes: ${result.summary.breaking} breaking, ${result.summary.safe} safe.`, ''];
-  if (warnings.length) {
+  if (warnings.length && failOn === 'affected') {
     lines.push('Breaking changes exist without matched app usage. This is not proof of compatibility.', '');
   }
   if (result.changes.length) {

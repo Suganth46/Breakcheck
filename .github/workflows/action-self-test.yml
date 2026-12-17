@@ -1,0 +1,97 @@
+name: Action self-test
+
+on:
+  pull_request:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  self-test:
+    name: Verify local action
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+      - run: npm ci --workspace @breakcheck/cli --ignore-scripts
+
+      # Only expected failures can continue. The last step checks their actual status.
+      - name: Reject a removed response field
+        id: breaking
+        uses: ./
+        continue-on-error: true
+        with:
+          baseline: samples/users-v1.json
+          spec: samples/users-v2.json
+
+      - name: Accept a new endpoint
+        id: safe
+        uses: ./
+        with:
+          baseline: samples/users-empty.json
+          spec: samples/users-v1.json
+
+      - name: Report the rename without failing
+        id: advisory
+        uses: ./
+        with:
+          baseline: samples/users-v1.json
+          spec: samples/users-v2.json
+          fail-on: never
+
+      - name: Reject a missing baseline even in advisory mode
+        id: missing
+        uses: ./
+        continue-on-error: true
+        with:
+          baseline: samples/missing.json
+          spec: samples/users-v2.json
+          fail-on: never
+
+      - name: Allow an explicit first-run skip
+        id: first_run
+        uses: ./
+        with:
+          baseline: samples/missing.json
+          spec: samples/users-v2.json
+          on-missing-baseline: notice
+
+      - name: Read the baseline from Git
+        id: git
+        uses: ./
+        continue-on-error: true
+        with:
+          baseline: git:HEAD:samples/users-v1.json
+          spec: samples/users-v2.json
+
+      - name: Upload a baseline for this run
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: users-v1-${{ github.run_attempt }}
+          path: samples/users-v1.json
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Read the uploaded baseline
+        id: artifact
+        uses: ./
+        continue-on-error: true
+        with:
+          baseline: artifact:users-v1-${{ github.run_attempt }}
+          spec: samples/users-v2.json
+          run-id: ${{ github.run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Verify outcomes, exit codes, counts and JSON reports
+        env:
+          STEPS: ${{ toJSON(steps) }}
+        run: node scripts/assert-action.mjs

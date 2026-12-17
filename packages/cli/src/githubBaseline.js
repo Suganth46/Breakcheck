@@ -56,12 +56,12 @@ export async function githubBaseline(kind, name, {
   if (!/^[\w.-]+\/[\w.-]+$/.test(repository ?? '')) throw new Error('Set GITHUB_REPOSITORY to owner/repo.');
   if (kind === 'artifact' && !token) throw new Error('Artifact downloads require a GitHub token with actions: read.');
   const base = `https://api.github.com/repos/${repository}`;
+  const apiOptions = { token, signal, accept: 'application/vnd.github+json' };
   const api = async path => {
-    const data = await request(base + path, { token, signal, accept: 'application/vnd.github+json' });
+    const data = await request(base + path, apiOptions);
     try { return JSON.parse(data); }
     catch { throw new Error('GitHub returned invalid metadata for the baseline.'); }
   };
-  const binary = { token, signal, accept: 'application/octet-stream' };
 
   if (kind === 'release') {
     let release;
@@ -75,15 +75,17 @@ export async function githubBaseline(kind, name, {
     }
     const asset = release.assets.find(item => item.name === name);
     if (!asset) throw new MissingBaseline('The latest release has no matching baseline asset.');
-    return request(`${base}/releases/assets/${asset.id}`, binary);
+    return request(`${base}/releases/assets/${asset.id}`, { token, signal, accept: 'application/octet-stream' });
   }
 
   const item = await findArtifact(api, name, runId);
   if (!item) throw new MissingBaseline('Baseline artifact not found. Upload it on push to the default branch or specify a run-id.');
   if (item.expired) throw new MissingBaseline('Baseline artifact expired. Upload a fresh spec or increase retention-days.');
   try {
-    // Allow for ZIP headers around an incompressible 2 MB file.
-    const zip = await request(`${base}/actions/artifacts/${item.id}/zip`, { ...binary, limit: maxSpecBytes + 65536 });
+    // GitHub requires the API media type for the redirect to the ZIP.
+    const zip = await request(`${base}/actions/artifacts/${item.id}/zip`, {
+      ...apiOptions, limit: maxSpecBytes + 65536, // Allow for ZIP headers.
+    });
     return await extractSpec(zip);
   } catch (error) {
     if (error.status === 410 || error.status === 404) throw new MissingBaseline('Baseline artifact expired. Upload a fresh spec.');
