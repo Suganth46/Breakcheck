@@ -23,9 +23,18 @@ export async function checkSpec(apiKey, body) {
     throw Object.assign(new Error(message), { status: 404, expose: true });
   }
   const clients = await findClients(apiKey.project_id, apiKey.user_id);
-  return {
+  const report = {
     project_id: apiKey.project_id,
     baseline: { id: baseline.id, version: baseline.version },
     result: addImpactReport(compareSpecs(baseline.content, candidate), clients),
   };
+  if (body.save_report === true) {
+    const { rows } = await pool.query(
+      `INSERT INTO comparisons (project_id, from_spec_id, from_version, to_version, result)
+       VALUES ($1, $2, $3, 'CI candidate', $4) RETURNING id`,
+      [apiKey.project_id, baseline.id, baseline.version, report.result],
+    );
+    report.comparison_id = rows[0].id;
+  }
+  return report;
 }

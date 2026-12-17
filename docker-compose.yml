@@ -20,6 +20,7 @@ services:
       dockerfile: server/Dockerfile
     environment:
       NODE_ENV: production
+      BREAKCHECK_INIT_SCHEMA: "true"
       PGHOST: db
       PGPORT: 5432
       PGDATABASE: breakcheck
@@ -28,6 +29,9 @@ services:
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
       BREAKCHECK_OWNER_WEBHOOK_URL: ${BREAKCHECK_OWNER_WEBHOOK_URL:-}
       BREAKCHECK_WEBHOOK_SECRET: ${BREAKCHECK_WEBHOOK_SECRET:-}
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
+      BREAKCHECK_WEBHOOK_FORMAT: ${BREAKCHECK_WEBHOOK_FORMAT:-json}
+      BREAKCHECK_DASHBOARD_URL: ${BREAKCHECK_DASHBOARD_URL:-}
       CORS_ORIGINS: ${CORS_ORIGINS:-}
       TRUST_PROXY_HOPS: "1"
       PORT: 3000

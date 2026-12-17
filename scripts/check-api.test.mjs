@@ -185,7 +185,7 @@ test('CLI uploads authenticated JSON and YAML and returns real exit codes with a
     for (const args of [['--fail-on'], ['--fail-on', 'all'], ['--unknown', 'breaking'], ['--fail-on', 'breaking', 'extra']]) {
       assert.equal((await run({}, args)).code, 2);
     }
-    for (const content of [{ openapi: 'banana', paths: {} }, { swagger: '2.0', paths: {} }, { openapi: '3.2.0', paths: {} }]) {
+    for (const content of [{ openapi: 'banana', paths: {} }, { swagger: '1.2', paths: {} }, { openapi: '3.2.0', paths: {} }]) {
       await writeFile(spec, JSON.stringify(content));
       const invalidVersion = await run();
       assert.equal(invalidVersion.code, 2);
@@ -212,6 +212,7 @@ test('unavailable comment permissions do not replace the summary or change the p
     BREAKCHECK_API_KEY: 'bc_' + 'a'.repeat(64),
     BREAKCHECK_SPEC: 'samples/users-v2.json',
     BREAKCHECK_SPEC_PATH: 'samples/users-v2.json',
+    BREAKCHECK_DASHBOARD_URL: 'https://dashboard.example.test',
     BREAKCHECK_PR_NUMBER: '42',
     GITHUB_REPOSITORY: 'example/repo',
     GITHUB_STEP_SUMMARY: join(dir, 'summary.md'),
@@ -221,7 +222,10 @@ test('unavailable comment permissions do not replace the summary or change the p
   const calls = [];
   let result = report('safe');
   const request = async (url, options) => {
-    if (url instanceof URL && url.hostname === 'api.example.test') return Response.json(result);
+    if (url instanceof URL && url.hostname === 'api.example.test') {
+      assert.equal(JSON.parse(options.body).save_report, true);
+      return Response.json({ ...result, project_id: 2, comparison_id: 9 });
+    }
     calls.push(options.method);
     if (options.method === 'GET') return Response.json([]);
     return new Response(null, { status: 403 });
@@ -238,6 +242,7 @@ test('unavailable comment permissions do not replace the summary or change the p
   assert.equal(log.mock.calls.filter(call => call.arguments[0].startsWith('::error ')).length, 1);
   const summary = await readFile(env.GITHUB_STEP_SUMMARY, 'utf8');
   assert.equal(summary.match(/## BreakCheck/g).length, 3);
+  assert.ok(summary.includes('https://dashboard.example.test/projects/2?tab=compare&report=9'));
   assert.match(summary, /Mobile/);
   assert.doesNotMatch(summary, /403|test-token/);
 });

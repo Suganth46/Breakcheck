@@ -28,7 +28,7 @@ export async function validateSpecFile(file) {
   }
   if (
     !document || typeof document !== "object" || Array.isArray(document)
-    || typeof document.openapi !== "string" || !document.openapi.trim()
+    || (document.swagger !== "2.0" && (typeof document.openapi !== "string" || !document.openapi.trim()))
     || !document.paths || typeof document.paths !== "object" || Array.isArray(document.paths)
   ) {
     throw new Error(`The ${isYaml ? "YAML" : "JSON"} must contain an openapi string and a paths object.`);

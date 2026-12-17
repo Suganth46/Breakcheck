@@ -18,7 +18,7 @@ test('uploads and CI reject unsupported OpenAPI versions before database access'
   const query = t.mock.method(pool, 'query', async () => { throw new Error('Unexpected database call'); });
   for (const content of [
     { openapi: 'banana', paths: {} },
-    { swagger: '2.0', paths: {} },
+    { swagger: '1.2', paths: {} },
     { openapi: '3.2.0', paths: {} },
     'openapi: 3.2.0\npaths: {}',
   ]) {

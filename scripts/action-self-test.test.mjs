@@ -4,7 +4,7 @@ import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parse } from 'yaml';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -18,19 +18,17 @@ async function scratch(t) {
   return directory;
 }
 
-test('the composite action preserves statuses and keeps each comparison report available', async t => {
+test('the JavaScript action preserves statuses and keeps each comparison report available', async t => {
   const directory = await scratch(t);
   const action = parse(await readFile(new URL('../action.yml', import.meta.url), 'utf8'));
-  const step = action.runs.steps.find(({ id }) => id === 'compare');
+  assert.equal(action.runs.using, 'node24');
 
   async function compare(name, baseline, spec, status, inputs = {}) {
     const values = { baseline, spec, ...inputs };
-    const env = Object.fromEntries(Object.entries(step.env).map(([key, expression]) => {
-      const [, input] = /^\$\{\{ inputs\.([\w-]+) \}\}$/.exec(expression);
-      return [key, values[input] ?? action.inputs[input].default ?? ''];
-    }));
+    const env = Object.fromEntries(Object.entries(values).map(([key,value]) =>
+      ['INPUT_' + key.toUpperCase(), value]));
     const output = join(directory, name);
-    const result = spawnSync(step.shell, ['--noprofile', '--norc', '-eo', 'pipefail', '-c', step.run], {
+    const result = spawnSync(process.execPath, [join(root, action.runs.main)], {
       cwd: root,
       encoding: 'utf8',
       timeout: 5000,
@@ -162,7 +160,7 @@ test('a separate repository can compare against its own Git history using only t
   await cp(join(root, 'dist'), join(actionPath, 'dist'), { recursive: true });
   await cp(join(root, 'action.yml'), join(actionPath, 'action.yml'));
   const action = parse(await readFile(join(actionPath, 'action.yml'), 'utf8'));
-  const step = action.runs.steps.find(({ id }) => id === 'compare');
+  assert.equal(action.runs.using, 'node24');
 
   function git(...args) {
     const result = spawnSync('git', args, { cwd: consumer, encoding: 'utf8' });
@@ -175,12 +173,12 @@ test('a separate repository can compare against its own Git history using only t
   await cp(join(root, 'samples/enum-v2.yaml'), join(consumer, 'api.yaml'));
 
   const output = join(directory, 'outputs');
-  const result = spawnSync(step.shell, ['-eo', 'pipefail', '-c', step.run], {
+  const result = spawnSync(process.execPath, [join(actionPath, action.runs.main)], {
     cwd: consumer, encoding: 'utf8', timeout: 5000,
     env: {
       PATH: process.env.PATH, RUNNER_TEMP: directory,
       GITHUB_ACTION_PATH: actionPath, GITHUB_OUTPUT: output,
-      SPEC: 'api.yaml', BASELINE: 'git:HEAD:api.yaml', FAIL_ON: 'never', ON_MISSING: 'fail',
+      INPUT_SPEC: 'api.yaml', INPUT_BASELINE: 'git:HEAD:api.yaml', 'INPUT_FAIL-ON': 'never',
     },
   });
   assert.equal(result.status, 0, result.stderr || result.error?.message);
@@ -189,4 +187,28 @@ test('a separate repository can compare against its own Git history using only t
   assert.match(values, /^warning-count=1$/m);
   assert.match(values, /^safe-count=2$/m);
   assert.match(values, /^exit-code=0$/m);
+});
+
+test('connected mode sends the selected spec and baseline to the configured API', async t => {
+  const directory = await scratch(t);
+  const mock = join(directory, 'mock.mjs');
+  await writeFile(mock, `
+    import assert from 'node:assert/strict';
+    globalThis.fetch = async (url, request) => {
+      assert.equal(url.href, 'https://api.example.test/api/ci/check');
+      assert.equal(request.headers.Authorization, 'Bearer fixture-key');
+      const body = JSON.parse(request.body);
+      assert.equal(body.from, 42);
+      assert.ok(JSON.parse(body.content).openapi);
+      return Response.json({ result: { changes: [], summary: { total: 0, breaking: 0, warning: 0, safe: 0 } } });
+    };
+  `);
+  const result = spawnSync(process.execPath, ['--import', pathToFileURL(mock).href, 'dist/breakcheck.mjs'], {
+    cwd: root, encoding: 'utf8', timeout: 5000,
+    env: { INPUT_SPEC: v1, INPUT_BASELINE: '42', RUNNER_TEMP: directory,
+      'INPUT_API-KEY': 'fixture-key', 'INPUT_API-URL': 'https://api.example.test' },
+  });
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+  assert.match(result.stdout, /::add-mask::fixture-key/);
+  assert.doesNotMatch(result.stdout.replace('::add-mask::fixture-key', ''), /fixture-key/);
 });

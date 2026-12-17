@@ -1,6 +1,6 @@
 # BreakCheck
 
-[![CI status on main](https://github.com/Suganth46/Breakcheck/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Suganth46/Breakcheck/actions/workflows/ci.yml) [![ISC license](docs/badges/license.svg)](LICENSE) [![Live demo](docs/badges/demo.svg)](https://breakcheck.netlify.app/demo)
+[![CI status on main](https://github.com/Suganth46/Breakcheck/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Suganth46/Breakcheck/actions/workflows/ci.yml) [![ISC license](docs/badges/license.svg)](LICENSE) [![Live demo](docs/badges/demo.svg)](https://breakcheck.netlify.app/try)
 
 **See which apps an OpenAPI change could break before you merge.**
 When `id` becomes `userId`, BreakCheck flags Mobile App and shows its owner, Alex Chen.
@@ -15,10 +15,23 @@ When `id` becomes `userId`, BreakCheck flags Mobile App and shows its owner, Ale
 
 ## GitHub Action
 
-Check an OpenAPI 3.0 or 3.1 spec on each pull request.
-The [BreakCheck Action](https://github.com/marketplace/actions/breakcheck-openapi-compatibility) runs on
-your runner with Bash and Node.js 22.12+ and includes its dependencies.
+Check a Swagger 2.0 or OpenAPI 3.0/3.1 spec on each pull request.
+The [BreakCheck Action](https://github.com/marketplace/actions/breakcheck-openapi-compatibility) runs
+on the GitHub Actions Node.js 24 runtime with bundled dependencies.
 No npm install, BreakCheck account or API key is needed.
+
+After checkout, add this step.
+
+```yaml
+- uses: Suganth46/Breakcheck@v2.0.0
+  with:
+    baseline: api/released.yaml
+    spec: api/openapi.yaml
+```
+
+For connected mode supply `api-url` and `api-key` from trusted settings and
+secrets. The Action posts the current spec to that HTTPS API. Omit
+`baseline` for the pinned project version or provide a saved spec ID.
 
 ### Compare with the pull request base
 
@@ -42,7 +55,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
-      - uses: Suganth46/Breakcheck@v1
+      - uses: Suganth46/Breakcheck@v2.0.0
         id: check
         with:
           baseline: git:${{ github.event.pull_request.base.sha }}:api/openapi.yaml
@@ -56,7 +69,7 @@ come from the checkout. Use the Git example above to keep a pull request
 from changing its own baseline.
 
 ```yaml
-- uses: Suganth46/Breakcheck@v1
+- uses: Suganth46/Breakcheck@v2.0.0
   id: check
   with:
     baseline: api/released.yaml
@@ -67,7 +80,7 @@ For a **workflow artifact**, [upload a spec on the default branch](CI.md#upload-
 Keep `contents: read` and add `actions: read` under `permissions`. Replace the last step with
 
 ```yaml
-- uses: Suganth46/Breakcheck@v1
+- uses: Suganth46/Breakcheck@v2.0.0
   id: check
   with:
     baseline: artifact:openapi
@@ -80,7 +93,7 @@ Keep `contents: read` and add `actions: read` under `permissions`. Replace the l
 | Name | Use |
 | --- | --- |
 | `spec` | Required. Current JSON or YAML file in the workspace. Each spec can be up to 2 MB. |
-| `baseline` | Required. File path, `git:ref:path`, `artifact:name`, `release:asset` or `url:https://…`. |
+| `baseline` | Required in standalone mode. File path, `git:ref:path`, `artifact:name`, `release:asset` or `url:https://…`. |
 | `fail-on` | `breaking` (default), `warning` to block warnings too, or `never` for reports only. Input errors always fail. |
 | `on-missing-baseline` | `fail` (default) or `notice` to skip a missing baseline on a first run. |
 | `run-id` | Optional artifact run ID. Defaults to the latest matching successful non-PR run on the default branch. |
@@ -105,6 +118,8 @@ The job summary and annotations highlight changes. The [dashboard](#quick-start)
 can also match changes to registered client apps.
 
 ## Live demo
+
+[Try without signing up](https://breakcheck.netlify.app/try). Select **Load sample** for an instant comparison.
 
 **[Try the live demo](https://breakcheck.netlify.app/demo)**. Save your generated
 login privately and choose **Sign in as demo**. Your copy opens the saved
@@ -143,7 +158,7 @@ npx --offline breakcheck compare samples/users-v1.json samples/users-v2.json --f
 
 The example exits with **1**. Removing `id` from the response is breaking and
 adding `userId` is safe. Comparing v1 with itself exits with **0**.
-The CLI accepts OpenAPI 3.0.x and 3.1.x in JSON or YAML, up to 2 MB per file.
+The CLI accepts Swagger 2.0 and OpenAPI 3.0.x and 3.1.x in JSON or YAML, up to 2 MB per file.
 It uses the same comparison rules as the dashboard. App impact requires a
 connected project with registered field usage.
 
@@ -217,6 +232,8 @@ to block merging when this happens.
 
 ## Features
 
+[Compatibility rules and examples](https://breakcheck.netlify.app/rules)
+
 - JWT sign-in, owner-scoped projects, and OpenAPI 3.0.x/3.1.x JSON and YAML uploads (2 MB request limit).
 - Breaking-change detection: removed endpoints or response fields, changed field
   types, new required inputs, and optional inputs made required.
@@ -228,7 +245,7 @@ to block merging when this happens.
 - Optional HTTPS webhook notifications for affected owners after each comparison.
 - Explicit project CI baselines that stay pinned when new specs are uploaded.
 - Revocable project API keys stored only as hashes.
-- CI checks that compare an incoming spec without saving a version or report.
+- CI checks that never save a spec version. Saving a report for a PR link is opt-in.
 - GitHub Actions summaries listing affected apps and owners. By default,
   any breaking change fails CI. See [CI policies](CI.md#policy-and-exit-codes)
   to block warnings or use registered app impact.
@@ -239,7 +256,7 @@ that reads `id` is affected.
 
 ## Owner notification webhook
 
-Set `BREAKCHECK_OWNER_WEBHOOK_URL` to an HTTPS endpoint and set
+For the default JSON format, set `BREAKCHECK_OWNER_WEBHOOK_URL` to an HTTPS endpoint and set
 `BREAKCHECK_WEBHOOK_SECRET` to a random secret of at least 32 bytes (generate with
 `openssl rand -hex 32`). Configure the same secret at the receiver. Docker Compose
 passes both variables from its environment. A URL without a valid secret sends
@@ -262,6 +279,12 @@ The UI reports queued delivery; final results are available in server logs.
 Delivery runs in memory, not a durable outbox. Restarts can lose pending events;
 there is no automatic recovery or manual replay endpoint. Retain server logs to
 keep delivery records. No database migration is required for webhook delivery.
+
+For Slack, set `BREAKCHECK_WEBHOOK_FORMAT=slack`, use the incoming webhook URL
+as `BREAKCHECK_OWNER_WEBHOOK_URL` and set `BREAKCHECK_DASHBOARD_URL` to your HTTPS
+dashboard origin. Slack authenticates with the private URL. It gets counts,
+up to five changes and an authenticated report link. Retries may duplicate
+messages. The default `json` format retains signed owner details and retries.
 
 ### Verify webhook signatures
 
@@ -297,6 +320,13 @@ unsigned header. Retry timestamps/signatures change; the JSON body stays the
 same. Timestamp checks limit replay age, while persisted deduplication prevents
 replays within the accepted window. Keep clocks synchronized and the secret
 private; anyone with it can produce valid events.
+
+## Report links
+
+Owners can open a comparison and select **Share report** to issue or revoke a
+read-only link. Anyone with the link sees that saved result and owner contacts.
+A new link invalidates the old one. The token stays in the URL fragment until
+the page submits it in a POST body. Existing databases need `097_share.sql`.
 
 ## Project sharing
 
@@ -882,3 +912,56 @@ Member lookup trade-off: adding a member is restricted to project owners, but
 existing users only; it does not queue invitations or send invitation emails.
 Only grant owner access to people permitted to perform these lookups. A future
 invitation flow would be needed to hide account existence consistently.
+
+## Import a published spec
+
+In Versions, supply a new version and a public HTTP or HTTPS URL. The API
+fetches on demand, validates every redirect and remembers the successful
+URL for the project. Prefer HTTPS and never include secrets. Existing
+databases need migrations 095 and 097 unless startup schema setup is enabled.
+
+## Monitoring
+
+Run `docker compose -f docker-compose.dev.yml --profile monitoring up -d`.
+Open Grafana on localhost port 3030 and select **BreakCheck API**. Prometheus
+runs on port 9090. Production disables the API's internal `/metrics` endpoint
+unless `METRICS_TOKEN` is configured. Send it as a Bearer token to scrape.
+Match the response's `X-Request-Id` with the JSON request log and the latest
+request ID comment for that route. Latency includes parsing and database time.
+
+### Kubernetes
+
+Use one release per namespace. The client uses the internal Service `server:3000`.
+Provision an external PostgreSQL 17 database and set `DATABASE_URL` and
+`JWT_SECRET` in your shell. The chart initializes an empty database on startup.
+
+```sh
+kubectl create secret generic breakcheck-secrets \
+  --from-literal=DATABASE_URL="$DATABASE_URL" --from-literal=JWT_SECRET="$JWT_SECRET"
+helm lint deploy/helm/breakcheck
+helm install demo deploy/helm/breakcheck --wait
+kubectl port-forward svc/client 8080:80
+```
+
+Open http://localhost:8080/api/health to verify the connection. Override
+`secret.name`, `secret.databaseKey` and `secret.jwtKey` to use an existing Secret.
+For an ingress controller, set `ingress.enabled=true`, `ingress.host` and
+`ingress.className`. Configure HTTPS at your ingress before public use.
+
+### Release images
+
+From the checkout of the matching version, set `POSTGRES_PASSWORD` and
+`JWT_SECRET` in your local ignored `.env` as described above. If a package is
+private, authenticate with `docker login ghcr.io` using a token with
+`read:packages`. Pull and start the versioned images with PostgreSQL.
+
+```sh
+export BREAKCHECK_VERSION=v2.0.0
+docker compose -f docker-compose.yml -f docker-compose.release.yml pull
+docker compose -f docker-compose.yml -f docker-compose.release.yml up --no-build -d --wait
+curl -fsS http://localhost:8080/api/health
+```
+
+Stable `vMAJOR.MINOR.PATCH` tags on commits from main run the Action self-test
+and Trivy scans. A critical finding blocks both image pushes. GitHub generates
+release notes after publication. See [CHANGELOG.md](CHANGELOG.md).

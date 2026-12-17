@@ -11,6 +11,7 @@ CREATE TABLE users (
 
 CREATE TABLE projects (
   baseline_spec_id INTEGER,
+  spec_url TEXT,
   id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   name TEXT NOT NULL,
@@ -50,6 +51,7 @@ CREATE TABLE comparisons (
   to_spec_id INTEGER,
   from_version TEXT NOT NULL,
   to_version TEXT NOT NULL,
+  share_hash TEXT,
   result JSONB NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (project_id, from_spec_id) REFERENCES specs(project_id, id) ON DELETE SET NULL (from_spec_id),

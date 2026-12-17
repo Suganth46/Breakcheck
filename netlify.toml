@@ -30,3 +30,8 @@
   from = "/*"
   to = "/index.html"
   status = 200
+
+[[headers]]
+  for = "/shared/*"
+  [headers.values]
+    X-Robots-Tag = "noindex"

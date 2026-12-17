@@ -1,3 +1,6 @@
+import { Rules } from "./Rules";
+import { Sandbox } from "./Sandbox";
+import { SharedReport } from "./SharedReport";
 import { useToast, Skeleton, ToastProvider } from "./Feedback";
 import { ThemeProvider, ThemePicker } from "./Theme";
 import React, { useState } from "react";
@@ -217,6 +220,7 @@ function AuthPage({ register = false, demo = false }) {
             <Link to={register || demo ? "/login" : "/register"}>
               {register || demo ? "Sign in" : "Create an account"}
             </Link>
+            {!register && !demo && <> · <Link to="/try">Try without signing up</Link></>}
             {samples && !register && !demo && <> · <Link to="/demo">Try the demo</Link></>}
           </p>
         </div>
@@ -286,6 +290,9 @@ export default function App() {
     <ThemeProvider>
       <ToastProvider>
         <Routes>
+          <Route path="/rules" element={<Rules />} />
+          <Route path="/try" element={<Sandbox />} />
+          <Route path="/shared/:id" element={<SharedReport />} />
           <Route path="/login" element={<AuthPage key="login" />} />
           {samples && <Route path="/demo" element={<AuthPage key="demo" demo />} />}
           <Route path="/register" element={<AuthPage key="register" register />} />

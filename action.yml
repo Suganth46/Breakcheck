@@ -8,8 +8,11 @@ inputs:
     description: Current OpenAPI JSON or YAML file
     required: true
   baseline:
-    description: Baseline file, Git revision, artifact, release asset or HTTPS source
-    required: true
+    description: Standalone baseline source, or optional saved spec ID for connected mode
+  api-url:
+    description: Optional HTTPS origin of a BreakCheck API
+  api-key:
+    description: Project secret for connected mode
   fail-on:
     description: Block breaking changes (breaking), warnings and breaking changes (warning), or neither (never)
     default: breaking
@@ -23,35 +26,14 @@ inputs:
 outputs:
   exit-code:
     description: CLI status (0 pass or skip, 1 policy failure, 2 input or check error)
-    value: ${{ steps.compare.outputs.exit-code }}
   breaking-count:
     description: Number of breaking changes
-    value: ${{ steps.compare.outputs.breaking-count }}
   warning-count:
     description: Number of warning-severity changes
-    value: ${{ steps.compare.outputs.warning-count }}
   safe-count:
     description: Number of safe changes
-    value: ${{ steps.compare.outputs.safe-count }}
   report-path:
     description: Path to the JSON report on this runner
-    value: ${{ steps.compare.outputs.report-path }}
 runs:
-  using: composite
-  steps:
-    - id: compare
-      shell: bash
-      env:
-        SPEC: ${{ inputs.spec }}
-        BASELINE: ${{ inputs.baseline }}
-        FAIL_ON: ${{ inputs.fail-on }}
-        ON_MISSING: ${{ inputs.on-missing-baseline }}
-        RUN_ID: ${{ inputs.run-id }}
-        GITHUB_TOKEN: ${{ inputs.github-token }}
-      run: |
-        args=(--format github --fail-on "$FAIL_ON" --on-missing-baseline "$ON_MISSING")
-        if [[ -n "$RUN_ID" ]]; then args+=(--run-id "$RUN_ID"); fi
-        status=0
-        node "$GITHUB_ACTION_PATH/dist/breakcheck.mjs" compare "${args[@]}" -- "$BASELINE" "$SPEC" || status=$?
-        echo "exit-code=$status" >> "$GITHUB_OUTPUT"
-        exit "$status"
+  using: node24
+  main: dist/breakcheck.mjs

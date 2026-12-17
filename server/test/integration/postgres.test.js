@@ -60,6 +60,15 @@ test('API and SQL work against PostgreSQL', { timeout: 60000 }, async t => {
       assert.equal((await pool.query('SELECT id FROM users')).rowCount, 0);
     });
 
+    await t.test('sandbox compares without authentication or storage', async () => {
+      const [from,to] = specs.map(s => JSON.stringify(s));
+      const {result} = await request('POST','/api/sandbox',null,{from,to});
+      assert.equal(result.summary.breaking,1);
+      assert.equal((await pool.query('SELECT id FROM specs')).rowCount,0);
+      await request('POST','/api/sandbox',null,{from,to:'bad'},400);
+      await request('POST','/api/sandbox',null,{from,to:'x'.repeat(2097152)},413);
+    });
+
     await t.test('register/login persist users and enforce unique email', async () => {
       for (const name of ['Alice', 'Bob', 'Carol', 'Dave']) {
         const email = `${name.toLowerCase()}@example.test`;
@@ -141,6 +150,19 @@ test('API and SQL work against PostgreSQL', { timeout: 60000 }, async t => {
         [project.id, from.id, otherSpec.id, '{}', 'v1', 'v1'],
       ), { code: '23503' });
       key = await request('POST', `${base}/keys`, alice.token, { label: 'Integration' }, 201);
+    });
+
+    await t.test('sharing is owner-controlled, report-specific and immediately revocable', async () => {
+      const path = `${base}/comparisons/${comparison.id}/share`;
+      await request('POST', path, bob.token, {}, 404);
+      const body = await request('POST', path, alice.token, {}, 201);
+      const url = '/api/shared/' + comparison.id;
+      const shared = await request('POST', url, null, body);
+      assert.equal(shared.comparison.project_id, undefined);
+      assert.deepEqual(shared.comparison.result, comparison.result);
+      await request('POST', url + '0', null, body, 404);
+      await request('DELETE', path, alice.token, undefined, 204);
+      await request('POST', url, null, body, 404);
     });
 
     await t.test('project summaries count independently and select the latest saved comparison', async () => {
@@ -336,6 +358,13 @@ test('API and SQL work against PostgreSQL', { timeout: 60000 }, async t => {
       assert.equal(keys[0].key_hash, undefined);
       assert.equal((await request('GET', `${base}/specs`, alice.token)).specs.length, 2);
       assert.equal((await request('GET', `${base}/comparisons`, alice.token)).comparisons.length, 1);
+      const saved = await request('POST', '/api/ci/check', key.key, { content: specs[1], save_report: true });
+      const history = await request('GET', `${base}/comparisons`, alice.token);
+      const entry = history.comparisons.find(row => row.id === saved.comparison_id);
+      assert.equal(entry.to_spec_id, null);
+      assert.deepEqual(entry.result, report.result);
+      assert.equal((await request('GET', `${base}/specs`, alice.token)).specs.length, 2);
+      await pool.query('DELETE FROM comparisons WHERE id = $1', [saved.comparison_id]);
       await request('DELETE', `${base}/keys`, alice.token, { key_id: key.id }, 204);
       await request('POST', '/api/ci/check', key.key, { content: specs[1] }, 401);
       assert.ok((await request('GET', `${base}/keys`, alice.token)).keys[0].revoked_at);

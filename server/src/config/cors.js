@@ -15,6 +15,7 @@ export function createCorsOptions(env = process.env) {
     origins.add(value);
   }
   return {
+    exposedHeaders: ['X-Request-Id'],
     origin: (origin, callback) => callback(null, origins.has(origin) ? origin : false),
   };
 }

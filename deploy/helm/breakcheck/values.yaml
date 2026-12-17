@@ -1,0 +1,21 @@
+images:
+  server: ghcr.io/suganth46/breakcheck-api:v2.0.0
+  client: ghcr.io/suganth46/breakcheck-client:v2.0.0
+secret:
+  name: breakcheck-secrets
+  databaseKey: DATABASE_URL
+  jwtKey: JWT_SECRET
+config:
+  BREAKCHECK_INIT_SCHEMA: "true"
+  TRUST_PROXY_HOPS: "1"
+ingress:
+  enabled: false
+  host: ""
+  className: ""
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: "1"
+    memory: 512Mi

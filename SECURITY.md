@@ -43,3 +43,7 @@ tokens out of spec files and inputs other than `github-token`. Pin the Action
 to a reviewed full commit SHA if you require a fixed version. The separate
 [hosted check](CI.md) sends the candidate spec to the configured API for
 client impact analysis.
+
+The Action compares files locally by default. Connected mode sends the candidate
+and project key to the configured HTTPS API origin. Only supply `api-key` and
+`api-url` together on trusted runs. Never expose secrets to a forked PR.

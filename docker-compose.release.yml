@@ -1,0 +1,5 @@
+services:
+  server:
+    image: ghcr.io/suganth46/breakcheck-api:${BREAKCHECK_VERSION:-v2.0.0}
+  client:
+    image: ghcr.io/suganth46/breakcheck-client:${BREAKCHECK_VERSION:-v2.0.0}

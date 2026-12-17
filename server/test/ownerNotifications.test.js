@@ -191,3 +191,17 @@ test('HTTP response completes while webhook delivery remains unresolved', async 
     await new Promise(resolve => server.close(resolve));
   }
 });
+
+test('Slack receives plain text changes and a dashboard link without HMAC', async () => {
+  const result = await notifyAffectedOwners({ ...comparison, result: { ...comparison.result,
+    summary: {breaking:3, safe:1} } }, {
+    ...settings, secret: null, webhookUrl:'https://hooks.example.test/slack',
+    dashboard:'https://example.test', format:'slack',
+    fetchImpl: async (_, {headers, body}) => {
+      assert.equal(headers['X-BreakCheck-Signature'], undefined);
+      assert.match(body, /3 breaking.*Response id.*report=12/);
+      return {ok:true};
+    },
+  });
+  assert.equal(result.status, 'sent');
+});

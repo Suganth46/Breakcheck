@@ -216,3 +216,19 @@ test('missing resources are distinct from inaccessible repositories, invalid run
   const failed = withNetwork(() => response({}, 500));
   await assert.rejects(compareFiles('url:https://example.org/spec', current, failed), /HTTP 500/);
 });
+
+test('waits for a newly uploaded artifact in this run to become visible', async t => {
+  const oldId = process.env.GITHUB_RUN_ID;
+  process.env.GITHUB_RUN_ID = '101';
+  t.after(() => {
+    if (oldId === undefined) delete process.env.GITHUB_RUN_ID;
+    else process.env.GITHUB_RUN_ID = oldId;
+  });
+  let attempts = 0;
+  const options = withNetwork(url => {
+    if (url.pathname.endsWith('/zip')) return response(archive);
+    return response({ artifacts: ++attempts === 1 ? [] : [{ name: 'spec', id: 8 }] });
+  });
+  await compareFiles('artifact:spec', current, { ...options, runId: '101' });
+  assert.equal(attempts, 2);
+});

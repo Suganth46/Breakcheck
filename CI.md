@@ -31,7 +31,7 @@ deliberately breaking test case.
 Use the [GitHub Action](README.md#github-action) in a consumer repository.
 [Action self-test](.github/workflows/action-self-test.yml) runs on pull
 requests and is called by the [release workflow](.github/workflows/release.yml)
-for stable v1 tags. It runs the committed bundle with Bash and Node.js 22
+for stable tags. It runs the committed JavaScript bundle on Node.js 24
 before installing any npm dependencies.
 
 | Case | Expected action result |
@@ -189,12 +189,18 @@ a skipped job does not enforce compatibility.
 
 ### Optional PR comment
 
-To update a single bot comment on hosted, same-repository PRs, set the
-repository variable `BREAKCHECK_PR_COMMENT` to `true` and allow the job's
-`pull-requests: write` permission. Only this mode passes the built-in token
-to the comment helper. Missing or denied comment access leaves the job
-summary, annotations and comparison exit code intact. Manual runs, forks
-and Dependabot PRs never request a comment.
+Set `BREAKCHECK_PR_COMMENT=true` in repository variables and allow
+`pull-requests: write` to update one bot comment on each push. Hosted checks
+can also set `BREAKCHECK_DASHBOARD_URL` to the HTTPS dashboard origin. This
+opts into saving the result with `save_report: true` and linking to it for
+signed-in project members. Candidate specs are never stored. Leave this
+unset to keep CI checks transient.
+
+For standalone and fork PRs, include `standalone-comment.yml`. This optional
+workflow runs the base branch's bundle under `pull_request_target`, reads only
+the proposed spec as data and uses the built-in token without project secrets.
+It never checks out the head, runs contributor scripts or consumes PR artifacts
+as code. The regular PR check enforces policy even if comments are disabled.
 
 ## Configure the consuming repository
 
@@ -309,6 +315,6 @@ a field with no registered usage: the check must fail and show that unmatched
 breaking change. Local script tests cannot verify GitHub branch
 rule enforcement; this must be checked in the configured repository.
 
-Candidate specs must use OpenAPI `3.0.x` or `3.1.x` (numeric patch version).
-Swagger 2.0, other versions, and prerelease suffixes are rejected locally before
+Candidate specs must use Swagger 2.0 or OpenAPI `3.0.x` or `3.1.x` (numeric patch version).
+Other versions and prerelease suffixes are rejected locally before
 an HTTP request. The server and CI script use the same validator.

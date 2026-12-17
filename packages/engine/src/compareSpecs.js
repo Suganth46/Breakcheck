@@ -1,3 +1,5 @@
+import { compareSecurity } from './security.js';
+import { compareLimits } from './constraints.js';
 import { compareEnums } from './enumValues.js';
 import { parseOpenApi } from './parseOpenApi.js';
 import { describeSchema, schemaExpression, typeNames } from './schemaView.js';
@@ -27,13 +29,19 @@ export function compareParsedSpecs(before, after) {
   const afterViews = new Map();
 
   function report(type, severity, context, field, message, details = {}) {
-    // Only enum rules apply to response headers.
-    if (context.location === 'response' && context.headerName && !type.startsWith('enum_')) return;
+    if (context.location === 'response' && context.headerName && !type.startsWith('enum_') && !['constraint_changed', 'deprecated'].includes(type)) return;
     changes.push({
       type, severity, ...context, field,
       message: `${context.method} ${context.path} ${context.schemaBranch ? `schema branch ${context.schemaBranch} ` : ''}${message}`,
       ...details,
     });
+  }
+
+  function deprecation(before, after, context, field, label) {
+    if (!before?.deprecated && after?.deprecated) {
+      report('deprecated', 'warning', context, field, label + ' is now deprecated');
+    }
+    return before?.deprecated && !after ? ' (previously deprecated)' : '';
   }
 
   function compareSchemas(from, to, context, rootField = '') {
@@ -54,12 +62,13 @@ export function compareParsedSpecs(before, after) {
       if (!previous && !next) continue;
       const field = task.field || '$';
 
+      const note = deprecation(previous, next, details, field, details.location + ' field ' + field);
       if (!previous || !next) {
         const added = Boolean(next);
         const breaking = details.location === 'response' ? !added : added && task.toRequired;
         const noun = task.root ? 'schema' : 'field';
         report(`${noun}_${added ? 'added' : 'removed'}`, breaking ? 'breaking' : 'safe', details,
-          field, `${details.location} ${noun} ${field} was ${added ? 'added' : 'removed'}`);
+          field, `${details.location} ${noun} ${field} was ${added ? 'added' : 'removed'}${note}`);
         // An entirely new optional object does not require existing clients to
         // provide its children. Report the containing field once.
         if (!task.root) continue;
@@ -81,6 +90,7 @@ export function compareParsedSpecs(before, after) {
       // each usage while recursive schemas cannot loop forever.
       const pair = JSON.stringify([previous?.identity ?? null, next?.identity ?? null]);
       if (active.has(pair)) continue;
+      if (previous && next) compareLimits(previous.limits, next.limits, details, field, report);
       if (previous && next) compareEnums(previous.enum, next.enum, details, field, report);
       active.add(pair);
       stack.push({ exit: pair });
@@ -153,12 +163,13 @@ export function compareParsedSpecs(before, after) {
       const parameter = newParameter ?? oldParameter;
       const details = { ...context, location: 'request', parameterIn: parameter.in };
       if (parameter.in === 'header') details.headerName = parameter.name;
+      const note = deprecation(oldParameter, newParameter, details, parameter.name, parameter.in + ' parameter ' + parameter.name);
       if (!oldParameter || !newParameter) {
         const added = Boolean(newParameter);
         const breaking = added && parameter.required;
         report(added ? 'parameter_added' : 'parameter_removed', breaking ? 'breaking' : 'safe',
           details, parameter.name,
-          `${parameter.in} parameter ${parameter.name} was ${added ? 'added' : 'removed'}${breaking ? ' and is required' : ''}`);
+          `${parameter.in} parameter ${parameter.name} was ${added ? 'added' : 'removed'}${breaking ? ' and is required' : ''}${note}`);
         continue;
       }
       if (oldParameter.required !== newParameter.required) {
@@ -231,12 +242,14 @@ export function compareParsedSpecs(before, after) {
     const to = next.get(key);
     const endpoint = to ?? from;
     const context = { method: endpoint.method, path: endpoint.path };
+    const note = deprecation(from, to, context, null, 'endpoint');
     if (!from || !to) {
       const added = Boolean(to);
       report(added ? 'endpoint_added' : 'endpoint_removed', added ? 'safe' : 'breaking', context,
-        null, `endpoint was ${added ? 'added' : 'removed'}`);
+        null, `endpoint was ${added ? 'added' : 'removed'}${note}`);
       continue;
     }
+    compareSecurity(from.security, to.security, context, report);
     compareParameters(from.parameters, to.parameters, context);
     compareBody(from.requestBody, to.requestBody, context);
     compareResponses(from.responses, to.responses, context);
