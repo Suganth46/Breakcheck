@@ -14,6 +14,8 @@ export const rules = {
   parameter_removed: ["Query limit", "Absent", "Safe", "The parameter is no longer required. Check server handling of extra inputs."],
   request_body_added: ["No body", "Required body", "Breaking", "Old requests send no body. Optional bodies are safe."],
   request_body_removed: ["Required body", "No body", "Safe", "Callers can omit the body."],
+  output_optional: ["Required response id", "Optional id", "Breaking", "Readers can now receive a record without id."],
+  output_required: ["Optional response id", "Required id", "Safe", "The API now guarantees this existing field."],
   input_required: ["Optional email", "Required email", "Breaking", "Requests without email may fail."],
   input_optional: ["Required email", "Optional email", "Safe", "Old requests remain valid."],
   type_changed: ["Integer id", "String id", "Breaking", "Callers may parse the wrong type. Changes to nullability also count."],

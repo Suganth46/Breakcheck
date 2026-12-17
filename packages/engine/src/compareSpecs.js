@@ -80,6 +80,10 @@ export function compareParsedSpecs(before, after) {
             `${details.location} field ${field} changed type from ${previousTypes.join(' | ')} to ${nextTypes.join(' | ')}`,
             { before: previousTypes, after: nextTypes });
         }
+        if (details.location === 'response' && task.fromRequired !== task.toRequired && !task.root) {
+          report(task.toRequired ? 'output_required' : 'output_optional', task.toRequired ? 'safe' : 'breaking',
+            details, field, `response field ${field} is now ${task.toRequired ? 'required' : 'optional'}`);
+        }
         if (details.location === 'request' && task.fromRequired !== task.toRequired && !task.root) {
           report(task.toRequired ? 'input_required' : 'input_optional', task.toRequired ? 'breaking' : 'safe',
             details, field, `request field ${field} is now ${task.toRequired ? 'required' : 'optional'}`);
