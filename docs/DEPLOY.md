@@ -183,15 +183,37 @@ deletion. Set a reminder for day 25. Record the actual expiry shown by Render.
 
 ## Tag the verified release
 
-After the live smoke test, visitor login, **Tests and Docker builds** and
-**API compatibility** all pass for the intended revision, confirm `origin/main`
-still points to that revision. From an up-to-date checkout run
+Keep `v1.0.0` on the original dashboard release. It predates the Action.
+For the first Action release use `v1.0.1`. Choose a new stable v1 version
+for each subsequent release. Never reuse a version tag.
+
+After **Tests and Docker builds**, **API compatibility** and the Action
+self-test pass, check that the commit you intend to release is on main.
+For a dashboard release, also verify the live smoke test and visitor login.
 
 ```sh
 git fetch origin main --tags
 git log -1 --oneline origin/main
-git tag -a v1.0.0 origin/main -m "BreakCheck 1.0.0"
-git push origin refs/tags/v1.0.0
+git tag -a v1.0.1 origin/main -m "BreakCheck OpenAPI Compatibility v1.0.1"
+git push origin refs/tags/v1.0.1
 ```
 
-Keep an existing published tag intact.
+The [release workflow](../.github/workflows/release.yml) rebuilds the
+committed bundle and checks for drift. It calls the Action self-test, creates
+a GitHub release and advances `v1` to the tested commit. Only the final job
+has write access. A failed check leaves `v1` unchanged. Rerun a failed job
+for a transient error. For a code fix, merge the change and use a new version.
+
+### Publish the Marketplace listing
+
+GitHub releases and Marketplace listings are separate. The account owner
+needs 2FA and must accept the GitHub Marketplace Developer Agreement.
+Open [Releases](https://github.com/Suganth46/Breakcheck/releases) and edit
+the new version. Select **Publish this Action to the GitHub Marketplace**,
+check that the name and metadata pass validation, choose **Continuous
+integration** and save. Follow [GitHub’s publishing instructions](https://docs.github.com/en/actions/how-tos/create-and-publish-actions/publish-in-github-marketplace)
+if the option is unavailable.
+
+Verify the public listing, then run the [README workflow](../README.md#github-action)
+in another repository with `uses: Suganth46/Breakcheck@v1`. An unchanged
+spec passes. Removing a response field fails with exit code 1.

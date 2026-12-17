@@ -5,7 +5,99 @@ OpenAPI changes to the fields each client uses. Rename `id` to `userId` and the
 dashboard shows which app still reads `id` and who owns it. GitHub Actions can
 flag the pull request before it merges.
 
-[Live dashboard](https://breakcheck.netlify.app) · [Quick start](#quick-start) · [Deployment guide](docs/DEPLOY.md) · [2-minute demo](docs/DEMO.md) · [Full report](docs/screenshots/rename-impact.png)
+[GitHub Action](#github-action) · [Live dashboard](https://breakcheck.netlify.app) · [Quick start](#quick-start) · [Deployment guide](docs/DEPLOY.md) · [2-minute demo](docs/DEMO.md) · [Full report](docs/screenshots/rename-impact.png)
+
+## GitHub Action
+
+Check an OpenAPI 3.0 or 3.1 spec on each pull request. The Action runs on
+your runner with Bash and Node.js 22.12+ and includes its dependencies.
+No npm install, BreakCheck account or API key is needed.
+
+### Compare with the pull request base
+
+Save this as `.github/workflows/openapi.yml` and change both paths to match
+your file. Fetch the history so Git can read the base commit.
+
+```yaml
+name: OpenAPI compatibility
+on: pull_request
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+      - uses: Suganth46/Breakcheck@v1
+        id: check
+        with:
+          baseline: git:${{ github.event.pull_request.base.sha }}:api/openapi.yaml
+          spec: api/openapi.yaml
+```
+
+### Compare with a file or an artifact
+
+For a **checked-in file**, replace the last step with this one. Both files
+come from the checkout. Use the Git example above to keep a pull request
+from changing its own baseline.
+
+```yaml
+- uses: Suganth46/Breakcheck@v1
+  id: check
+  with:
+    baseline: api/released.yaml
+    spec: api/openapi.yaml
+```
+
+For a **workflow artifact**, [upload a spec on the default branch](CI.md#upload-a-spec-on-push-to-main).
+Keep `contents: read` and add `actions: read` under `permissions`. Replace the last step with
+
+```yaml
+- uses: Suganth46/Breakcheck@v1
+  id: check
+  with:
+    baseline: artifact:openapi
+    spec: api/openapi.yaml
+    github-token: ${{ github.token }}
+```
+
+### Inputs
+
+| Name | Use |
+| --- | --- |
+| `spec` | Required. Current JSON or YAML file in the workspace. Each spec can be up to 2 MB. |
+| `baseline` | Required. File path, `git:ref:path`, `artifact:name`, `release:asset` or `url:https://…`. |
+| `fail-on` | `breaking` (default), `warning` to block warnings too, or `never` for reports only. Input errors always fail. |
+| `on-missing-baseline` | `fail` (default) or `notice` to skip a missing baseline on a first run. |
+| `run-id` | Optional artifact run ID. Defaults to the latest matching successful non-PR run on the default branch. |
+| `github-token` | Pass `${{ github.token }}` for artifacts (`actions: read`) or private release assets (`contents: read`). |
+
+Checkout needs `contents: read`. Local files, Git history and public URLs
+need no token for the comparison. No write permissions are required.
+See [baseline sources](CI.md#baseline-sources) and [data handling](SECURITY.md#github-action-data-handling).
+
+### Outputs
+
+Read the results with expressions such as `${{ steps.check.outputs.warning-count }}`.
+Use `if: always()` on a reporting step that should also run after a policy failure.
+
+| Name | Value |
+| --- | --- |
+| `exit-code` | `0` for pass or skip, `1` for a policy failure, `2` for an input or check error. |
+| `breaking-count`, `warning-count`, `safe-count` | Number of changes in each severity. Empty for skips and errors. |
+| `report-path` | Runner-local JSON file with changes and counts, or a skip notice. Empty on error. |
+
+The job summary and annotations highlight changes. The [dashboard](#quick-start)
+can also match changes to registered client apps.
+
+## Live demo
 
 **[Try the live demo](https://breakcheck.netlify.app/demo)**. Save your generated
 login privately and choose **Sign in as demo**. Your copy opens the saved

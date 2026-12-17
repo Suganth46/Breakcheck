@@ -1,0 +1,68 @@
+name: Release action
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  verify:
+    if: github.event.created && startsWith(github.ref_name, 'v1.')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require a stable v1 release tag
+        run: '[[ "$GITHUB_REF_NAME" =~ ^v1\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts
+      - name: Rebuild and verify the committed action
+        run: |
+          npm run build:action
+          git diff --exit-code --stat HEAD -- dist/
+          test -z "$(git status --porcelain --untracked-files=all -- dist/)"
+
+  self-test:
+    needs: verify
+    uses: ./.github/workflows/action-self-test.yml
+
+  publish:
+    needs: self-test
+    concurrency: publish-action-v1
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Release the verified commit and advance v1
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="$GITHUB_REF_NAME"
+          test "$(git rev-parse "refs/tags/$tag^{commit}")" = "$(git rev-parse HEAD)"
+          git merge-base --is-ancestor HEAD origin/main
+
+          # Never roll back v1 on a rerun or replace a concurrent update.
+          previous=$(git rev-parse --verify --quiet refs/tags/v1 || true)
+          if [[ -n "$previous" ]]; then
+            git merge-base --is-ancestor "$previous" HEAD
+          fi
+          latest=$(git tag --list 'v1.*' | grep -E '^v1\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
+          test "$latest" = "$tag"
+
+          if gh release view "$tag" --json isDraft,isPrerelease > "$RUNNER_TEMP/release.json"; then
+            jq -e '(.isDraft or .isPrerelease) | not' "$RUNNER_TEMP/release.json"
+          else
+            gh release create "$tag" --verify-tag --title "BreakCheck $tag" --generate-notes
+          fi
+          git push --force-with-lease="refs/tags/v1:$previous" origin HEAD:refs/tags/v1
