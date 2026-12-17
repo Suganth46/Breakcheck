@@ -69,6 +69,8 @@ jobs:
         run: npm run test:integration --workspace server
 
       - name: Test CI script and demo specs
+        env:
+          TESTED_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
         run: node --test scripts/*.test.mjs
 
       - name: Install client dependencies

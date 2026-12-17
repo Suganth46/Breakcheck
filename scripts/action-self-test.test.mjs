@@ -223,7 +223,7 @@ test('consumer PR cannot remove a match by changing its usage file', async t => 
   git('init', '-q');
   await cp(join(root,'samples'), join(cwd,'samples'), {recursive:true});
   const usage = join(cwd, 'samples/usage.yaml');
-  const revision = process.env.GITHUB_SHA || 'b'.repeat(40);
+  const revision = process.env.TESTED_COMMIT || process.env.GITHUB_SHA || 'b'.repeat(40);
   const sample = spawnSync(process.execPath, ['samples/consumer.mjs'], {
     cwd:root, encoding:'utf8', env:{ GITHUB_SHA:revision, GITHUB_REPOSITORY:process.env.GITHUB_REPOSITORY || 'example/mobile' },
   });
