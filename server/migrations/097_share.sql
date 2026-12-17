@@ -1,0 +1,1 @@
+ALTER TABLE comparisons ADD COLUMN IF NOT EXISTS share_hash TEXT;

@@ -304,6 +304,13 @@ same. Timestamp checks limit replay age, while persisted deduplication prevents
 replays within the accepted window. Keep clocks synchronized and the secret
 private; anyone with it can produce valid events.
 
+## Report links
+
+Owners can open a comparison and select **Share report** to issue or revoke a
+read-only link. Anyone with the link sees that saved result and owner contacts.
+A new link invalidates the old one. The token stays in the URL fragment until
+the page submits it in a POST body. Existing databases need `097_share.sql`.
+
 ## Project sharing
 
 The project creator is its owner. An owner can add existing BreakCheck accounts

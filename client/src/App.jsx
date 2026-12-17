@@ -1,3 +1,4 @@
+import { SharedReport } from "./SharedReport";
 import { useToast, Skeleton, ToastProvider } from "./Feedback";
 import { ThemeProvider, ThemePicker } from "./Theme";
 import React, { useState } from "react";
@@ -286,6 +287,7 @@ export default function App() {
     <ThemeProvider>
       <ToastProvider>
         <Routes>
+          <Route path="/shared/:id" element={<SharedReport />} />
           <Route path="/login" element={<AuthPage key="login" />} />
           {samples && <Route path="/demo" element={<AuthPage key="demo" demo />} />}
           <Route path="/register" element={<AuthPage key="register" register />} />

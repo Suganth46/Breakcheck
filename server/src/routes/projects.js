@@ -1,3 +1,4 @@
+import { changeShare } from '../controllers/share.js';
 import { getKeys, issueKey, revokeKey } from '../controllers/apiKeys.js';
 import { Router } from 'express';
 import { updateProject, deleteProject, updateBaseline, createProject, listProjects } from '../controllers/projects.js';
@@ -11,6 +12,9 @@ import { projectMembersRouter } from './projectMembers.js';
 
 export const projectsRouter = Router();
 projectsRouter.use(authenticate);
+projectsRouter.route('/:id/comparisons/:report/share')
+  .post(requireProjectAccess, requireProjectRole('owner'), changeShare)
+  .delete(requireProjectAccess, requireProjectRole('owner'), changeShare);
 projectsRouter.post('/', validateBody({ properties: { name: 'string' }, required: ['name'] }), createProject);
 projectsRouter.get('/', listProjects);
 projectsRouter.post('/:id/specs', requireProjectAccess, requireProjectRole('editor'),

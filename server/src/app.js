@@ -1,3 +1,4 @@
+import { readShare } from './controllers/share.js';
 import { ciRouter } from './routes/ci.js';
 import express from 'express';
 import cors from 'cors';
@@ -20,6 +21,7 @@ app.use(helmet());
 app.use(cors(corsOptions));
 app.use(express.json({ limit: '2mb' }));
 app.use(healthRouter);
+app.post('/api/shared/:report', readShare);
 app.use('/api/auth', authRouter);
 app.use('/api/projects', projectsRouter);
 app.use('/api/ci', ciRouter);

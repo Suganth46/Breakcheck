@@ -143,6 +143,19 @@ test('API and SQL work against PostgreSQL', { timeout: 60000 }, async t => {
       key = await request('POST', `${base}/keys`, alice.token, { label: 'Integration' }, 201);
     });
 
+    await t.test('sharing is owner-controlled, report-specific and immediately revocable', async () => {
+      const path = `${base}/comparisons/${comparison.id}/share`;
+      await request('POST', path, bob.token, {}, 404);
+      const body = await request('POST', path, alice.token, {}, 201);
+      const url = '/api/shared/' + comparison.id;
+      const shared = await request('POST', url, null, body);
+      assert.equal(shared.comparison.project_id, undefined);
+      assert.deepEqual(shared.comparison.result, comparison.result);
+      await request('POST', url + '0', null, body, 404);
+      await request('DELETE', path, alice.token, undefined, 204);
+      await request('POST', url, null, body, 404);
+    });
+
     await t.test('project summaries count independently and select the latest saved comparison', async () => {
       const summary = async () => (await request('GET', '/api/projects', alice.token)).projects[0];
       const first = await summary();

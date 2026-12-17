@@ -479,9 +479,30 @@ export function Comparisons({ project, token, specRevision, role = project.role 
         </p>
       )}
       {busy && <Skeleton report>Running comparison…</Skeleton>}
+      {report && role === "owner" && <ShareControls key={report.id} id={report.id} path={path} token={token} />}
       {report && (
         <ComparisonReport key={report.id} comparison={report} versionName={versionName} />
       )}
     </section>
   );
+}
+
+function ShareControls({ path, token, id }) {
+  const [link, setLink] = useState("");
+  const [message, setMessage] = useState("");
+  async function update(method) {
+    try {
+      const data = await apiRequest(`${path}/comparisons/${id}/share`, { method, token });
+      setLink(data ? `${location.origin}/shared/${id}#${data.token}` : "");
+      setMessage(data ? "Copy the new link below. Previous links have expired." : "Link revoked.");
+    } catch (error) { setMessage(error.message); }
+  }
+  return <details className="panel">
+    <summary>Share report</summary>
+    <p>Anyone with this link can read this comparison, including owner contact details.</p>
+    <button className="secondary" onClick={() => update("POST")}>Create new link</button>{" "}
+    <button className="secondary" onClick={() => update("DELETE")}>Revoke link</button>
+    <p role="status">{message}</p>
+    {link && <input aria-label="Share link" readOnly value={link} onFocus={e => e.target.select()} />}
+  </details>;
 }
