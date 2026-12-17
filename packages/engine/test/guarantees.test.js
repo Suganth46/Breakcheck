@@ -64,3 +64,10 @@ for (const openapi of ['3.0.3', '3.1.0']) {
     assert.deepEqual(compare(b,a,'id').map(c => c.severity), ['breaking','safe']);
   });
 }
+
+test('Swagger 2.0 header types are declared directly on the header', () => {
+  const legacy = type => ({ swagger:'2.0', paths:spec({ headers:{ 'X-Total':{ type } } }).paths });
+  const [change] = compare(legacy('integer'), legacy('string'), 'header:x-total');
+  assert.equal(change.severity, 'breaking');
+  assert.equal(change.affected_clients.length, 1);
+});

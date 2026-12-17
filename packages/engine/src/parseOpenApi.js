@@ -111,7 +111,7 @@ export function parseOpenApi(document) {
       const header = resolveObject(value, 'Header');
       return {
         name: name.toLowerCase(),
-        schema: Object.hasOwn(header, 'schema') ? schemaId(header.schema) : null,
+        schema: swagger ? schemaId(header) : Object.hasOwn(header, 'schema') ? schemaId(header.schema) : null,
         content: mediaTypes(header.content),
       };
     });
