@@ -157,7 +157,7 @@ export function ComparisonReport({ comparison, versionName }) {
             {affectedApps.map((client) => (
               <li key={client.id}>
                 <strong>{client.name}</strong>
-                <span>{client.owner_name} · {client.owner_contact}</span>
+                <span>{client.owner_name}{client.owner_contact && " · " + client.owner_contact}</span>
               </li>
             ))}
           </ul>
@@ -263,7 +263,7 @@ export function ComparisonReport({ comparison, versionName }) {
                                   <li key={client.id}>
                                     <strong>{client.name}</strong>
                                     <span>
-                                      {client.owner_name} · {client.owner_contact}
+                                      {client.owner_name}{client.owner_contact && " · " + client.owner_contact}
                                     </span>
                                     <p>{client.reason}</p>
                                     <details>

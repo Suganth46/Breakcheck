@@ -20,3 +20,7 @@ function reader(name, field, version) {
 export const versions = JSON.stringify({ version: 1, clients: [
   reader("Mobile", "id", "1"), reader("Mobile", "userId", "2"), reader("Admin", "name"),
 ] }, null, 2);
+
+export const sampleUsage = JSON.stringify({ version: 1, clients: [
+  reader("Mobile", "id"), reader("Admin", "name"),
+] });

@@ -119,7 +119,15 @@ can also match changes to registered client apps.
 
 ## Live demo
 
-[Try without signing up](https://breakcheck.netlify.app/try). Select **Load sample** for an instant comparison.
+[Try without signing up](https://breakcheck.netlify.app/try). Select **Load sample**
+to see why Mobile loses `id` while Admin still reads `name`. Choose **Serve both
+fields** to compare the transition. [Preview a migration](https://breakcheck.netlify.app/rollout)
+to model retiring Mobile 1 without changing real registrations.
+
+<picture>
+  <source media="(max-width: 640px)" srcset="docs/screenshots/sandbox-390.png">
+  <img src="docs/screenshots/sandbox-1280.png" alt="Mobile loses id in a direct replacement. Admin still receives name. Serve both fields to try a staged rollout.">
+</picture>
 
 **[Try the live demo](https://breakcheck.netlify.app/demo)**. Save your generated
 login privately and choose **Sign in as demo**. Your copy opens the saved
@@ -159,8 +167,9 @@ npx --offline breakcheck compare samples/users-v1.json samples/users-v2.json --f
 The example exits with **1**. Removing `id` from the response is breaking and
 adding `userId` is safe. Comparing v1 with itself exits with **0**.
 The CLI accepts Swagger 2.0 and OpenAPI 3.0.x and 3.1.x in JSON or YAML, up to 2 MB per file.
-It uses the same comparison rules as the dashboard. App impact requires a
-connected project with registered field usage.
+It uses the same comparison rules as the dashboard. For offline impact,
+supply a [reviewed client file](docs/USAGE.md) with `--usage samples/usage.yaml`.
+The hosted check uses a project's registered clients.
 
 The baseline can also come from [Git, a workflow artifact, a release asset
 or a public HTTPS URL](CI.md#baseline-sources). Missing baselines fail by

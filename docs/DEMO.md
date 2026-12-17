@@ -1,4 +1,23 @@
-# BreakCheck: two-minute demo
+# BreakCheck demo
+
+## One minute without signing in
+
+Open [the public sandbox](https://breakcheck.netlify.app/try) and let the API
+wake up before presenting. Use the two fictional apps in the example.
+
+| Time | Show and say |
+| --- | --- |
+| 0–10 s | “The Users API is replacing id with userId. Which app needs a change?” |
+| 10–25 s | Select **Load sample**. Point out the breaking removal and safe addition. |
+| 25–40 s | Trace Mobile to its team in the impact map. Admin only reads name. |
+| 40–55 s | Choose **Serve both fields**. Mobile can keep reading id during the transition. |
+| 55–60 s | Copy the GitHub step for a spec-only check. Show the [client usage file](USAGE.md) for client-aware checks. |
+
+For a longer demo, open **Preview a migration**. Confirm the rename, then
+retire Mobile 1 in the simulation. The contract still breaks even when the
+known blocker is gone. Explain the unknown coverage before proposing removal.
+Use the saved dashboard walkthrough below to see real project controls.
+
 
 ## Hosted walkthrough
 
