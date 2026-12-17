@@ -8,6 +8,9 @@ permissions:
   contents: read
   actions: read
 
+concurrency:
+  group: release-${{ github.ref }}
+
 jobs:
   verify:
     if: github.event.created && contains(github.ref_name, '.')
@@ -56,6 +59,8 @@ jobs:
       - name: Release the verified commit and advance v1 for patch releases
         env:
           GH_TOKEN: ${{ github.token }}
+          API: ${{ needs.images.outputs.api }}
+          CLIENT: ${{ needs.images.outputs.client }}
         run: |
           tag="$GITHUB_REF_NAME"
           test "$(git rev-parse "refs/tags/$tag^{commit}")" = "$(git rev-parse HEAD)"
@@ -74,7 +79,9 @@ jobs:
           if gh release view "$tag" --json isDraft,isPrerelease > "$RUNNER_TEMP/release.json"; then
             jq -e '(.isDraft or .isPrerelease) | not' "$RUNNER_TEMP/release.json"
           else
-            gh release create "$tag" --verify-tag --title "BreakCheck $tag" --generate-notes
+            test -n "$API" && test -n "$CLIENT" || exit 1
+            printf '### Verified images\n\n```sh\ndocker pull %s\ndocker pull %s\n```\n' "$API" "$CLIENT" > "$RUNNER_TEMP/images.md"
+            gh release create "$tag" --verify-tag --title "BreakCheck $tag" --generate-notes --notes-file "$RUNNER_TEMP/images.md"
           fi
           if [[ "$tag" == v1.* ]]; then
             git push --force-with-lease="refs/tags/v1:$previous" origin HEAD:refs/tags/v1
