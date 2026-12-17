@@ -404,3 +404,40 @@ test("queued notifications show background delivery rather than claiming success
   assert.match(text(), /queued for background delivery/);
   assert.doesNotMatch(text(), /webhook accepted updates/);
 });
+
+test("warning filter shows only warnings, their matched apps and their owners", async () => {
+  const report = structuredClone(comparison);
+  const [breaking] = report.result.changes;
+  const app = { ...breaking.affected_clients[0], id: 5, name: "Exports", owner_name: "Sam", reason: "Response 202 was added" };
+  report.result.changes.push({
+    severity: "warning", method: "POST", path: "/exports",
+    message: "Response 202 was added", affected_clients: [app],
+  });
+  report.result.summary = { total: 3, breaking: 1, warning: 1, safe: 1 };
+  report.result.impact.affected_clients = 2;
+  await act(async () => {
+    root = create(React.createElement(ComparisonReport, { comparison: report, versionName: String }));
+  });
+  const filter = root.root.findByProps({ "aria-label": "Show warning changes" });
+  assert.equal(filter.children.join(""), "Warning (1)");
+  assert.deepEqual(root.root.findByProps({ className: "warning-count" }).findByType("dd").children, ["1"]);
+  assert.match(text(), /Exports/);
+  await act(async () => filter.props.onClick());
+  assert.equal(filter.props["aria-pressed"], true);
+  assert.equal(root.root.findByProps({ className: "change-badge warning" }).children[0], "Warning");
+  assert.match(text(), /Response 202 was added/);
+  assert.doesNotMatch(text(), /Endpoint was added|Response id was removed/);
+  const map = root.root.findByProps({ className: "impact-graph" });
+  assert.equal(map.findAllByProps({ className: "impact-path" }).length, 1);
+  assert.equal(map.findByProps({ className: "impact-node owner-node" }).findByType("strong").children[0], "Sam");
+});
+
+test("older comparisons display zero warnings without changing their counts", async () => {
+  await act(async () => {
+    root = create(React.createElement(ComparisonReport, { comparison, versionName: String }));
+  });
+  const filter = root.root.findByProps({ "aria-label": "Show warning changes" });
+  assert.equal(filter.children.join(""), "Warning (0)");
+  await act(async () => filter.props.onClick());
+  assert.match(text(), /No warnings\./);
+});

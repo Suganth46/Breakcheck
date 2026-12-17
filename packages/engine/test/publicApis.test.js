@@ -17,7 +17,7 @@ function compare(...files) {
 
 for (const file of readdirSync(directory).filter(name => name.endsWith('.json'))) {
   test(`${file} resolves its references and compares cleanly against itself`, () => {
-    assert.deepEqual(compare(file), { changes: [], summary: { total: 0, breaking: 0, safe: 0 } });
+    assert.deepEqual(compare(file), { changes: [], summary: { total: 0, breaking: 0, warning: 0, safe: 0 } });
   });
 }
 

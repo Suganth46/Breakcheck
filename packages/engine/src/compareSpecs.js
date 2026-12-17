@@ -184,14 +184,19 @@ export function compareParsedSpecs(before, after) {
   function compareResponses(from, to, context) {
     const previous = indexBy(from, response => response.status);
     const next = indexBy(to, response => response.status);
+    // Clients may handle only the success codes they already know.
+    const hasSuccess = from.some(response => /^2\d\d$/.test(response.status));
     for (const status of keys(previous, next)) {
       const oldResponse = previous.get(status);
       const newResponse = next.get(status);
       const details = { ...context, location: 'response', status };
       if (!oldResponse || !newResponse) {
         const added = Boolean(newResponse);
-        report(added ? 'response_added' : 'response_removed', added ? 'safe' : 'breaking', details,
-          '$', `response ${status} was ${added ? 'added' : 'removed'}`);
+        const extraSuccess = added && hasSuccess && !previous.has('2XX') && /^2(\d\d|XX)$/.test(status);
+        const severity = extraSuccess ? 'warning' : added ? 'safe' : 'breaking';
+        const reason = extraSuccess ? '. Check that clients handle this success status' : '';
+        report(added ? 'response_added' : 'response_removed', severity, details,
+          '$', `response ${status} was ${added ? 'added' : 'removed'}${reason}`);
         continue;
       }
       compareContent(oldResponse.content, newResponse.content, details);
@@ -217,6 +222,7 @@ export function compareParsedSpecs(before, after) {
     compareResponses(from.responses, to.responses, context);
   }
 
-  const breaking = changes.filter(change => change.severity === 'breaking').length;
-  return { changes, summary: { total: changes.length, breaking, safe: changes.length - breaking } };
+  const summary = { total: changes.length, breaking: 0, warning: 0, safe: 0 };
+  for (const change of changes) summary[change.severity]++;
+  return { changes, summary };
 }

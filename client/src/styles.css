@@ -601,7 +601,7 @@ select {
 }
 .report-summary {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 20px;
 }
 .report-summary dd {
@@ -664,6 +664,15 @@ select {
 .change-badge.breaking {
   color: var(--danger);
   background: var(--danger-soft);
+}
+.warning-count {
+  color: var(--warning);
+  font-weight: 600;
+}
+.change-badge.warning,
+.change-node.warning {
+  color: var(--warning);
+  background: var(--warning-soft);
 }
 .change-badge.safe {
   color: var(--success);
@@ -731,6 +740,9 @@ select {
   color: var(--muted);
   font-size: 13px;
 }
+.change-node.warning {
+  border-color: var(--warning);
+}
 .change-node.breaking {
   background: var(--danger-soft);
   border-color: var(--danger-line);
@@ -789,7 +801,7 @@ summary {
 }
 @media (max-width: 560px) {
   .report-summary {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .impact-path {
     grid-template-columns: minmax(0, 1fr);

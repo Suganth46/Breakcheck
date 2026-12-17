@@ -3,11 +3,11 @@ import { appendFile, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { annotations, renderSummary } from '../src/github.mjs';
+import { annotations, failsPolicy, renderSummary } from '../src/github.mjs';
 import { MissingBaseline } from '../src/download.js';
 import { compareFiles, formatMarkdown } from '../src/compare.js';
 
-const usage = 'Usage: breakcheck compare <baseline> <current> [--fail-on breaking|never] [--format json|markdown|github] [--run-id ID] [--on-missing-baseline fail|notice]';
+const usage = 'Usage: breakcheck compare <baseline> <current> [--fail-on breaking|warning|never] [--format json|markdown|github] [--run-id ID] [--on-missing-baseline fail|notice]';
 
 function parseCommand(args) {
   const { positionals, values } = parseArgs({
@@ -25,7 +25,7 @@ function parseCommand(args) {
     throw new Error(usage);
   }
   const failOn = values['fail-on'];
-  if (!['breaking', 'never'].includes(failOn)) throw new Error('fail-on must be breaking or never.');
+  if (!['breaking', 'warning', 'never'].includes(failOn)) throw new Error('fail-on must be breaking, warning or never.');
   if (!['json', 'markdown', 'github'].includes(values.format)) throw new Error('format must be json, markdown or github.');
   if (!['notice', 'fail'].includes(values['on-missing-baseline'])) {
     throw new Error('on-missing-baseline must be notice or fail.');
@@ -71,7 +71,7 @@ async function main(args) {
     } else console.log(message);
     return 0;
   }
-  const failed = failOn === 'breaking' && report.summary.breaking > 0;
+  const failed = report.changes.some(change => failsPolicy(change, failOn));
   if (format === 'github') {
     await writeOutputs(report);
     const summary = renderSummary({ result: report }, { failOn, failed, clients: [] });

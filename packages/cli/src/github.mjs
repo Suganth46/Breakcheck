@@ -12,17 +12,32 @@ export function escapeMarkdown(text) {
     .replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/([\\`*_{}\[\]()#+.!|~-])/g, '\\$1');
 }
 
+export function formatCounts({ breaking, warning = 0, safe }) {
+  return `${breaking} breaking, ${warning} ${warning === 1 ? 'warning' : 'warnings'}, ${safe} safe`;
+}
+
+// A warning can match registered usage without being a breaking change.
+export function failsPolicy(change, failOn) {
+  if (failOn === 'never' || change.severity === 'safe') return false;
+  if (change.severity === 'warning') return failOn === 'warning';
+  return failOn !== 'affected' || change.affected_clients?.length > 0;
+}
+
 // Failures come first so the cap cannot hide them behind safe changes.
 function groupChanges(changes, failOn) {
   const errors = [];
   const warnings = [];
   const safe = [];
+  const advisory = [];
   for (const change of changes) {
     if (change.severity === 'safe') safe.push(change);
-    else if (failOn === 'breaking' || change.affected_clients?.length) errors.push(change);
+    else if (change.severity === 'warning') advisory.push(change);
+    else if (failsPolicy(change, failOn)) errors.push(change);
     else warnings.push(change);
   }
-  return { errors, warnings, safe };
+  // Keep breaking changes ahead of warnings even when both fail the policy.
+  if (failOn === 'warning') return { errors: errors.concat(advisory), warnings, safe };
+  return { errors, warnings: warnings.concat(advisory), safe };
 }
 
 export function renderSummary({ result }, decision) {
@@ -31,6 +46,8 @@ export function renderSummary({ result }, decision) {
   let outcome;
   if (failOn === 'never') {
     outcome = 'Report only: changes do not fail this check.';
+  } else if (failOn === 'warning') {
+    outcome = failed ? 'Failed: warnings or breaking changes detected.' : 'Passed: no warnings or breaking changes detected.';
   } else if (failOn === 'breaking') {
     outcome = failed ? 'Failed: breaking changes detected.' : 'Passed: no breaking changes detected.';
   } else {
@@ -38,8 +55,8 @@ export function renderSummary({ result }, decision) {
   }
   const lines = ['## BreakCheck', '', `**${outcome}**`, '',
     `Policy (fail-on): **${failOn}**`, '',
-    `Changes: ${result.summary.breaking} breaking, ${result.summary.safe} safe.`, ''];
-  if (warnings.length && failOn === 'affected') {
+    `Changes: ${formatCounts(result.summary)}.`, ''];
+  if (failOn === 'affected' && warnings.some(change => change.severity === 'breaking')) {
     lines.push('Breaking changes exist without matched app usage. This is not proof of compatibility.', '');
   }
   if (result.changes.length) {
@@ -50,7 +67,7 @@ export function renderSummary({ result }, decision) {
       const detail = change.message.startsWith(operation + ' ')
         ? change.message.slice(operation.length + 1) : change.message;
       let impact = '';
-      if (change.severity === 'breaking' && change.affected_clients) {
+      if (change.severity !== 'safe' && change.affected_clients) {
         const names = change.affected_clients.slice(0, maxApps).map(app => app.name);
         const extra = change.affected_clients.length - names.length;
         const more = extra ? ` and ${extra} more` : '';

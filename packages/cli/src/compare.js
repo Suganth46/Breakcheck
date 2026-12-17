@@ -3,6 +3,7 @@ import { compareParsedSpecs, parseOpenApi } from '@breakcheck/engine';
 import { maxSpecBytes, parseOpenApiInput } from '@breakcheck/input';
 import { loadBaseline } from './baseline.js';
 import { MissingBaseline } from './download.js';
+import { formatCounts } from './github.mjs';
 
 async function readSpec(path, label) {
   try {
@@ -31,7 +32,7 @@ export async function compareFiles(baseline, current, options = {}) {
 export function formatMarkdown({ summary, changes }) {
   const lines = [
     '## BreakCheck', '',
-    `${summary.breaking} breaking, ${summary.safe} safe`, '',
+    formatCounts(summary), '',
   ];
   for (const { severity, message } of changes) {
     // Keep user-supplied paths and field names inside a single code span.

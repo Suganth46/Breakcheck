@@ -24,7 +24,7 @@ const result = addImpactReport(report, [{
   ],
 }]);
 
-console.log(result.summary); // { total: 2, breaking: 1, safe: 1 }
+console.log(result.summary); // { total: 2, breaking: 1, warning: 0, safe: 1 }
 console.log(result.impact.affected_clients); // 1
 JS
 ```
@@ -41,12 +41,15 @@ parsing throws an `Error` with `status: 400` and `expose: true`.
   the `schemas` array, so recursive schemas can refer back to an earlier ID.
   References must be local JSON Pointers. External references are rejected.
 - `compareSpecs(before, after)` takes two documents and returns
-  `{ changes, summary }`. Each change includes a type, severity (`breaking` or
+  `{ changes, summary }`. Each change includes a type, severity (`breaking`, `warning` or
   `safe`), method, path, field and message. A rename appears as a removal and
-  an addition. The summary counts total, breaking and safe changes.
+  an addition. The summary counts `total`, `breaking`, `warning` and `safe`.
+  An additional success status on an operation with an explicit success
+  code warns because clients might only handle the original status. A prior
+  `2XX` range already covers specific success codes.
 - `addImpactReport(report, clients)` returns a new report with `affected_clients`
-  on each change. The `impact` object counts distinct `affected_clients` and
-  `unmatched_breaking_changes`. Use the client shape above with uppercase methods,
+  on each change. The `impact` object counts distinct `affected_clients` across
+  warnings and breaks, `warning_changes` and `unmatched_breaking_changes`. Use the client shape above with uppercase methods,
   exact path templates and a location of `request` or `response`. Use `$` for
   a whole body, `user.id` for a nested field and `items[].id` for an array field.
 

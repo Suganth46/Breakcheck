@@ -1,0 +1,8 @@
+openapi: 3.0.3
+info: { title: Export API, version: '2.0' }
+paths:
+  /exports:
+    post:
+      responses:
+        '200': { description: Export completed }
+        '202': { description: Export queued }

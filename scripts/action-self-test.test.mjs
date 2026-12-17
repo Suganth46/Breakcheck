@@ -54,6 +54,14 @@ test('the composite action preserves statuses and keeps each comparison report a
   const spacedSpec = join(directory, 'users current.json');
   await writeFile(spacedSpec, await readFile(join(root, v1)));
   const safe = await compare('safe', 'samples/users-empty.json', spacedSpec, 0);
+  const statuses = ['samples/status-v1.yaml', 'samples/status-v2.yaml'];
+  const allowed = await compare('warning_default', ...statuses, 0);
+  const blocked = await compare('warning_strict', ...statuses, 1, { 'fail-on': 'warning' });
+  for (const outputs of [allowed, blocked]) {
+    assert.equal(outputs['warning-count'], '1');
+    assert.equal(outputs['breaking-count'], '0');
+    assert.equal(outputs['safe-count'], '0');
+  }
   const rejected = await compare('missing', missingSpec, v2, 2, { 'fail-on': 'never' });
   const skipped = await compare('first_run', missingSpec, v2, 0, { 'on-missing-baseline': 'notice' });
 
@@ -64,7 +72,7 @@ test('the composite action preserves statuses and keeps each comparison report a
     assert.equal(outputs['warning-count'], '0');
     assert.equal(outputs['safe-count'], '1');
     const report = JSON.parse(await readFile(outputs['report-path'], 'utf8'));
-    assert.deepEqual(report.summary, { total: breakingCount + 1, breaking: breakingCount, safe: 1 });
+    assert.deepEqual(report.summary, { total: breakingCount + 1, breaking: breakingCount, warning: 0, safe: 1 });
   }
   assert.deepEqual(rejected, { 'exit-code': '2' });
   assert.deepEqual(Object.keys(skipped).sort(), ['exit-code', 'report-path']);
@@ -76,18 +84,22 @@ test('the composite action preserves statuses and keeps each comparison report a
 test('the workflow verifier rejects masked failures and reports with incorrect change details', async t => {
   const directory = await scratch(t);
   const breakingReport = {
-    summary: { total: 2, breaking: 1, safe: 1 },
+    summary: { total: 2, breaking: 1, warning: 0, safe: 1 },
     changes: [
       { type: 'field_removed', severity: 'breaking', field: 'id' },
       { type: 'field_added', severity: 'safe', field: 'userId' },
     ],
   };
   const safeReport = {
-    summary: { total: 1, breaking: 0, safe: 1 },
+    summary: { total: 1, breaking: 0, warning: 0, safe: 1 },
     changes: [{ type: 'endpoint_added', severity: 'safe', field: null }],
   };
-  const [breakingPath, safePath, skipPath] = await Promise.all([
-    ['breaking', breakingReport], ['safe', safeReport],
+  const warningReport = {
+    summary: { total: 1, breaking: 0, warning: 1, safe: 0 },
+    changes: [{ type: 'response_added', severity: 'warning', field: '$' }],
+  };
+  const [breakingPath, safePath, warningPath, skipPath] = await Promise.all([
+    ['breaking', breakingReport], ['safe', safeReport], ['warning', warningReport],
     ['skipped', { skipped: true, message: 'Comparison skipped. Local file not found.' }],
   ].map(async ([name, report]) => {
     const path = join(directory, name + '.json');
@@ -95,17 +107,19 @@ test('the workflow verifier rejects masked failures and reports with incorrect c
     return path;
   }));
 
-  const comparison = (code, count, path) => ({
+  const comparison = (code, count, path, warning = 0) => ({
     outcome: code === 0 ? 'success' : 'failure',
     conclusion: 'success',
     outputs: {
       'exit-code': String(code), 'breaking-count': String(count),
-      'warning-count': '0', 'safe-count': '1', 'report-path': path,
+      'warning-count': String(warning), 'safe-count': warning ? '0' : '1', 'report-path': path,
     },
   });
   const steps = {
     breaking: comparison(1, 1, breakingPath),
     safe: comparison(0, 0, safePath),
+    warning_default: comparison(0, 0, warningPath, 1),
+    warning_strict: comparison(1, 0, warningPath, 1),
     advisory: comparison(0, 1, breakingPath),
     git: comparison(1, 1, breakingPath),
     artifact: comparison(1, 1, breakingPath),

@@ -1,4 +1,4 @@
-import { annotations, escapeMarkdown, renderSummary } from '../packages/cli/src/github.mjs';
+import { annotations, escapeMarkdown, failsPolicy, renderSummary } from '../packages/cli/src/github.mjs';
 import { validateOpenApi } from '../packages/engine/src/openapi.mjs';
 import { readFile, appendFile, stat } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
@@ -6,33 +6,36 @@ import { pathToFileURL } from 'node:url';
 function invalidReport() { throw new Error('BreakCheck returned an invalid report.'); }
 
 function validatePolicy(failOn) {
-  if (!['affected', 'breaking'].includes(failOn)) {
-    throw new Error('fail-on must be affected or breaking.');
+  if (!['breaking', 'warning', 'affected'].includes(failOn)) {
+    throw new Error('fail-on must be breaking, warning or affected.');
   }
   return failOn;
 }
 
-export function evaluateReport(report, failOn = 'affected') {
+export function evaluateReport(report, failOn = 'breaking') {
   validatePolicy(failOn);
   const result = report?.result;
   if (!result || !Array.isArray(result.changes) || !result.summary) invalidReport();
-  const counts = { total: result.changes.length, breaking: 0, safe: 0 };
+  const counts = { total: result.changes.length, breaking: 0, warning: 0, safe: 0 };
   const affected = new Map();
   for (const change of result.changes) {
-    if (!['breaking', 'safe'].includes(change?.severity)
+    if (!['breaking', 'warning', 'safe'].includes(change?.severity)
         || typeof change.method !== 'string' || typeof change.path !== 'string'
         || typeof change.message !== 'string' || !Array.isArray(change.affected_clients)) invalidReport();
     counts[change.severity]++;
     for (const client of change.affected_clients) {
       if (!Number.isInteger(client?.id) || client.id < 1
           || !['name', 'owner_name', 'owner_contact'].every(field => typeof client[field] === 'string')) invalidReport();
-      if (change.severity === 'breaking') affected.set(client.id, client);
+      if (change.severity !== 'safe') affected.set(client.id, client);
     }
   }
-  for (const name of ['total', 'breaking', 'safe']) {
-    if (result.summary[name] !== counts[name]) invalidReport();
+  // Older servers omit the warning count. Only zero is valid in that case.
+  const summary = { warning: 0, ...result.summary };
+  for (const name of Object.keys(counts)) {
+    if (summary[name] !== counts[name]) invalidReport();
   }
-  return { counts, clients: [...affected.values()], failOn, failed: failOn === 'breaking' ? counts.breaking > 0 : affected.size > 0 };
+  const failed = result.changes.some(change => failsPolicy(change, failOn));
+  return { counts, clients: [...affected.values()], failOn, failed };
 }
 
 export { renderSummary };
@@ -126,9 +129,9 @@ export async function runCheck(env = process.env, args = [], fetchImpl = fetch) 
   }
   try {
     if (args.length && (args.length !== 2 || args[0] !== '--fail-on')) {
-      throw new Error('Usage: node scripts/check-api.mjs [--fail-on affected|breaking]');
+      throw new Error('Usage: node scripts/check-api.mjs [--fail-on breaking|warning|affected]');
     }
-    const failOn = validatePolicy(args.length ? args[1] : (env.BREAKCHECK_FAIL_ON ?? 'affected'));
+    const failOn = validatePolicy(args.length ? args[1] : (env.BREAKCHECK_FAIL_ON ?? 'breaking'));
     if (!key || !/^bc_[a-f0-9]{64}$/.test(key)) throw new Error('Set BREAKCHECK_API_KEY to a project API key in GitHub Secrets.');
     if (!env.BREAKCHECK_URL) throw new Error('Set BREAKCHECK_URL to your deployed BreakCheck origin.');
     let url;

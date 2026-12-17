@@ -4,12 +4,15 @@ import { apiRequest } from "./api";
 import { useCollection, LoadError } from "./collections";
 import { pluralize } from "./pluralize";
 
+const severityLabels = { breaking: "Breaking", warning: "Warning", safe: "Safe" };
+const groups = Object.keys(severityLabels);
+
 function ImpactGraph({ paths, severityFilter }) {
   return (
     <section className="impact-graph-section" aria-labelledby="impact-graph-title">
       <h4 id="impact-graph-title">Change to app impact map</h4>
       <p className="help">
-        Follow each breaking change to the affected app and its owner.
+        Follow each breaking change or warning to the affected app and its owner.
       </p>
       {paths.length === 0 ? (
         <p className="help" role="status">
@@ -23,7 +26,7 @@ function ImpactGraph({ paths, severityFilter }) {
             <div className="impact-path" role="listitem" key={key}>
               <article className={`impact-node change-node ${change.severity}`}>
                 <span className="impact-node-label">
-                  {change.severity === "breaking" ? "Breaking change" : "Safe change"}
+                  {change.severity === "warning" ? "Warning" : "Breaking change"}
                 </span>
                 <strong>{change.method} {change.path}</strong>
                 <p>{change.message}</p>
@@ -53,7 +56,7 @@ export function ComparisonReport({ comparison, versionName }) {
   const affectedCount = result.impact?.affected_clients;
   // Summarize the saved report, independent of the selected severity filter.
   const affectedApps = [...new Map(result.changes
-    .filter((change) => change.severity === "breaking")
+    .filter((change) => change.severity !== "safe")
     .flatMap((change) => change.affected_clients ?? [])
     .map((client) => [client.id, client])).values()];
   const verdict = affectedCount == null
@@ -61,13 +64,14 @@ export function ComparisonReport({ comparison, versionName }) {
     : affectedCount === 0
       ? "No registered apps affected"
       : `${affectedCount} ${pluralize(affectedCount, "app")} affected`;
-  const groups = ["breaking", "safe"];
+  const warnings = result.summary.warning ?? 0;
+  const impactClass = result.summary.breaking > 0 ? "has-impact" : "warning-count";
   const [severityFilter, setSeverityFilter] = useState("all");
   const severityOptions = [
     { value: "all", label: "All", count: result.changes.length },
     ...groups.map((severity) => ({
       value: severity,
-      label: severity === "breaking" ? "Breaking" : "Safe",
+      label: severityLabels[severity],
       count: result.changes.filter((change) => change.severity === severity).length,
     })),
   ];
@@ -95,13 +99,17 @@ export function ComparisonReport({ comparison, versionName }) {
       </p>
       <p className="impact-verdict">{verdict}</p>
       <dl className="report-summary">
-        <div className={affectedCount > 0 ? "affected-count has-impact" : "affected-count"}>
+        <div className={affectedCount > 0 ? `affected-count ${impactClass}` : "affected-count"}>
           <dt>Affected {pluralize(affectedCount, "app")}</dt>
           <dd>{affectedCount ?? "Unavailable"}</dd>
         </div>
         <div>
           <dt>Breaking {pluralize(result.summary.breaking, "change")}</dt>
           <dd>{result.summary.breaking}</dd>
+        </div>
+        <div className={warnings > 0 ? "warning-count" : undefined}>
+          <dt>{pluralize(warnings, "Warning")}</dt>
+          <dd>{warnings}</dd>
         </div>
         <div>
           <dt>Safe {pluralize(result.summary.safe, "change")}</dt>
@@ -159,6 +167,7 @@ export function ComparisonReport({ comparison, versionName }) {
             const changes = visibleChanges.filter(
               (change) => change.severity === severity,
             );
+            if (severity === "warning" && severityFilter === "all" && !changes.length) return null;
             const Group = severity === "safe" ? "details" : "section";
             const Heading = severity === "safe" ? "summary" : "h4";
             return (
@@ -169,17 +178,18 @@ export function ComparisonReport({ comparison, versionName }) {
                 open={severity === "safe" ? severityFilter === "safe" : undefined}
               >
                 <Heading>
-                  {severity === "breaking" ? "Breaking" : "Safe"} {pluralize(changes.length, "change")} (
-                  {changes.length})
+                  {severity === "warning"
+                    ? pluralize(changes.length, "Warning")
+                    : `${severityLabels[severity]} ${pluralize(changes.length, "change")}`} ({changes.length})
                 </Heading>
                 {changes.length === 0 ? (
-                  <p>No {severity} changes.</p>
+                  <p>{severity === "warning" ? "No warnings." : `No ${severity} changes.`}</p>
                 ) : (
                   <ul className="change-list">
                     {changes.map((change, index) => (
                       <li key={index}>
                         <span className={`change-badge ${severity}`}>
-                          {severity === "breaking" ? "Breaking" : "Safe"}
+                          {severityLabels[severity]}
                         </span>
                         <h5>
                           {change.method} {change.path}
@@ -205,7 +215,7 @@ export function ComparisonReport({ comparison, versionName }) {
                             {change.after.join(" | ")}
                           </p>
                         )}
-                        {severity === "breaking" &&
+                        {severity !== "safe" &&
                           (change.affected_clients?.length ? (
                             <>
                               <h6>Affected apps and owners</h6>
@@ -431,6 +441,7 @@ export function Comparisons({ project, token, specRevision, role = project.role 
                   <span>
                     {new Date(item.created_at).toLocaleString()} ·{" "}
                     {item.result.summary.breaking} breaking ·{" "}
+                    {item.result.summary.warning ?? 0} {pluralize(item.result.summary.warning ?? 0, "warning")} ·{" "}
                     {item.result.summary.safe} safe
                   </span>
                 </li>

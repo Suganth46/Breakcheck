@@ -33,14 +33,14 @@ test('sample JSON report equals the dashboard engine result even on policy failu
   assert.equal(status, 1);
   assert.equal(stderr, '');
   assert.deepEqual(JSON.parse(stdout), expected);
-  assert.deepEqual(expected.summary, { total: 2, breaking: 1, safe: 1 });
+  assert.deepEqual(expected.summary, { total: 2, breaking: 1, warning: 0, safe: 1 });
 });
 
 test('Markdown includes both sides of the sample rename', () => {
   const { status, stdout, stderr } = run('compare', '--format', 'markdown', '--', before, after);
   assert.equal(status, 1);
   assert.equal(stderr, '');
-  assert.match(stdout, /1 breaking, 1 safe/);
+  assert.match(stdout, /1 breaking, 0 warnings, 1 safe/);
   assert.match(stdout, /GET \/users\/\{id\} response field id was removed/);
   assert.match(stdout, /response field userId was added/);
 });
@@ -49,13 +49,13 @@ test('unchanged specs and safe additions pass with JSON and YAML in either posit
   const yaml = await tempFile(t, 'baseline spec.yaml', 'openapi: 3.1.0\npaths: {}\n');
   const added = run('compare', yaml, before, '--format', 'json');
   assert.equal(added.status, 0);
-  assert.deepEqual(JSON.parse(added.stdout).summary, { total: 1, breaking: 0, safe: 1 });
+  assert.deepEqual(JSON.parse(added.stdout).summary, { total: 1, breaking: 0, warning: 0, safe: 1 });
   const removed = run('compare', before, yaml);
   assert.equal(removed.status, 1);
   assert.match(removed.stdout, /endpoint was removed/);
   const unchanged = run('compare', before, before);
   assert.equal(unchanged.status, 0);
-  assert.match(unchanged.stdout, /0 breaking, 0 safe/);
+  assert.match(unchanged.stdout, /0 breaking, 0 warnings, 0 safe/);
 });
 
 test('invalid usage exits 2 without a report', () => {

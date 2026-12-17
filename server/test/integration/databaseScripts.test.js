@@ -88,7 +88,7 @@ test('one seed command creates a working demo and reruns preserve it', async t =
   const [report] = reports.rows;
   assert.equal(report.from_spec_id, specs.rows[0].id);
   assert.equal(report.to_spec_id, specs.rows[1].id);
-  assert.deepEqual(report.result.summary, { total: 2, breaking: 1, safe: 1 });
+  assert.deepEqual(report.result.summary, { total: 2, breaking: 1, warning: 0, safe: 1 });
   assert.equal(report.result.impact.affected_clients, 1);
   const removed = report.result.changes.find(change => change.type === 'field_removed');
   assert.equal(removed.affected_clients[0].name, 'Mobile App');

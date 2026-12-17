@@ -30,8 +30,8 @@ test('standalone GitHub output writes a complete summary before failing the poli
   assert.equal(renamed.status, 1);
   assert.match(renamed.stdout, /^::error file=samples\/users-v2.json,line=9::GET .*id was removed$/m);
   const summary = await readFile(file, 'utf8');
-  assert.match(summary, /0 breaking, 0 safe/);
-  assert.match(summary, /1 breaking, 1 safe/);
+  assert.match(summary, /0 breaking, 0 warnings, 0 safe/);
+  assert.match(summary, /1 breaking, 0 warnings, 1 safe/);
   assert.match(summary, /\| Severity \| Operation \| Change \|/);
   assert.match(summary, /\| breaking \| .*id was removed/);
   assert.match(summary, /\| safe \| .*userId was added/);
@@ -102,7 +102,7 @@ test('report-only mode preserves the breaking change and still fails on invalid 
   assert.equal(outputs['warning-count'], '0');
   assert.equal(outputs['safe-count'], '1');
   const report = JSON.parse(await readFile(outputs['report-path'], 'utf8'));
-  assert.deepEqual(report.summary, { total: 2, breaking: 1, safe: 1 });
+  assert.deepEqual(report.summary, { total: 2, breaking: 1, warning: 0, safe: 1 });
   assert.equal(run('samples/missing.json').status, 2);
 });
 
@@ -132,6 +132,17 @@ test('JSON report-only mode changes the exit code and preserves the comparison',
 
   const invalid = run('affected');
   assert.equal(invalid.status, 2, invalid.stderr || invalid.error?.message);
-  assert.match(invalid.stderr, /fail-on must be breaking or never/);
+  assert.match(invalid.stderr, /fail-on must be breaking, warning or never/);
   assert.equal(invalid.stdout, '');
+});
+
+test('warnings stay below breaks and follow the policy even with matching apps', () => {
+  const warning = { ...change, severity: 'warning', message: 'Review status', affected_clients: [{ id: 1 }] };
+  const result = { changes: [warning, change] };
+  for (const policy of ['breaking', 'warning', 'affected', 'never']) {
+    const commands = annotations(result, policy, 'spec.yaml', source);
+    assert.ok(commands[0].endsWith(change.message));
+    assert.ok(commands[1].startsWith(policy === 'warning' ? '::error ' : '::warning '));
+    assert.ok(commands[1].endsWith(warning.message));
+  }
 });

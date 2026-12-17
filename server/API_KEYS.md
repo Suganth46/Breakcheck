@@ -54,15 +54,17 @@ A successful check returns 200:
   "baseline": { "id": 1, "version": "1.0.0" },
   "result": {
     "changes": [],
-    "summary": { "total": 0, "breaking": 0, "safe": 0 },
-    "impact": { "affected_clients": 0, "unmatched_breaking_changes": 0 }
+    "summary": { "total": 0, "breaking": 0, "warning": 0, "safe": 0 },
+    "impact": { "affected_clients": 0, "warning_changes": 0, "unmatched_breaking_changes": 0 }
   }
 }
 ```
 
 The result uses the same comparison and impact logic as saved comparisons.
-Breaking changes also return 200. The GitHub Actions integration fails when a
-breaking change affects a registered client; see `../CI.md` for configuration.
+Valid reports return 200 for all severities. Both warnings and breaking
+changes can match registered usage. The impact total counts each app once.
+GitHub Actions blocks breaking changes by default. Set `fail-on: warning`
+to block warnings too. See [CI policies](../CI.md#policy-and-exit-codes).
 The incoming spec and report are **not saved**. Baseline specs and client usage
 are read from the key's project only.
 

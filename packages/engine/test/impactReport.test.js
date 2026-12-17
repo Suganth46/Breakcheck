@@ -12,7 +12,7 @@ function report(changes = [removed], clients = [client]) {
 test('names the affected app, owner and reason when a used field is removed', () => {
   const result = report();
   assert.deepEqual(result.changes[0].affected_clients, [{ ...client, reason: removed.message }]);
-  assert.deepEqual(result.impact, { affected_clients: 1, unmatched_breaking_changes: 0 });
+  assert.deepEqual(result.impact, { affected_clients: 1, warning_changes: 0, unmatched_breaking_changes: 0 });
 });
 
 test('safe and unused changes preserve severity with empty affected lists', () => {
@@ -58,4 +58,13 @@ test('works with actual comparison output for a removed used field', () => {
   const result = addImpactReport(compareSpecs(from, to), [client]);
   assert.equal(result.changes[0].affected_clients[0].name, 'Web');
   assert.equal(result.summary.breaking, 1);
+});
+
+test('warnings match usage, deduplicate apps and stay separate from unmatched breaking changes', () => {
+  const warning = { ...removed, severity: 'warning', type: 'response_added', field: '$', message: 'New status' };
+  const result = report([warning, { ...warning, path: '/other' }, removed]);
+  assert.equal(result.summary.warning, 2);
+  assert.deepEqual(result.impact, { affected_clients: 1, warning_changes: 2, unmatched_breaking_changes: 0 });
+  assert.equal(result.changes[0].affected_clients[0].name, client.name);
+  assert.deepEqual(result.changes[1].affected_clients, []);
 });

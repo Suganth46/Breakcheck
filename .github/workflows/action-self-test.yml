@@ -40,6 +40,22 @@ jobs:
           baseline: samples/users-empty.json
           spec: samples/users-v1.json
 
+      - name: Allow a warning by default
+        id: warning_default
+        uses: ./
+        with:
+          baseline: samples/status-v1.yaml
+          spec: samples/status-v2.yaml
+
+      - name: Block the same warning at the warning threshold
+        id: warning_strict
+        uses: ./
+        continue-on-error: true
+        with:
+          baseline: samples/status-v1.yaml
+          spec: samples/status-v2.yaml
+          fail-on: warning
+
       - name: Report the rename without failing
         id: advisory
         uses: ./

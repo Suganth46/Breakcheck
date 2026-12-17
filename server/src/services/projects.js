@@ -31,6 +31,7 @@ export async function findProjectsByUser(userId) {
        (SELECT jsonb_build_object(
           'id', c.id, 'created_at', c.created_at,
           'breaking', c.result #> '{summary,breaking}',
+          'warning', COALESCE(c.result #> '{summary,warning}', '0'::jsonb),
           'affected_clients', c.result #> '{impact,affected_clients}'
         ) FROM comparisons c WHERE c.project_id = p.id
         ORDER BY c.created_at DESC, c.id DESC LIMIT 1) AS latest_comparison
