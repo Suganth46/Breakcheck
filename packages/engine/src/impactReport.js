@@ -19,7 +19,7 @@ export function addImpactReport(report, clients) {
   const affectedIds = new Set();
   const changes = report.changes.map(change => {
     const affectedClients = [];
-    if (change.severity === 'breaking') {
+    if (change.severity === 'breaking' || change.severity === 'warning') {
       for (const client of clients) {
         const usage = client.field_usage.filter(entry => matchesUsage(change, entry));
         if (!usage.length) continue;
@@ -34,11 +34,14 @@ export function addImpactReport(report, clients) {
     }
     return { ...change, affected_clients: affectedClients };
   });
+  const warning = report.summary?.warning ?? changes.filter(change => change.severity === 'warning').length;
   return {
     ...report,
+    summary: { ...report.summary, warning },
     changes,
     impact: {
       affected_clients: affectedIds.size,
+      warning_changes: warning,
       unmatched_breaking_changes: changes.filter(change =>
         change.severity === 'breaking' && change.affected_clients.length === 0).length,
     },

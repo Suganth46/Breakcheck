@@ -28,3 +28,15 @@ test('uploads and CI reject unsupported OpenAPI versions before database access'
   }
   assert.equal(query.mock.callCount(), 0);
 });
+
+test('history gives old reports zero warnings without inventing missing impact data', async t => {
+  const { findComparisonsByProject } = await import('../src/services/comparisons.js');
+  const summary = { total: 1, breaking: 1, safe: 0 };
+  const impact = { affected_clients: 2, unmatched_breaking_changes: 0 };
+  t.mock.method(pool, 'query', async () => ({ rows: [{ result: { summary, impact } }, { result: { summary } }] }));
+  const rows = await findComparisonsByProject(1, 2);
+  assert.deepEqual(rows[0].result.summary, { ...summary, warning: 0 });
+  assert.deepEqual(rows[0].result.impact, { ...impact, warning_changes: 0 });
+  assert.equal(rows[1].result.summary.warning, 0);
+  assert.equal(rows[1].result.impact, undefined);
+});

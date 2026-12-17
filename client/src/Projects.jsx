@@ -169,9 +169,14 @@ export function Projects() {
                         <p className="resource-meta">
                           Latest comparison · <CreatedDate value={project.latest_comparison.created_at} />
                         </p>
-                        <p className={project.latest_comparison.breaking > 0 || project.latest_comparison.affected_clients > 0
+                        <p className={project.latest_comparison.breaking > 0
                           ? "project-result needs-attention" : "project-result"}>
                           <span>{project.latest_comparison.breaking ?? "Unknown"} breaking {pluralize(project.latest_comparison.breaking, "change")}</span>
+                          {project.latest_comparison.warning > 0 && (
+                            <span className="warning-count">
+                              {project.latest_comparison.warning} {pluralize(project.latest_comparison.warning, "warning")}
+                            </span>
+                          )}
                           <span>{project.latest_comparison.affected_clients == null
                             ? "App impact unavailable"
                             : `${project.latest_comparison.affected_clients} ${pluralize(project.latest_comparison.affected_clients, "app")} affected`}</span>

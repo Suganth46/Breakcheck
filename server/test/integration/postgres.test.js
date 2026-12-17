@@ -129,7 +129,7 @@ test('API and SQL work against PostgreSQL', { timeout: 60000 }, async t => {
       ({ comparison } = await request('POST', `${base}/comparisons`, alice.token, { from: from.id, to: to.id }, 201));
       assert.equal(comparison.from_version, 'v1');
       assert.equal(comparison.to_version, 'v2');
-      assert.deepEqual(comparison.result.summary, { total: 2, breaking: 1, safe: 1 });
+      assert.deepEqual(comparison.result.summary, { total: 2, breaking: 1, warning: 0, safe: 1 });
       assert.equal(comparison.result.impact.affected_clients, 1);
       assert.equal(comparison.result.changes.find(c => c.type === 'field_removed').affected_clients[0].id, client.id);
       assert.deepEqual((await request('GET', `${base}/comparisons`, alice.token)).comparisons, [comparison]);
@@ -151,7 +151,7 @@ test('API and SQL work against PostgreSQL', { timeout: 60000 }, async t => {
       assert.equal(first.baseline_spec_id, from.id);
       assert.deepEqual(first.latest_comparison, {
         id: comparison.id, created_at: first.latest_comparison.created_at,
-        breaking: 1, affected_clients: 1,
+        breaking: 1, warning: 0, affected_clients: 1,
       });
       assert.equal(new Date(first.latest_comparison.created_at).toISOString(), comparison.created_at);
       const { client: extraClient } = await request('POST', `${base}/clients`, alice.token, { ...details, name: 'Web' }, 201);
@@ -174,6 +174,7 @@ test('API and SQL work against PostgreSQL', { timeout: 60000 }, async t => {
         assert.equal(latest.client_count, 2);
         assert.equal(latest.latest_comparison.id, extraIds[0]);
         assert.equal(latest.latest_comparison.breaking, 0);
+        assert.equal(latest.latest_comparison.warning, 0);
         assert.equal(latest.latest_comparison.affected_clients, 0);
         // Older saved reports must not imply zero affected apps when impact is absent.
         await pool.query('UPDATE comparisons SET result = $1 WHERE id = $2',
@@ -314,6 +315,16 @@ test('API and SQL work against PostgreSQL', { timeout: 60000 }, async t => {
       await request('PUT', `${base}/clients/${client.id}`, alice.token, { ...updated, field_usage: [] });
       assert.deepEqual((await request('GET', `${base}/clients/${client.id}`, alice.token)).client.field_usage, []);
       await request('PUT', `${base}/clients/${client.id}`, alice.token, details);
+    });
+
+    await t.test('a warning-only CI response identifies registered usage without saving a report', async () => {
+      const content = structuredClone(specs[0]);
+      content.paths['/users/{id}'].get.responses[202] = { description: 'Accepted' };
+      const { result } = await request('POST', '/api/ci/check', key.key, { content });
+      assert.deepEqual(result.summary, { total: 1, breaking: 0, warning: 1, safe: 0 });
+      assert.equal(result.impact.warning_changes, 1);
+      assert.equal(result.changes[0].affected_clients[0].id, client.id);
+      assert.deepEqual((await request('GET', `${base}/comparisons`, alice.token)).comparisons, [comparison]);
     });
 
     await t.test('API key authenticates CI, records usage, and stops working after revoke', async () => {

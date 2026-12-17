@@ -133,3 +133,15 @@ test('authentication updates last-used time only for an active key', async () =>
   };
   assert.equal(await findApiKey('bc_' + 'a'.repeat(64)), null);
 });
+
+test('CI returns warning counts and the registered apps that consume the response', async () => {
+  const before = { openapi: '3.0.3', paths: { '/users': { get: { responses: { 200: {} } } } } };
+  const content = structuredClone(before);
+  content.paths['/users'].get.responses[202] = {};
+  const client = { id: 3, name: 'Mobile', field_usage: [{ method: 'GET', path: '/users', location: 'response', field: 'id' }] };
+  pool.query = async sql => ({ rows: sql.includes('FROM specs') ? [{ id: 2, content: before }] : [client] });
+  const { result } = await checkSpec({ project_id: 7, user_id: 8 }, { content });
+  assert.deepEqual(result.summary, { total: 1, breaking: 0, warning: 1, safe: 0 });
+  assert.equal(result.impact.warning_changes, 1);
+  assert.equal(result.changes[0].affected_clients[0].name, 'Mobile');
+});

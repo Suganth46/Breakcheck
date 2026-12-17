@@ -85,8 +85,8 @@ The placeholders stay still when reduced motion is enabled.
 ## Projects and spec versions
 
 The projects page shows version and client-app counts, the latest saved
-comparison's breaking-change and affected-app counts, and a **No CI baseline
-set** badge where needed. Positive breaking or affected counts are highlighted.
+comparison's breaking changes, warnings and affected apps, and a **No CI baseline
+set** badge where needed. Warning counts appear in amber.
 **No comparisons yet** means the project has not been compared; **App impact
 unavailable** means an older report lacks impact data. These are saved results,
 not a new check of the current specs or client usage. Returning to the projects
@@ -94,9 +94,9 @@ page refreshes the summaries. A new account's **Create your first project**
 button focuses the project-name field.
 
 `GET /api/projects` includes numeric `version_count` and `client_count`, plus
-`latest_comparison` (`null` or `{ id, created_at, breaking, affected_clients }`).
+`latest_comparison` (`null` or `{ id, created_at, breaking, warning, affected_clients }`).
 The latest report is selected by creation time, then ID, both descending.
-Missing counts in legacy reports are `null`. Only owned and shared projects
+Older reports default to zero warnings. Other missing counts remain `null`. Only owned and shared projects
 are returned. Summaries arrive with the project list; the browser does not
 download individual specs, client lists, or full reports for each card.
 
@@ -169,17 +169,16 @@ spec upload. Loading or invalid-spec errors do not erase saved selections.
 
 In the **Compare** tab, use **Compare versions** to choose a baseline (**From**) and a
 proposed (**To**) spec. Choose distinct versions, then run the comparison.
-The saved report leads with an impact verdict, the affected app count (red above
-zero, neutral at zero), and a list of affected apps with owners and contacts.
-Each app appears once in this summary, even if several changes affect it.
-Safe changes are collapsed by default; expand the summary with a click, Enter,
-or Space. Selecting the Safe severity filter opens that list automatically.
-The impact summary always covers the whole saved report, while severity filters
-control the change list and impact map. Breaking changes let you expand matched
-usage. Comparison history opens
-saved snapshots; it does not recompute impact using today's registry. The impact
-map links each breaking change to affected apps and their owners. Use the
-severity filters to narrow both the map and change list.
+The saved report shows each affected app once, along with its owner and
+contact details. Use **Breaking**, **Warning** or **Safe** to filter the
+change list and impact map. The summary always covers the whole report.
+Warnings have an amber badge in both themes. Expand matched usage for a
+breaking change or warning to see why an app appears. Safe changes start
+collapsed and open when you select **Safe**.
+
+History preserves the original matches. Reports saved before warnings were
+introduced display zero warnings. Run a new comparison to apply current rules.
+
 After a comparison, the dashboard reports whether the configured owner
 notification webhook accepted the event or whether notifications were not
 configured or failed. Configure `BREAKCHECK_OWNER_WEBHOOK_URL` on the server to

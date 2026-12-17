@@ -38,6 +38,7 @@ requires Node.js 22.12+ and Bash.
 | --- | --- |
 | Users v1 to v2, with a file, Git or uploaded artifact baseline | Exit 1. Removing `id` breaks the API and adding `userId` is safe. |
 | Empty API to users v1 | Exit 0 with one safe endpoint addition. |
+| Status v1 to v2 | Exit 0 by default and exit 1 with `fail-on: warning`. Both reports contain one warning. |
 | Users v1 to v2 with `fail-on: never` | Exit 0 with the same changes and a warning annotation. |
 | Missing baseline, including with `fail-on: never` | Exit 2 without a report. |
 | Missing baseline with `on-missing-baseline: notice` | Exit 0 with a skipped report. |
@@ -64,7 +65,7 @@ branch and enter paths relative to the root of that branch for both inputs.
 | `spec` | `samples/users-v2.json` |
 
 The **Compare standalone specs** job runs the [standalone CLI](README.md#compare-two-files-without-a-server)
-with `--fail-on breaking`. It needs no BreakCheck credentials and sends
+with `--fail-on breaking` by default. Select `warning` to fail on warnings too. It needs no BreakCheck credentials and sends
 neither file to the API. The sample rename prints one breaking change and
 one safe change in the log, then fails the job. Enter the v1 path in both
 fields for a passing run. Supplying only one path is a usage error.
@@ -148,8 +149,8 @@ limit includes an omitted count when exceeded. Counts and exit codes always
 cover the complete comparison.
 
 GitHub displays up to 10 annotations on the proposed spec. Errors mark policy
-failures. Warnings mark breaking changes without matched usage under the
-hosted `affected` policy. Safe changes appear only in the table. The annotation
+failures. Non-blocking warnings and unmatched breaks under the hosted
+`affected` policy get warning annotations. Safe changes appear only in the table. The annotation
 points to the current operation or its path in JSON or YAML. If the endpoint
 is gone or the location is ambiguous, the annotation names the file only.
 
@@ -178,8 +179,9 @@ Set `BREAKCHECK_BASELINE` to a repository-relative file on the trusted base
 commit (for example, `baselines/api.yaml`) or use one of the four
 [baseline sources](#baseline-sources). To allow a missing
 baseline temporarily, set `BREAKCHECK_ON_MISSING_BASELINE` to `notice`.
-The proposed file is always required. Standalone checks fail on any breaking
-change and cannot check the hosted registry.
+The proposed file is always required. Standalone checks use `breaking` by
+default, support `warning` and cannot check the hosted registry. A hosted
+`affected` setting falls back to `breaking` on standalone PRs.
 
 Hosted runs fail on missing credentials, invalid responses
 or service failures. Protect access to the configuration variables because
@@ -208,8 +210,8 @@ and Dependabot PRs never request a comment.
    - Optional variable `BREAKCHECK_FROM`: the saved baseline spec ID. Without it,
      CI uses the project’s explicitly selected baseline. Select it on the project
      page with **Use as CI baseline**. A new upload does not change it.
-   - Optional variable `BREAKCHECK_FAIL_ON`: `affected` (default) or `breaking`.
-     Choose `breaking` to reject breaking changes even with no matched client usage.
+   - Optional variable `BREAKCHECK_FAIL_ON` sets the threshold to `breaking`
+     (default), `warning`, or `affected` for the hosted check.
 4. Keep the workflow, `scripts/check-api.mjs`, `packages/`, and the root
    npm manifests on the trusted base branch. The hosted runner imports
    `packages/engine/src/openapi.mjs` and `packages/cli/src/github.mjs`.
@@ -228,18 +230,30 @@ to commit directly to `main` does not imply enabling a rule that forbids it.
 
 ## Policy and exit codes
 
-For hosted comparisons, the `fail-on` policy controls which valid reports fail.
+The CI threshold controls which changes fail a valid comparison. Set it with
+`fail-on` in the action, `--fail-on` on the CLI or `BREAKCHECK_FAIL_ON` in
+the PR workflow.
 
 | Policy | Failure condition |
 | --- | --- |
-| `affected` (default) | A breaking change affects a registered client. |
-| `breaking` | Any breaking change, including changes with no matched client usage. |
+| `breaking` (default) | Any breaking change, including unmatched changes. |
+| `warning` | Any warning or breaking change. |
+| `affected` (hosted only) | A breaking change matches a registered client. |
+| `never` (standalone CLI and action only) | No change blocks the job. Invalid inputs still fail. |
 
-Both policies pass safe-only reports and reports with no changes. With `affected`,
-unmatched breaking changes pass with a warning; this is not proof of compatibility.
-Keep the registry complete, or use `breaking` if registry coverage is uncertain.
-The job summary names the policy and lists the breaking changes that caused failure.
-The API still returns the same report; the script applies the policy locally.
+**Upgrading hosted checks** — If you previously relied on the default
+`affected` policy, set `BREAKCHECK_FAIL_ON=affected` explicitly to keep it.
+An incomplete registry can miss actual usage under this policy.
+
+Changing the threshold leaves the report intact. `summary.warning` and
+the action's `warning-count` count warnings even when CI blocks them.
+A warning can match registered clients without triggering owner webhooks.
+An older report without a warning count is accepted only if it contains no
+warning changes.
+
+To test the two thresholds in **Run workflow**, compare
+`samples/status-v1.yaml` with `samples/status-v2.yaml`. The additional
+`202` response passes at `breaking` and fails at `warning`.
 
 - `0`: the report passes the selected policy.
 - `1`: the report fails the selected policy.
@@ -271,14 +285,14 @@ network responses, including a compressed YAML artifact. To check your own spec,
 
 ```sh
 node scripts/check-api.mjs
-# Strict mode, even when no registered client matches:
-node scripts/check-api.mjs --fail-on breaking
+# Block warnings and breaking changes
+node scripts/check-api.mjs --fail-on warning
 ```
 
-Set `BREAKCHECK_FAIL_ON=breaking` as an alternative to the CLI option. The
+Set `BREAKCHECK_FAIL_ON=warning` as an alternative to the CLI option. The
 `--fail-on` argument takes precedence over the environment variable. Omitting
-both defaults to `affected`; invalid values (including an explicitly empty local
-value) exit with code 2 before an HTTP request. The workflow uses `affected` when
+both defaults to `breaking`. Invalid values (including an explicitly empty local
+value) exit with code 2 before an HTTP request. The workflow uses `breaking` when
 the repository variable is unset or empty.
 
 `GITHUB_STEP_SUMMARY` is supplied by Actions; locally, the summary prints to the

@@ -12,7 +12,7 @@ import { download, MissingBaseline } from '../src/download.js';
 const cli = fileURLToPath(new URL('../bin/breakcheck.js', import.meta.url));
 const current = fileURLToPath(new URL('../../../samples/users-v2.json', import.meta.url));
 const previous = await readFile(new URL('../../../samples/users-v1.json', import.meta.url));
-const renamed = { total: 2, breaking: 1, safe: 1 };
+const renamed = { total: 2, breaking: 1, warning: 0, safe: 1 };
 const token = 'test-token';
 const repository = 'owner/repo';
 const publicDns = async () => [{ address: '93.184.216.34', family: 4 }];
@@ -118,7 +118,7 @@ test('artifact selects the newest successful default-branch upload, then downloa
     }
   });
   const report = await compareFiles('artifact:api spec', current, options);
-  assert.deepEqual(report.summary, { total: 1, breaking: 0, safe: 1 });
+  assert.deepEqual(report.summary, { total: 1, breaking: 0, warning: 0, safe: 1 });
   assert.equal(calls.length, 6);
 });
 
@@ -137,7 +137,7 @@ test('explicit run ID, expired or missing artifacts, invalid archives and missin
   artifacts = [{ name: 'spec', id: 8, expired: true }];
   await assert.rejects(compare, error => error instanceof MissingBaseline && /expired/.test(error.message));
   artifacts[0].expired = false;
-  assert.deepEqual((await compare()).summary, { total: 1, breaking: 0, safe: 1 });
+  assert.deepEqual((await compare()).summary, { total: 1, breaking: 0, warning: 0, safe: 1 });
   zip = Buffer.from('invalid');
   await assert.rejects(compare, /ZIP with one/);
   options.token = '';

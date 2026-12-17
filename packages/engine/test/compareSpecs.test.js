@@ -22,7 +22,7 @@ test('identical specs are unchanged and inputs are not mutated', () => {
   const spec = specFor(objectSchema({ id: { type: 'integer' } }));
   const original = JSON.stringify(spec);
   assert.deepEqual(compareSpecs(spec, structuredClone(spec)), {
-    changes: [], summary: { total: 0, breaking: 0, safe: 0 },
+    changes: [], summary: { total: 0, breaking: 0, warning: 0, safe: 0 },
   });
   assert.equal(JSON.stringify(spec), original);
 });
@@ -145,7 +145,7 @@ test('compares recursive and shared schemas without losing usage paths', () => {
   from.components = { schemas: { Node: objectSchema({ name: { type: 'string' }, next: { $ref: '#/components/schemas/Node' } }) } };
   const to = structuredClone(from);
   to.components.schemas.Node.properties.name.type = 'integer';
-  assert.deepEqual(compareSpecs(from, from).summary, { total: 0, breaking: 0, safe: 0 });
+  assert.deepEqual(compareSpecs(from, from).summary, { total: 0, breaking: 0, warning: 0, safe: 0 });
   const report = compareSpecs(from, to);
   assert.deepEqual(report.changes.map(change => change.field), ['billing.name', 'shipping.name']);
   assert.equal(report.summary.breaking, 2);
@@ -234,4 +234,27 @@ test('reports required-field changes inside conditional schema branches', () => 
     ['input_required', 'else', 'name'], ['input_required', 'then', 'email'],
   ]);
   assert.equal(compareSpecs(from, structuredClone(from)).summary.total, 0);
+});
+
+test('another success status warns while removals still break and error additions stay safe', () => {
+  const previous = specFor(objectSchema());
+  const current = structuredClone(previous);
+  const responses = current.paths['/users'].post.responses;
+  responses[202] = { description: 'Accepted' };
+  const warning = compareSpecs(previous, current);
+  assert.deepEqual(warning.summary, { total: 1, breaking: 0, warning: 1, safe: 0 });
+  assert.equal(warning.changes[0].severity, 'warning');
+  assert.equal(warning.changes[0].status, '202');
+  assert.equal(compareSpecs(current, previous).summary.breaking, 1);
+  responses[400] = { description: 'Bad request' };
+  delete responses[200];
+  assert.deepEqual(compareSpecs(previous, current).summary, { total: 3, breaking: 1, warning: 1, safe: 1 });
+});
+
+test('declaring an already covered success status does not warn', () => {
+  const previous = specFor(objectSchema());
+  previous.paths['/users'].post.responses['2XX'] = { description: 'Success' };
+  const current = structuredClone(previous);
+  current.paths['/users'].post.responses[202] = { description: 'Accepted' };
+  assert.deepEqual(compareSpecs(previous, current).summary, { total: 1, breaking: 0, warning: 0, safe: 1 });
 });

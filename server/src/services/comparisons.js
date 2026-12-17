@@ -55,5 +55,17 @@ export async function findComparisonsByProject(projectId, userId) {
      ORDER BY c.created_at DESC, c.id DESC`,
     [projectId, userId],
   );
-  return result.rows;
+  // Older snapshots predate warnings. Preserve their original app matches.
+  return result.rows.map(row => {
+    const { summary, impact } = row.result;
+    if (summary?.warning != null) return row;
+    return {
+      ...row,
+      result: {
+        ...row.result,
+        summary: { ...summary, warning: 0 },
+        ...(impact && { impact: { ...impact, warning_changes: 0 } }),
+      },
+    };
+  });
 }

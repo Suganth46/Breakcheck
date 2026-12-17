@@ -8,14 +8,16 @@ import { spawn } from 'node:child_process';
 import { evaluateReport, renderSummary, runCheck, updatePullRequestComment } from './check-api.mjs';
 
 function report(severity = 'breaking', clients = []) {
-  return { result: { summary: { total: 1, breaking: severity === 'breaking' ? 1 : 0, safe: severity === 'safe' ? 1 : 0 }, changes: [
+  return { result: { summary: { total: 1, breaking: severity === 'breaking' ? 1 : 0, warning: severity === 'warning' ? 1 : 0, safe: severity === 'safe' ? 1 : 0 }, changes: [
     { severity, method: 'GET', path: '/users', message: 'Field removed', affected_clients: clients },
   ] } };
 }
 const client = { id: 1, name: 'Mobile', owner_name: 'Alex', owner_contact: 'alex@example.test' };
-test('fails only for breaking changes with affected clients', () => {
+test('breaking is the default and affected remains an explicit usage-based policy', () => {
+  assert.equal(evaluateReport(report('breaking')).failed, true);
+  assert.equal(evaluateReport(report('breaking', [client]), 'affected').failed, true);
   assert.equal(evaluateReport(report('breaking', [client])).failed, true);
-  assert.equal(evaluateReport(report('breaking')).failed, false);
+  assert.equal(evaluateReport(report('breaking'), 'affected').failed, false);
   assert.equal(evaluateReport(report('safe')).failed, false);
 });
 test('strict policy fails every breaking change, including unmatched changes', () => {
@@ -24,11 +26,11 @@ test('strict policy fails every breaking change, including unmatched changes', (
     assert.equal(evaluateReport(report('safe', clients), 'breaking').failed, false);
   }
   const empty = { result: { summary: { total: 0, breaking: 0, safe: 0 }, changes: [] } };
-  for (const policy of ['affected', 'breaking']) {
+  for (const policy of ['affected', 'breaking', 'warning']) {
     assert.equal(evaluateReport(empty, policy).failed, false);
   }
   for (const policy of ['', 'all', 'BREAKING', null]) {
-    assert.throws(() => evaluateReport(report(), policy), /fail-on must be affected or breaking/);
+    assert.throws(() => evaluateReport(report(), policy), /fail-on must be breaking, warning or affected/);
   }
 });
 test('summary explains the policy and unmatched strict failures', () => {
@@ -37,9 +39,9 @@ test('summary explains the policy and unmatched strict failures', () => {
   assert.match(strict, /Policy \(fail-on\): \*\*breaking\*\*/);
   assert.match(strict, /Failed: breaking changes detected/);
   assert.match(strict, /Field removed \(No matched app usage\)/);
-  const defaultSummary = renderSummary(value, evaluateReport(value));
-  assert.match(defaultSummary, /Policy \(fail-on\): \*\*affected\*\*/);
-  assert.match(defaultSummary, /not proof of compatibility/);
+  const affectedSummary = renderSummary(value, evaluateReport(value, 'affected'));
+  assert.match(affectedSummary, /Policy \(fail-on\): \*\*affected\*\*/);
+  assert.match(affectedSummary, /not proof of compatibility/);
   const safe = report('safe');
   assert.match(renderSummary(safe, evaluateReport(safe, 'breaking')), /Passed: no breaking changes detected/);
 });
@@ -139,8 +141,17 @@ test('CLI uploads authenticated JSON and YAML and returns real exit codes with a
     response = report('safe');
     assert.equal((await run()).code, 0);
     assert.equal((await run({ BREAKCHECK_FAIL_ON: 'breaking' })).code, 0);
+    response = report('warning', [client]);
+    const advisory = await run();
+    assert.equal(advisory.code, 0);
+    assert.match(advisory.output, /^::warning /m);
+    assert.match(advisory.output, /0 breaking, 1 warning, 0 safe/);
+    const block = await run({}, ['--fail-on', 'warning']);
+    assert.equal(block.code, 1);
+    assert.match(block.output, /^::error /m);
+    assert.equal((await run({ BREAKCHECK_FAIL_ON: 'warning' })).code, 1);
     response = report('breaking');
-    const warning = await run({ BREAKCHECK_SPEC_PATH: 'specs/users.json' });
+    const warning = await run({ BREAKCHECK_SPEC_PATH: 'specs/users.json', BREAKCHECK_FAIL_ON: 'affected' });
     assert.equal(warning.code, 0);
     assert.match(warning.output, /^::warning file=specs\/users.json::Field removed$/m);
     const strict = await run({ BREAKCHECK_FAIL_ON: 'breaking' });
@@ -229,4 +240,23 @@ test('unavailable comment permissions do not replace the summary or change the p
   assert.equal(summary.match(/## BreakCheck/g).length, 3);
   assert.match(summary, /Mobile/);
   assert.doesNotMatch(summary, /403|test-token/);
+});
+
+test('warning threshold includes breaks and never treats matched warnings as breaks', () => {
+  const warning = report('warning', [client]);
+  assert.equal(evaluateReport(warning).failed, false);
+  assert.equal(evaluateReport(warning, 'warning').failed, true);
+  assert.equal(evaluateReport(report('breaking'), 'warning').failed, true);
+  assert.equal(evaluateReport(report('safe'), 'warning').failed, false);
+  const affected = evaluateReport(warning, 'affected');
+  assert.equal(affected.failed, false);
+  assert.deepEqual(affected.clients, [client]);
+  assert.doesNotMatch(renderSummary(warning, affected), /without matched app usage/);
+  delete warning.result.summary.warning;
+  assert.throws(() => evaluateReport(warning), /invalid report/);
+  const old = report('safe');
+  delete old.result.summary.warning;
+  assert.equal(evaluateReport(old).counts.warning, 0);
+  old.result.summary.warning = 1;
+  assert.throws(() => evaluateReport(old), /invalid report/);
 });

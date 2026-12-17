@@ -95,6 +95,7 @@
   "summary": {
     "total": 8,
     "breaking": 6,
+    "warning": 0,
     "safe": 2
   }
 }

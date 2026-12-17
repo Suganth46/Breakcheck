@@ -56,16 +56,35 @@ Use `--format github` for a capped job summary and file annotations.
 For a full report, use `--format markdown` (default) or `--format json`. JSON contains
 `changes` and `summary`. Both formats print the full report to stdout even
 when the policy fails. The standalone policy defaults to `breaking`.
-Use `--fail-on never` to report breaking changes without blocking the job.
+Use `--fail-on warning` to block warnings as well as breaking changes.
+Use `--fail-on never` to report all changes without blocking the job.
 Input errors still fail.
 
 | Exit code | Meaning |
 | --- | --- |
 | 0 | Policy passed, report-only mode or an explicitly allowed skip |
-| 1 | At least one breaking change under the default policy |
+| 1 | A change met the selected failure threshold |
 | 2 | Invalid command, unavailable baseline, unreadable file or invalid input. See stderr. |
 
 [Run the same comparison in GitHub Actions](CI.md#compare-two-files).
+
+### Try a warning-only change
+
+The export example adds `202 Accepted` alongside `200 OK`. A client that
+expects the export to be ready immediately may need to handle queued work.
+BreakCheck flags the additional success status as a warning. Both commands
+report one warning, zero breaking changes and zero safe changes.
+
+```sh
+# Exit 0 with the default breaking threshold
+npx --offline breakcheck compare samples/status-v1.yaml samples/status-v2.yaml
+# Exit 1 with the warning threshold
+npx --offline breakcheck compare samples/status-v1.yaml samples/status-v2.yaml --fail-on warning
+```
+
+The dashboard's **Warning** filter shows the changes and matching apps.
+Older reports show zero warnings and keep their saved matches. Run a new
+comparison to apply the current rules.
 
 ### What fails on a pull request?
 
@@ -86,15 +105,15 @@ to block merging when this happens.
 - Local `$ref` resolution, including recursive schemas, and nested field paths.
 - Client registry with owner details, field choices from the latest upload, and
   reviewed request-usage suggestions from HAR logs.
-- Comparison history with saved impact snapshots and breaking/safe change groups.
+- Comparison history with saved impact snapshots and breaking, warning and safe filters.
 - Project sharing with owner, editor, and viewer roles.
 - Optional HTTPS webhook notifications for affected owners after each comparison.
 - Explicit project CI baselines that stay pinned when new specs are uploaded.
 - Revocable project API keys stored only as hashes.
 - CI checks that compare an incoming spec without saving a version or report.
-- GitHub Actions summaries listing affected apps and owners. The default policy
-  fails when a breaking change affects a registered client; optional strict mode
-  fails on any breaking change. Setup is required (see [CI.md](CI.md)).
+- GitHub Actions summaries listing affected apps and owners. By default,
+  any breaking change fails CI. See [CI policies](CI.md#policy-and-exit-codes)
+  to block warnings or use registered app impact.
 
 A rename is a removal plus an addition. In the included demo, `id` becomes
 `userId`: removing `id` is breaking, adding `userId` is safe, and the Mobile App
@@ -186,7 +205,7 @@ flowchart LR
   Auth --> Services[Project, spec, registry and comparison services]
   Services --> Engine[Pure OpenAPI parser + comparison + impact functions]
   Services --> DB[(PostgreSQL via pg)]
-  Engine --> Reports[Breaking/safe changes + affected apps]
+  Engine --> Reports[Breaking, warning and safe changes + affected apps]
   Reports --> UI
   Reports --> CI
   Reports -->|Optional HTTPS event| Webhook[Owner notification webhook]
@@ -633,10 +652,9 @@ Saved reports preserve the registry snapshot from when they were created.
 - Usage is keyed by method, path, request/response location and field; response
   statuses and media types share usage entries. Recursive picker expansion stops
   at repeated schema objects; selecting an object covers its descendants.
-- The default CI policy passes unmatched breaking changes while warning about
-  them; select `BREAKCHECK_FAIL_ON=breaking` to reject all breaking changes.
-  Fork and Dependabot PRs use the standalone check with the base commit by
-  default and fail on any breaking change. See the [CI guide](CI.md#job-summaries-and-annotations).
+- The optional hosted `affected` policy allows unmatched breaking changes.
+  Fork and Dependabot PRs use the standalone check and fall back to the
+  `breaking` threshold when `affected` is configured. See the [CI guide](CI.md#job-summaries-and-annotations).
 - The hosted demo uses free Render and Netlify plans. Treat its data as temporary.
 
 To stop the demo database without deleting its data, run

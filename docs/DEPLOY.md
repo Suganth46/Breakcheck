@@ -130,7 +130,7 @@ The equivalent settings for this demo under **Settings → Secrets and variables
 | Variable | `BREAKCHECK_URL` | `https://breakcheck-api.onrender.com` |
 
 Leave `BREAKCHECK_FROM` unset so the project's pinned v1 is used. The default
-policy is `affected`. There is no root `openapi.json`. The v2 sample removes
+policy is `breaking`. There is no root `openapi.json`. The v2 sample removes
 a field used by Mobile App, so using v2 as the default candidate would fail
 every pull request. The check covers the configured sample contract only.
 
