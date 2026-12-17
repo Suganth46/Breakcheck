@@ -17,6 +17,7 @@ test('metrics correlate a comparison without logging credentials or raw URLs',as
   const id=res.headers.get('x-request-id');
   const data=await (await fetch(url+'/metrics')).text();
   assert.ok(id && data.includes(id) && log.mock.calls[0].arguments[0].includes(id));
+  assert.ok(data.includes('breakcheck_comparison_duration_seconds_count{route="/:id/comparisons",method="POST"} 1'));
   assert.doesNotMatch(data+log.mock.calls[0].arguments[0],/private|hidden/);
   process.env.NODE_ENV='production';
   assert.equal((await fetch(url+'/metrics')).status,404);

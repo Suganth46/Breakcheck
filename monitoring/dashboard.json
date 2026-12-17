@@ -4,9 +4,9 @@
   "refresh": "10s",
   "panels": [
     {"id":1,"type":"timeseries","title":"Requests per second","gridPos":{"x":0,"y":0,"w":12,"h":8},
-      "targets":[{"expr":"rate(breakcheck_requests_total[2m])","legendFormat":"{{route}}"}]},
+      "targets":[{"expr":"rate(breakcheck_requests_total[2m])","legendFormat":"{{method}} {{route}}"}]},
     {"id":2,"type":"timeseries","title":"Mean comparison time (seconds)","gridPos":{"x":12,"y":0,"w":12,"h":8},
-      "targets":[{"expr":"rate(breakcheck_request_duration_seconds_sum{route=~\".*comparisons|/check|/api/sandbox\"}[2m]) / rate(breakcheck_request_duration_seconds_count[2m])","legendFormat":"{{route}}"}]},
+      "targets":[{"expr":"rate(breakcheck_comparison_duration_seconds_sum[2m]) / rate(breakcheck_comparison_duration_seconds_count[2m])","legendFormat":"{{route}}"}]},
     {"id":3,"type":"stat","title":"Failed webhooks","gridPos":{"x":0,"y":8,"w":8,"h":5},
       "targets":[{"expr":"breakcheck_webhook_failures_total"}]}
   ]
