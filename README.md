@@ -219,6 +219,8 @@ to block merging when this happens.
 
 ## Features
 
+[Compatibility rules and examples](https://breakcheck.netlify.app/rules)
+
 - JWT sign-in, owner-scoped projects, and OpenAPI 3.0.x/3.1.x JSON and YAML uploads (2 MB request limit).
 - Breaking-change detection: removed endpoints or response fields, changed field
   types, new required inputs, and optional inputs made required.

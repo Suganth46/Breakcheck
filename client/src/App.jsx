@@ -1,3 +1,4 @@
+import { Rules } from "./Rules";
 import { Sandbox } from "./Sandbox";
 import { SharedReport } from "./SharedReport";
 import { useToast, Skeleton, ToastProvider } from "./Feedback";
@@ -289,6 +290,7 @@ export default function App() {
     <ThemeProvider>
       <ToastProvider>
         <Routes>
+          <Route path="/rules" element={<Rules />} />
           <Route path="/try" element={<Sandbox />} />
           <Route path="/shared/:id" element={<SharedReport />} />
           <Route path="/login" element={<AuthPage key="login" />} />
