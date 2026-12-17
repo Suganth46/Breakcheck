@@ -6,6 +6,7 @@ for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 850 });
     await page.goto("/try");
     const load = page.getByRole("button", { name:"Load sample" });
+    await expect(load).toBeVisible();
     for (let i = 0; i < 4; i++) await page.keyboard.press("Tab");
     await expect(load).toBeFocused();
     await page.keyboard.press("Enter");
