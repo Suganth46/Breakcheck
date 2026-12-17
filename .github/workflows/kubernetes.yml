@@ -1,0 +1,46 @@
+name: Kubernetes
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: helm lint deploy/helm/breakcheck --set ingress.enabled=true,ingress.host=demo.example.org
+      - uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
+        with:
+          cluster_name: breakcheck
+      - name: Load local images
+        run: |
+          docker build -f server/Dockerfile -t breakcheck-api:smoke .
+          docker build -t breakcheck-client:smoke client
+          docker pull postgres:17-alpine
+          kind load docker-image --name breakcheck breakcheck-api:smoke breakcheck-client:smoke postgres:17-alpine
+      - name: Start external PostgreSQL
+        run: |
+          password=$(openssl rand -hex 24)
+          kubectl create secret generic breakcheck-secrets \
+            --from-literal=JWT_SECRET="$(openssl rand -hex 32)" \
+            --from-literal=DATABASE_URL="postgresql://postgres:$password@db:5432/postgres"
+          kubectl run db --image=postgres:17-alpine --env="POSTGRES_PASSWORD=$password" --port=5432
+          kubectl expose pod db --port=5432
+          kubectl wait --for=condition=Ready pod/db --timeout=90s
+          for i in {1..30}; do
+            if kubectl exec db -- pg_isready -h 127.0.0.1 -U postgres; then exit 0; fi
+            sleep 2
+          done
+          exit 1
+      - name: Install and check through the client proxy
+        run: |
+          helm install demo deploy/helm/breakcheck --wait --timeout 3m \
+            --set images.server=breakcheck-api:smoke,images.client=breakcheck-client:smoke
+          kubectl exec deploy/demo-client -- wget -qO- http://127.0.0.1/api/health | jq -e '.status == "ok" and .database == "connected"'
+      - if: failure()
+        run: kubectl get pods,services && kubectl get events
