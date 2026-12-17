@@ -1,15 +1,22 @@
-# BreakCheck [![CI status on main](https://github.com/Suganth46/Breakcheck/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Suganth46/Breakcheck/actions/workflows/ci.yml)
+# BreakCheck
 
-**See which apps an API change could break before you merge.** BreakCheck matches
-OpenAPI changes to the fields each client uses. Rename `id` to `userId` and the
-dashboard shows which app still reads `id` and who owns it. GitHub Actions can
-flag the pull request before it merges.
+[![CI status on main](https://github.com/Suganth46/Breakcheck/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Suganth46/Breakcheck/actions/workflows/ci.yml) [![ISC license](docs/badges/license.svg)](LICENSE) [![Live demo](docs/badges/demo.svg)](https://breakcheck.netlify.app/demo)
 
-[GitHub Action](#github-action) · [Live dashboard](https://breakcheck.netlify.app) · [Quick start](#quick-start) · [Deployment guide](docs/DEPLOY.md) · [2-minute demo](docs/DEMO.md) · [Full report](docs/screenshots/rename-impact.png)
+**See which apps an OpenAPI change could break before you merge.**
+When `id` becomes `userId`, BreakCheck flags Mobile App and shows its owner, Alex Chen.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/screenshots/spec-impact.png">
+  <source media="(max-width: 640px)" srcset="docs/screenshots/spec-comparison-mobile.gif">
+  <img alt="Upload two Users API specs and compare them. Removing id breaks Mobile App, owned by Alex Chen. Adding userId is safe." src="docs/screenshots/spec-comparison.gif">
+</picture>
+
+[Quick start](#quick-start) · [GitHub Action](#github-action) · [Architecture](#architecture) · [Walkthrough](docs/DEMO.md) · [Deployment](docs/DEPLOY.md) · [Full report](docs/screenshots/rename-impact.png)
 
 ## GitHub Action
 
-Check an OpenAPI 3.0 or 3.1 spec on each pull request. The Action runs on
+Check an OpenAPI 3.0 or 3.1 spec on each pull request.
+The [BreakCheck Action](https://github.com/marketplace/actions/breakcheck-openapi-compatibility) runs on
 your runner with Bash and Node.js 22.12+ and includes its dependencies.
 No npm install, BreakCheck account or API key is needed.
 
@@ -210,7 +217,7 @@ to block merging when this happens.
 
 ## Features
 
-- JWT sign-in, owner-scoped projects, and OpenAPI 3.0.x/3.1.x JSON uploads (2 MB request limit).
+- JWT sign-in, owner-scoped projects, and OpenAPI 3.0.x/3.1.x JSON and YAML uploads (2 MB request limit).
 - Breaking-change detection: removed endpoints or response fields, changed field
   types, new required inputs, and optional inputs made required.
 - Local `$ref` resolution, including recursive schemas, and nested field paths.
@@ -307,20 +314,15 @@ before running the updated API; fresh databases receive the same table from
 
 ## Architecture
 
-```mermaid
-flowchart LR
-  Developer[Developer] --> UI[React + Vite dashboard]
-  UI -->|JWT / JSON| API[Express 5 API]
-  CI[GitHub Actions] -->|Project API key + candidate spec| API
-  API --> Auth[JWT / API-key authentication and ownership checks]
-  Auth --> Services[Project, spec, registry and comparison services]
-  Services --> Engine[Pure OpenAPI parser + comparison + impact functions]
-  Services --> DB[(PostgreSQL via pg)]
-  Engine --> Reports[Breaking, warning and safe changes + affected apps]
-  Reports --> UI
-  Reports --> CI
-  Reports -->|Optional HTTPS event| Webhook[Owner notification webhook]
-```
+![The React client and hosted CI check call the Express API, which reads PostgreSQL and can send owner webhooks. The standalone Action and CLI run the comparison locally.](docs/architecture.svg)
+
+The dashboard saves comparisons. When a breaking change affects a registered
+app, the API can send a [signed webhook](#owner-notification-webhook) after
+saving the report. The [hosted CI check](CI.md) reads the project's baseline
+and client usage without saving the proposed spec or triggering webhooks.
+
+The [standalone Action](#github-action) and CLI use the same comparison
+engine on the runner. They report changes without querying the client registry.
 
 The backend uses Node.js ES modules and parameterized SQL with `pg`, without an
 ORM. Passwords use bcrypt; JWTs expire after one hour. API keys contain 256 random
