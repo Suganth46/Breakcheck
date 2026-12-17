@@ -23,7 +23,7 @@ No npm install, BreakCheck account or API key is needed.
 After checkout, add this step.
 
 ```yaml
-- uses: Suganth46/Breakcheck@v1
+- uses: Suganth46/Breakcheck@v2.0.0
   with:
     baseline: api/released.yaml
     spec: api/openapi.yaml
@@ -55,7 +55,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
-      - uses: Suganth46/Breakcheck@v1
+      - uses: Suganth46/Breakcheck@v2.0.0
         id: check
         with:
           baseline: git:${{ github.event.pull_request.base.sha }}:api/openapi.yaml
@@ -69,7 +69,7 @@ come from the checkout. Use the Git example above to keep a pull request
 from changing its own baseline.
 
 ```yaml
-- uses: Suganth46/Breakcheck@v1
+- uses: Suganth46/Breakcheck@v2.0.0
   id: check
   with:
     baseline: api/released.yaml
@@ -80,7 +80,7 @@ For a **workflow artifact**, [upload a spec on the default branch](CI.md#upload-
 Keep `contents: read` and add `actions: read` under `permissions`. Replace the last step with
 
 ```yaml
-- uses: Suganth46/Breakcheck@v1
+- uses: Suganth46/Breakcheck@v2.0.0
   id: check
   with:
     baseline: artifact:openapi
@@ -245,7 +245,7 @@ to block merging when this happens.
 - Optional HTTPS webhook notifications for affected owners after each comparison.
 - Explicit project CI baselines that stay pinned when new specs are uploaded.
 - Revocable project API keys stored only as hashes.
-- CI checks that compare an incoming spec without saving a version or report.
+- CI checks that never save a spec version. Saving a report for a PR link is opt-in.
 - GitHub Actions summaries listing affected apps and owners. By default,
   any breaking change fails CI. See [CI policies](CI.md#policy-and-exit-codes)
   to block warnings or use registered app impact.
@@ -256,7 +256,7 @@ that reads `id` is affected.
 
 ## Owner notification webhook
 
-Set `BREAKCHECK_OWNER_WEBHOOK_URL` to an HTTPS endpoint and set
+For the default JSON format, set `BREAKCHECK_OWNER_WEBHOOK_URL` to an HTTPS endpoint and set
 `BREAKCHECK_WEBHOOK_SECRET` to a random secret of at least 32 bytes (generate with
 `openssl rand -hex 32`). Configure the same secret at the receiver. Docker Compose
 passes both variables from its environment. A URL without a valid secret sends

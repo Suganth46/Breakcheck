@@ -1,3 +1,4 @@
+import { setTimeout as wait } from 'node:timers/promises';
 import { fromBufferPromise } from 'yauzl';
 import { maxSpecBytes } from '@breakcheck/input';
 import { download, MissingBaseline, readLimited } from './download.js';
@@ -78,7 +79,15 @@ export async function githubBaseline(kind, name, {
     return request(`${base}/releases/assets/${asset.id}`, { token, signal, accept: 'application/octet-stream' });
   }
 
-  const item = await findArtifact(api, name, runId);
+  let item = await findArtifact(api, name, runId);
+  // A just-uploaded artifact can take several seconds to appear in the REST API.
+  if (runId && runId === process.env.GITHUB_RUN_ID) {
+    for (const delay of [500, 1000, 2000, 4000]) {
+      if (item) break;
+      await wait(delay, undefined, { signal });
+      item = await findArtifact(api, name, runId);
+    }
+  }
   if (!item) throw new MissingBaseline('Baseline artifact not found. Upload it on push to the default branch or specify a run-id.');
   if (item.expired) throw new MissingBaseline('Baseline artifact expired. Upload a fresh spec or increase retention-days.');
   try {
