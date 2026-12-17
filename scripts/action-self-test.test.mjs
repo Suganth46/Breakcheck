@@ -1,0 +1,140 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { parse } from 'yaml';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const v1 = 'samples/users-v1.json';
+const v2 = 'samples/users-v2.json';
+const missingSpec = 'samples/missing.json';
+
+async function scratch(t) {
+  const directory = await mkdtemp(join(tmpdir(), 'breakcheck-action-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  return directory;
+}
+
+test('the composite action preserves statuses and keeps each comparison report available', async t => {
+  const directory = await scratch(t);
+  const action = parse(await readFile(new URL('../action.yml', import.meta.url), 'utf8'));
+  const step = action.runs.steps.find(({ id }) => id === 'compare');
+
+  async function compare(name, baseline, spec, status, inputs = {}) {
+    const values = { baseline, spec, ...inputs };
+    const env = Object.fromEntries(Object.entries(step.env).map(([key, expression]) => {
+      const [, input] = /^\$\{\{ inputs\.([\w-]+) \}\}$/.exec(expression);
+      return [key, values[input] ?? action.inputs[input].default ?? ''];
+    }));
+    const output = join(directory, name);
+    const result = spawnSync(step.shell, ['--noprofile', '--norc', '-eo', 'pipefail', '-c', step.run], {
+      cwd: root,
+      encoding: 'utf8',
+      timeout: 5000,
+      env: {
+        PATH: process.env.PATH,
+        ...env,
+        GITHUB_ACTION_PATH: root,
+        GITHUB_OUTPUT: output,
+        RUNNER_TEMP: directory,
+      },
+    });
+    assert.equal(result.status, status, result.stderr || result.error?.message);
+    const entries = (await readFile(output, 'utf8')).trim().split('\n');
+    const outputs = Object.fromEntries(entries.map(line => line.split(/=(.*)/s)));
+    assert.equal(outputs['exit-code'], String(status));
+    return outputs;
+  }
+
+  const breaking = await compare('breaking', v1, v2, 1);
+  // Exercise the shell input boundary with a real file whose name contains spaces.
+  const spacedSpec = join(directory, 'users current.json');
+  await writeFile(spacedSpec, await readFile(join(root, v1)));
+  const safe = await compare('safe', 'samples/users-empty.json', spacedSpec, 0);
+  const rejected = await compare('missing', missingSpec, v2, 2, { 'fail-on': 'never' });
+  const skipped = await compare('first_run', missingSpec, v2, 0, { 'on-missing-baseline': 'notice' });
+
+  const reportPaths = [breaking, safe, skipped].map(outputs => outputs['report-path']);
+  assert.equal(new Set(reportPaths).size, reportPaths.length);
+  for (const [outputs, breakingCount] of [[breaking, 1], [safe, 0]]) {
+    assert.equal(outputs['breaking-count'], String(breakingCount));
+    assert.equal(outputs['warning-count'], '0');
+    assert.equal(outputs['safe-count'], '1');
+    const report = JSON.parse(await readFile(outputs['report-path'], 'utf8'));
+    assert.deepEqual(report.summary, { total: breakingCount + 1, breaking: breakingCount, safe: 1 });
+  }
+  assert.deepEqual(rejected, { 'exit-code': '2' });
+  assert.deepEqual(Object.keys(skipped).sort(), ['exit-code', 'report-path']);
+  const skipReport = JSON.parse(await readFile(skipped['report-path'], 'utf8'));
+  assert.equal(skipReport.skipped, true);
+  assert.match(skipReport.message, /local file not found/i);
+});
+
+test('the workflow verifier rejects masked failures and reports with incorrect change details', async t => {
+  const directory = await scratch(t);
+  const breakingReport = {
+    summary: { total: 2, breaking: 1, safe: 1 },
+    changes: [
+      { type: 'field_removed', severity: 'breaking', field: 'id' },
+      { type: 'field_added', severity: 'safe', field: 'userId' },
+    ],
+  };
+  const safeReport = {
+    summary: { total: 1, breaking: 0, safe: 1 },
+    changes: [{ type: 'endpoint_added', severity: 'safe', field: null }],
+  };
+  const [breakingPath, safePath, skipPath] = await Promise.all([
+    ['breaking', breakingReport], ['safe', safeReport],
+    ['skipped', { skipped: true, message: 'Comparison skipped. Local file not found.' }],
+  ].map(async ([name, report]) => {
+    const path = join(directory, name + '.json');
+    await writeFile(path, JSON.stringify(report));
+    return path;
+  }));
+
+  const comparison = (code, count, path) => ({
+    outcome: code === 0 ? 'success' : 'failure',
+    conclusion: 'success',
+    outputs: {
+      'exit-code': String(code), 'breaking-count': String(count),
+      'warning-count': '0', 'safe-count': '1', 'report-path': path,
+    },
+  });
+  const steps = {
+    breaking: comparison(1, 1, breakingPath),
+    safe: comparison(0, 0, safePath),
+    advisory: comparison(0, 1, breakingPath),
+    git: comparison(1, 1, breakingPath),
+    artifact: comparison(1, 1, breakingPath),
+    missing: { outcome: 'failure', conclusion: 'success', outputs: { 'exit-code': '2' } },
+    first_run: { outcome: 'success', outputs: { 'exit-code': '0', 'report-path': skipPath } },
+  };
+  const run = overrides => spawnSync(process.execPath, ['scripts/assert-action.mjs'], {
+    cwd: root,
+    encoding: 'utf8',
+    timeout: 5000,
+    env: { STEPS: JSON.stringify({ ...steps, ...overrides }) },
+  });
+  const valid = run();
+  assert.equal(valid.status, 0, valid.stderr || valid.error?.message);
+
+  const maskedFailure = run({ breaking: { ...steps.breaking, outcome: 'success' } });
+  assert.equal(maskedFailure.status, 1);
+  assert.match(maskedFailure.stderr, /breaking outcome/);
+
+  const unexpectedReport = run({ missing: {
+    ...steps.missing, outputs: { ...steps.missing.outputs, 'report-path': skipPath },
+  } });
+  assert.equal(unexpectedReport.status, 1);
+  assert.match(unexpectedReport.stderr, /Input errors must not produce a comparison/);
+
+  // Keep the counts correct so this catches false positives from checking counts alone.
+  breakingReport.changes[0].field = 'email';
+  await writeFile(breakingPath, JSON.stringify(breakingReport));
+  const wrongChange = run();
+  assert.equal(wrongChange.status, 1);
+  assert.match(wrongChange.stderr, /breaking changes/);
+});

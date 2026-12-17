@@ -105,3 +105,33 @@ test('report-only mode preserves the breaking change and still fails on invalid 
   assert.deepEqual(report.summary, { total: 2, breaking: 1, safe: 1 });
   assert.equal(run('samples/missing.json').status, 2);
 });
+
+test('report-only summaries identify the policy and retain the original severity', () => {
+  const result = { changes: [change], summary: { breaking: 1, safe: 0 } };
+  const summary = renderSummary({ result }, { ...decision, failOn: 'never', failed: false });
+  assert.match(summary, /Report only: changes do not fail this check/);
+  assert.match(summary, /Policy \(fail-on\): \*\*never\*\*/);
+  assert.match(summary, /^\| breaking \| .*id was removed/m);
+  assert.doesNotMatch(summary, /without matched app usage/);
+});
+
+test('JSON report-only mode changes the exit code and preserves the comparison', () => {
+  const cli = fileURLToPath(new URL('../bin/breakcheck.js', import.meta.url));
+  const cwd = fileURLToPath(new URL('../../../', import.meta.url));
+  const run = policy => spawnSync(process.execPath, [
+    cli, 'compare', 'samples/users-v1.json', 'samples/users-v2.json', '--format', 'json', '--fail-on', policy,
+  ], { cwd, encoding: 'utf8', env: {}, timeout: 5000 });
+
+  const strict = run('breaking');
+  const advisory = run('never');
+  assert.equal(strict.status, 1, strict.stderr || strict.error?.message);
+  assert.equal(advisory.status, 0, advisory.stderr || advisory.error?.message);
+  const report = JSON.parse(advisory.stdout);
+  assert.deepEqual(report, JSON.parse(strict.stdout));
+  assert.equal(report.summary.breaking, 1);
+
+  const invalid = run('affected');
+  assert.equal(invalid.status, 2, invalid.stderr || invalid.error?.message);
+  assert.match(invalid.stderr, /fail-on must be breaking or never/);
+  assert.equal(invalid.stdout, '');
+});
