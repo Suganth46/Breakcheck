@@ -29,3 +29,21 @@ test('3.1 type unions and constants ignore examples and webhooks', () => {
   assert.deepEqual(diff(a,b), []);
   assert.equal(diff(a, spec({ type: 'string', const: 'y' })).length, 6);
 });
+
+for (const key of ['minimum','maximum','minLength','maxLength','minItems','maxItems',
+  'exclusiveMinimum','exclusiveMaximum','pattern','format']) {
+  test(key + ' in both directions on inputs and outputs', () => {
+    const text = ['format','pattern'].includes(key);
+    const a = spec(text ? {} : { [key]: /max/i.test(key) ? 10 : 1 });
+    const b = spec({ [key]: text ? 'date' : 5 });
+    const severity = changes => changes.map(c => c.severity);
+    assert.deepEqual(severity(diff(a,b)), ['breaking','safe']);
+    assert.deepEqual(severity(diff(b,a)), ['safe','warning']);
+    if (text) assert.deepEqual(severity(diff(b,spec({ [key]: 'date-time' }))), ['breaking','warning']);
+    assert.match(diff(a,b)[0].message, /from .+ to .+/);
+  });
+}
+test('exclusive bounds normalize across versions', () => {
+  const a = { ...spec({ minimum: 0, exclusiveMinimum: true }), openapi: '3.0.3' };
+  assert.deepEqual(diff(a, spec({ exclusiveMinimum: 0 })), []);
+});

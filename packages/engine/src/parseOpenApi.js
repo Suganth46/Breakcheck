@@ -1,3 +1,4 @@
+import { constraints } from './constraints.js';
 import { validateOpenApi } from './openapi.mjs';
 
 const methods = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace'];
@@ -201,6 +202,8 @@ export function parseOpenApi(document) {
       }
     }
 
+    const limits = constraints(source);
+    if (limits) node.limits = limits;
     const types = source.type === undefined ? [] : [].concat(source.type);
     if (types.some((type) => !schemaTypes.has(type))) throw invalid('Invalid schema type');
     if (source.nullable === true && types.length) types.push('null');

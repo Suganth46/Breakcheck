@@ -1,3 +1,4 @@
+import { combineLimits } from './constraints.js';
 import { combineEnums, enumValues } from './enumValues.js';
 
 const allTypes = ['array', 'boolean', 'integer', 'null', 'number', 'object', 'string'];
@@ -25,6 +26,7 @@ function combine(views, kind) {
   if (!views.length) return emptyView();
   const result = emptyView();
   result.types = new Set(views[0].types);
+  result.limits = combineLimits(views, kind);
   result.enum = combineEnums(views, kind);
   result.required = new Set(views[0].required);
   result.readOnly = views[0].readOnly;
@@ -72,6 +74,7 @@ function ownView(node, id) {
     // JSON Schema's number type also accepts integers.
     if (view.types.has('number')) view.types.add('integer');
   }
+  view.limits = node.limits;
   view.enum = enumValues(node.enum);
   view.required = new Set(node.required ?? []);
   view.properties = new Map((node.properties ?? []).map(property =>

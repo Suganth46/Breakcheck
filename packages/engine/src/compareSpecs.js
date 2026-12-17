@@ -1,3 +1,4 @@
+import { compareLimits } from './constraints.js';
 import { compareEnums } from './enumValues.js';
 import { parseOpenApi } from './parseOpenApi.js';
 import { describeSchema, schemaExpression, typeNames } from './schemaView.js';
@@ -27,8 +28,7 @@ export function compareParsedSpecs(before, after) {
   const afterViews = new Map();
 
   function report(type, severity, context, field, message, details = {}) {
-    // Only enum rules apply to response headers.
-    if (context.location === 'response' && context.headerName && !type.startsWith('enum_')) return;
+    if (context.location === 'response' && context.headerName && !type.startsWith('enum_') && type !== 'constraint_changed') return;
     changes.push({
       type, severity, ...context, field,
       message: `${context.method} ${context.path} ${context.schemaBranch ? `schema branch ${context.schemaBranch} ` : ''}${message}`,
@@ -81,6 +81,7 @@ export function compareParsedSpecs(before, after) {
       // each usage while recursive schemas cannot loop forever.
       const pair = JSON.stringify([previous?.identity ?? null, next?.identity ?? null]);
       if (active.has(pair)) continue;
+      if (previous && next) compareLimits(previous.limits, next.limits, details, field, report);
       if (previous && next) compareEnums(previous.enum, next.enum, details, field, report);
       active.add(pair);
       stack.push({ exit: pair });
