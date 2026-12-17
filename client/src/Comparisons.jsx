@@ -114,11 +114,11 @@ export function ComparisonReport({ comparison, versionName }) {
         {comparison.from_version ?? versionName(comparison.from_spec_id)} to{" "}
         {comparison.to_version ?? versionName(comparison.to_spec_id)}
       </h3>
-      <p className="help">
+      {comparison.created_at && <p className="help">
         Saved {new Date(comparison.created_at).toLocaleString()}. App usage and
         owners reflect the time this comparison was run.
-      </p>
-      <p className="impact-verdict">{verdict}</p>
+      </p>}
+      {result.impact && <p className="impact-verdict">{verdict}</p>}
       <dl className="report-summary">
         <div className={affectedCount > 0 ? `affected-count ${impactClass}` : "affected-count"}>
           <dt>Affected {pluralize(affectedCount, "app")}</dt>
@@ -157,7 +157,7 @@ export function ComparisonReport({ comparison, versionName }) {
           affected.
         </p>
       )}
-      {!result.impact && (
+      {comparison.created_at && !result.impact && (
         <p className="help">
           This saved report has no impact data. Run a new comparison to include
           current app usage.

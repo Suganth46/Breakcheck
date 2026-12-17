@@ -1,6 +1,6 @@
 # BreakCheck
 
-[![CI status on main](https://github.com/Suganth46/Breakcheck/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Suganth46/Breakcheck/actions/workflows/ci.yml) [![ISC license](docs/badges/license.svg)](LICENSE) [![Live demo](docs/badges/demo.svg)](https://breakcheck.netlify.app/demo)
+[![CI status on main](https://github.com/Suganth46/Breakcheck/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Suganth46/Breakcheck/actions/workflows/ci.yml) [![ISC license](docs/badges/license.svg)](LICENSE) [![Live demo](docs/badges/demo.svg)](https://breakcheck.netlify.app/try)
 
 **See which apps an OpenAPI change could break before you merge.**
 When `id` becomes `userId`, BreakCheck flags Mobile App and shows its owner, Alex Chen.
@@ -105,6 +105,8 @@ The job summary and annotations highlight changes. The [dashboard](#quick-start)
 can also match changes to registered client apps.
 
 ## Live demo
+
+[Try without signing up](https://breakcheck.netlify.app/try). Select **Load sample** for an instant comparison.
 
 **[Try the live demo](https://breakcheck.netlify.app/demo)**. Save your generated
 login privately and choose **Sign in as demo**. Your copy opens the saved

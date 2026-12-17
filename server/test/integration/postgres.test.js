@@ -60,6 +60,15 @@ test('API and SQL work against PostgreSQL', { timeout: 60000 }, async t => {
       assert.equal((await pool.query('SELECT id FROM users')).rowCount, 0);
     });
 
+    await t.test('sandbox compares without authentication or storage', async () => {
+      const [from,to] = specs.map(s => JSON.stringify(s));
+      const {result} = await request('POST','/api/sandbox',null,{from,to});
+      assert.equal(result.summary.breaking,1);
+      assert.equal((await pool.query('SELECT id FROM specs')).rowCount,0);
+      await request('POST','/api/sandbox',null,{from,to:'bad'},400);
+      await request('POST','/api/sandbox',null,{from,to:'x'.repeat(2097152)},413);
+    });
+
     await t.test('register/login persist users and enforce unique email', async () => {
       for (const name of ['Alice', 'Bob', 'Carol', 'Dave']) {
         const email = `${name.toLowerCase()}@example.test`;
