@@ -80,3 +80,28 @@ test('untrusted names cannot inject Markdown rows or workflow commands', () => {
     '::error file=dir/a%3Ab%2C%25%0A.yml,line=3::100%25 | <b>%0D%0A::error::extra',
   ]);
 });
+
+test('report-only mode preserves the breaking change and still fails on invalid input', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'breakcheck-outputs-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const output = join(directory, 'outputs');
+  const cli = fileURLToPath(new URL('../bin/breakcheck.js', import.meta.url));
+  const cwd = fileURLToPath(new URL('../../../', import.meta.url));
+  const run = spec => spawnSync(process.execPath, [
+    cli, 'compare', '--format', 'github', '--fail-on', 'never', '--', 'samples/users-v1.json', spec,
+  ], { cwd, encoding: 'utf8', env: { GITHUB_OUTPUT: output, RUNNER_TEMP: directory } });
+
+  const result = run('samples/users-v2.json');
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /Report only/);
+  assert.match(result.stdout, /^::warning .*id was removed$/m);
+  assert.doesNotMatch(result.stdout, /::error|registered app/);
+  const lines = (await readFile(output, 'utf8')).trim().split('\n');
+  const outputs = Object.fromEntries(lines.map(line => line.split(/=(.*)/s)));
+  assert.equal(outputs['breaking-count'], '1');
+  assert.equal(outputs['warning-count'], '0');
+  assert.equal(outputs['safe-count'], '1');
+  const report = JSON.parse(await readFile(outputs['report-path'], 'utf8'));
+  assert.deepEqual(report.summary, { total: 2, breaking: 1, safe: 1 });
+  assert.equal(run('samples/missing.json').status, 2);
+});

@@ -1,11 +1,13 @@
 #!/usr/bin/env node
-import { appendFile, readFile } from 'node:fs/promises';
+import { appendFile, mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { annotations, renderSummary } from '../src/github.mjs';
 import { MissingBaseline } from '../src/download.js';
 import { compareFiles, formatMarkdown } from '../src/compare.js';
 
-const usage = 'Usage: breakcheck compare <baseline> <current> [--fail-on breaking] [--format json|markdown|github] [--run-id ID] [--on-missing-baseline fail|notice]';
+const usage = 'Usage: breakcheck compare <baseline> <current> [--fail-on breaking|never] [--format json|markdown|github] [--run-id ID] [--on-missing-baseline fail|notice]';
 
 function parseCommand(args) {
   const { positionals, values } = parseArgs({
@@ -22,7 +24,8 @@ function parseCommand(args) {
   if (command !== 'compare' || positionals.length !== 3 || !baseline || !current) {
     throw new Error(usage);
   }
-  if (values['fail-on'] !== 'breaking') throw new Error('fail-on must be breaking.');
+  const failOn = values['fail-on'];
+  if (!['breaking', 'never'].includes(failOn)) throw new Error('fail-on must be breaking or never.');
   if (!['json', 'markdown', 'github'].includes(values.format)) throw new Error('format must be json, markdown or github.');
   if (!['notice', 'fail'].includes(values['on-missing-baseline'])) {
     throw new Error('on-missing-baseline must be notice or fail.');
@@ -31,7 +34,21 @@ function parseCommand(args) {
   if (runId !== undefined && (!baseline.startsWith('artifact:') || !/^[1-9]\d*$/.test(runId))) {
     throw new Error('Use --run-id with a positive run ID and an artifact: baseline.');
   }
-  return { baseline, current, format: values.format, runId, onMissing: values['on-missing-baseline'] };
+  return { baseline, current, format: values.format, failOn, runId, onMissing: values['on-missing-baseline'] };
+}
+
+async function writeOutputs(report) {
+  if (!process.env.GITHUB_OUTPUT) return;
+  // Consecutive action steps must keep separate reports until the job ends.
+  const directory = await mkdtemp(join(process.env.RUNNER_TEMP || tmpdir(), 'breakcheck-'));
+  const path = join(directory, 'report.json');
+  await writeFile(path, JSON.stringify(report));
+  const outputs = [`report-path=${path}`];
+  if (report.summary) {
+    const { breaking, warning = 0, safe } = report.summary;
+    outputs.push(`breaking-count=${breaking}`, `warning-count=${warning}`, `safe-count=${safe}`);
+  }
+  await appendFile(process.env.GITHUB_OUTPUT, outputs.join('\n') + '\n');
 }
 
 async function main(args) {
@@ -39,7 +56,7 @@ async function main(args) {
     console.log(usage);
     return 0;
   }
-  const { baseline, current, format, runId, onMissing } = parseCommand(args);
+  const { baseline, current, format, failOn, runId, onMissing } = parseCommand(args);
   let report;
   try {
     report = await compareFiles(baseline, current, { runId });
@@ -48,19 +65,21 @@ async function main(args) {
     const message = `Comparison skipped. ${error.message}`;
     if (format === 'json') console.log(JSON.stringify({ skipped: true, message }));
     else if (format === 'github') {
+      await writeOutputs({ skipped: true, message });
       console.log(`::notice::${message}`);
       if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, `## BreakCheck\n\n${message}\n`);
     } else console.log(message);
     return 0;
   }
-  const failed = report.summary.breaking > 0;
+  const failed = failOn === 'breaking' && report.summary.breaking > 0;
   if (format === 'github') {
-    const summary = renderSummary({ result: report }, { failOn: 'breaking', failed, clients: [] });
+    await writeOutputs(report);
+    const summary = renderSummary({ result: report }, { failOn, failed, clients: [] });
     const file = process.env.BREAKCHECK_SPEC_PATH || current;
     console.log(summary);
     if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, summary);
     const source = await readFile(current, 'utf8');
-    for (const command of annotations(report, 'breaking', file, source)) console.log(command);
+    for (const command of annotations(report, failOn, file, source)) console.log(command);
   } else {
     console.log(format === 'json' ? JSON.stringify(report) : formatMarkdown(report));
   }

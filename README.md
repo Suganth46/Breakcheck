@@ -56,11 +56,13 @@ Use `--format github` for a capped job summary and file annotations.
 For a full report, use `--format markdown` (default) or `--format json`. JSON contains
 `changes` and `summary`. Both formats print the full report to stdout even
 when the policy fails. The standalone policy defaults to `breaking`.
+Use `--fail-on never` to report breaking changes without blocking the job.
+Input errors still fail.
 
 | Exit code | Meaning |
 | --- | --- |
-| 0 | No breaking changes or an explicitly allowed skip |
-| 1 | At least one breaking change |
+| 0 | Policy passed, report-only mode or an explicitly allowed skip |
+| 1 | At least one breaking change under the default policy |
 | 2 | Invalid command, unavailable baseline, unreadable file or invalid input. See stderr. |
 
 [Run the same comparison in GitHub Actions](CI.md#compare-two-files).
