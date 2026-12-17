@@ -112,6 +112,7 @@ test('artifact selects the newest successful default-branch upload, then downloa
       case '/repos/owner/repo/actions/runs/103': return response({ event: 'push', conclusion: 'failure' });
       case '/repos/owner/repo/actions/runs/102': return response({ event: 'push', conclusion: 'success' });
       case '/repos/owner/repo/actions/artifacts/2/zip':
+        if (headers.Accept !== 'application/vnd.github+json') return response({}, 415);
         return response({}, 302, { location: 'https://storage.example/download' });
       default: assert.fail('unexpected API request');
     }
