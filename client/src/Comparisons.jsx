@@ -482,6 +482,9 @@ export function Comparisons({ project, token, specRevision, role = project.role 
           Viewer access: comparison history is read-only.
         </p>
       )}
+      {initialReportId != null && selection === undefined && !history.loading && !history.error && !report && (
+        <p role="alert">This comparison is unavailable. Check the link or select a saved report.</p>
+      )}
       {busy && <Skeleton report>Running comparison…</Skeleton>}
       {report && role === "owner" && <ShareControls key={report.id} id={report.id} path={path} token={token} />}
       {report && (

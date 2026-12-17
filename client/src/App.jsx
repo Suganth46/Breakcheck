@@ -71,7 +71,10 @@ function AuthPage({ register = false, demo = false }) {
   if (auth.session && demoReport) {
     return <Navigate to={`/projects/${demoReport.project_id}?tab=compare`} replace state={{ reportId: demoReport.id }} />;
   }
-  if (auth.session) return <Navigate to="/" replace />;
+  const target = location.state?.returnTo;
+  const destination = typeof target === "string" && /^\/projects\/[1-9]\d*(?:\?[^#]*)?$/.test(target)
+    ? target : "/";
+  if (auth.session) return <Navigate to={destination} replace />;
 
   async function submit(event) {
     event.preventDefault();
@@ -102,7 +105,7 @@ function AuthPage({ register = false, demo = false }) {
         });
       } else {
         auth.signIn(await apiRequest("/auth/login", { method: "POST", body }));
-        navigate("/", { replace: true });
+        navigate(destination, { replace: true });
       }
     } catch (error) {
       setError(error.message);
@@ -232,7 +235,9 @@ function AuthPage({ register = false, demo = false }) {
 function Workspace() {
   const auth = useAuth();
   const location = useLocation();
-  if (!auth.session) return <Navigate to="/login" replace />;
+  if (!auth.session) {
+    return <Navigate to="/login" replace state={{ returnTo: location.pathname + location.search }} />;
+  }
   return (
     <div className="workspace">
       <header>
