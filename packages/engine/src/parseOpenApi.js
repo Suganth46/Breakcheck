@@ -132,6 +132,7 @@ export function parseOpenApi(document) {
         throw invalid('Parameter must have a name and a valid location');
       }
       return {
+        ...(parameter.deprecated === true && { deprecated: true }),
         name: parameter.in === 'header' ? parameter.name.toLowerCase() : parameter.name,
         in: parameter.in,
         required: parameter.in === 'path' || parameter.required === true,
@@ -176,6 +177,7 @@ export function parseOpenApi(document) {
         });
 
       endpoints.push({
+        ...(operation.deprecated === true && { deprecated: true }),
         method: method.toUpperCase(),
         path,
         parameters: [...merged.values()].sort((a, b) =>
@@ -202,6 +204,7 @@ export function parseOpenApi(document) {
       }
     }
 
+    if (source.deprecated === true) node.deprecated = true;
     const limits = constraints(source);
     if (limits) node.limits = limits;
     const types = source.type === undefined ? [] : [].concat(source.type);

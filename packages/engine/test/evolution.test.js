@@ -47,3 +47,13 @@ test('exclusive bounds normalize across versions', () => {
   const a = { ...spec({ minimum: 0, exclusiveMinimum: true }), openapi: '3.0.3' };
   assert.deepEqual(diff(a, spec({ exclusiveMinimum: 0 })), []);
 });
+
+test('deprecated operations, parameters and fields include registered consumers and removal history', () => {
+  const old = api({ deprecated: true, parameters: [{name:'id', in:'query', deprecated:true}] });
+  const usage = {method:'POST',path:'/items',location:'request',field:'id'};
+  const { changes } = addImpactReport(compareSpecs(api({}), old), [{id:1,field_usage:[usage]}]);
+  assert.equal(changes.filter(c=>c.type==='deprecated' && c.affected_clients.length).length,2);
+  assert.match(diff(old, api({}))[0].message, /previously deprecated/);
+  assert.match(diff(old, api({}, {paths:{}}))[0].message, /previously deprecated/);
+  assert.deepEqual(diff(spec({}),spec({deprecated:true})).map(c=>c.severity),['warning','warning']);
+});

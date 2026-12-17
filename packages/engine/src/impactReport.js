@@ -5,7 +5,7 @@ function containsField(parent, child) {
 
 function matchesUsage(change, usage) {
   if (change.method !== usage.method || change.path !== usage.path) return false;
-  if (change.type === 'endpoint_removed') return true;
+  if (change.field === null) return true;
   // Any registered usage establishes that this app calls the endpoint.
   if (change.location === 'request' && ['input_required', 'parameter_added', 'request_body_added', 'field_added'].includes(change.type)) {
     return true;

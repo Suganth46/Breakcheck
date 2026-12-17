@@ -26,6 +26,7 @@ function combine(views, kind) {
   if (!views.length) return emptyView();
   const result = emptyView();
   result.types = new Set(views[0].types);
+  result.deprecated = kind === 'all' ? views.some(v => v.deprecated) : views.every(v => v.deprecated);
   result.limits = combineLimits(views, kind);
   result.enum = combineEnums(views, kind);
   result.required = new Set(views[0].required);
@@ -74,6 +75,7 @@ function ownView(node, id) {
     // JSON Schema's number type also accepts integers.
     if (view.types.has('number')) view.types.add('integer');
   }
+  view.deprecated = node.deprecated;
   view.limits = node.limits;
   view.enum = enumValues(node.enum);
   view.required = new Set(node.required ?? []);
