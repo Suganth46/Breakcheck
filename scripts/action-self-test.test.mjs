@@ -212,3 +212,34 @@ test('connected mode sends the selected spec and baseline to the configured API'
   assert.match(result.stdout, /::add-mask::fixture-key/);
   assert.doesNotMatch(result.stdout.replace('::add-mask::fixture-key', ''), /fixture-key/);
 });
+
+test('consumer PR cannot remove a match by changing its usage file', async t => {
+  const cwd = await scratch(t);
+  function git(...args) {
+    const result = spawnSync('git', args, { cwd, encoding:'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout.trim();
+  }
+  git('init', '-q');
+  await cp(join(root,'samples'), join(cwd,'samples'), {recursive:true});
+  git('add', 'samples/usage.yaml');
+  git('-c','user.name=Fixture','-c','user.email=fixture@example.test','commit','-qm','base');
+  const sha = git('rev-parse','HEAD');
+  const event = join(cwd, 'event.json');
+  await writeFile(event, JSON.stringify({ pull_request:{ base:{sha} } }));
+  const usage = join(cwd, 'samples/usage.yaml');
+  await writeFile(usage, (await readFile(usage,'utf8')).replace('field: id', 'field: name'));
+  const check = () => spawnSync(process.execPath, [join(root,'dist/breakcheck.mjs')], {
+    cwd, encoding:'utf8', env: { PATH:process.env.PATH, INPUT_SPEC:v2, INPUT_BASELINE:v1,
+      GITHUB_EVENT_PATH:event, GITHUB_EVENT_NAME:'pull_request', INPUT_USAGE:'samples/usage.yaml',
+      'INPUT_FAIL-ON':'affected', RUNNER_TEMP:cwd },
+  });
+  const result = check();
+  assert.equal(result.status, 1, result.stdout + result.stderr);
+  assert.match(result.stdout, /Usage edits proposed/);
+  assert.match(result.stdout, /Mobile team/);
+  await writeFile(usage, 'invalid');
+  assert.equal(check().status, 2);
+  await rm(usage);
+  assert.equal(check().status, 2);
+});

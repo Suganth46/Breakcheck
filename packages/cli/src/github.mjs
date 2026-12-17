@@ -59,6 +59,10 @@ export function renderSummary({ result }, decision) {
   if (failOn === 'affected' && warnings.some(change => change.severity === 'breaking')) {
     lines.push('Breaking changes exist without matched app usage. This is not proof of compatibility.', '');
   }
+  if (result.usage?.base) {
+    lines.push('Enforced usage from PR base `' + result.usage.base + '`.', '');
+    if (result.usage.proposedChanges) lines.push('**Usage edits proposed.** Review them separately. They did not affect this decision.', '');
+  }
   if (result.changes.length) {
     lines.push('| Severity | Operation | Change |', '| --- | --- | --- |');
     const rows = [...errors, ...warnings, ...safe].slice(0, maxChanges);

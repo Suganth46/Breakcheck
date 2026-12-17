@@ -13,8 +13,10 @@ inputs:
     description: Optional HTTPS origin of a BreakCheck API
   api-key:
     description: Project secret for connected mode
+  usage:
+    description: Optional repository-relative client usage file. PRs enforce the trusted base copy.
   fail-on:
-    description: Block breaking changes (breaking), warnings and breaking changes (warning), or neither (never)
+    description: Block breaking changes (breaking), warnings and breaking changes (warning), affected apps (affected with usage), or neither (never)
     default: breaking
   on-missing-baseline:
     description: Fail the check (fail) or skip with a notice (notice)

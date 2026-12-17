@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "exports": { ".": "./src/parseOpenApiInput.js", "./download": "./src/download.js" },
+  "exports": { ".": "./src/parseOpenApiInput.js", "./usage": "./src/usage.js", "./download": "./src/download.js" },
   "license": "ISC",
   "scripts": {
     "test": "node --test test/*.test.js"

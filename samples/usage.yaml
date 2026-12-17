@@ -1,0 +1,10 @@
+version: 1
+clients:
+  - name: Mobile
+    owner: Mobile team
+    usage:
+      - { method: GET, path: '/users/{id}', location: response, field: id }
+  - name: Admin
+    owner: Admin team
+    usage:
+      - { method: GET, path: '/users/{id}', location: response, field: name }
