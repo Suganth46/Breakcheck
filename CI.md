@@ -197,10 +197,11 @@ signed-in project members. Candidate specs are never stored. Leave this
 unset to keep CI checks transient.
 
 For standalone and fork PRs, include `standalone-comment.yml`. This optional
-workflow runs the base branch's bundle under `pull_request_target`, reads only
-the proposed spec as data and uses the built-in token without project secrets.
-It never checks out the head, runs contributor scripts or consumes PR artifacts
-as code. The regular PR check enforces policy even if comments are disabled.
+workflow uses `workflow_run` after the BreakCheck PR workflow completes. It
+requires one open PR matching the exact head SHA and repository. It runs the
+default branch's bundle, reads the candidate spec as data and uses the built-in
+token without project secrets. It never executes contributor scripts or
+downloads PR artifacts. Both workflows must be on the default branch. The regular PR check enforces policy even if comments are disabled.
 
 ## Configure the consuming repository
 
