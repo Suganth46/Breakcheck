@@ -22,10 +22,10 @@ jobs:
           cluster_name: breakcheck
       - name: Load local images
         run: |
-          docker build -f server/Dockerfile -t breakcheck-api:smoke .
-          docker build -t breakcheck-client:smoke client
-          docker pull postgres:17-alpine
-          kind load docker-image --name breakcheck breakcheck-api:smoke breakcheck-client:smoke postgres:17-alpine
+          docker build --provenance=false -f server/Dockerfile -t breakcheck-api:smoke .
+          docker build --provenance=false -t breakcheck-client:smoke client
+          docker save --platform=linux/amd64 breakcheck-api:smoke breakcheck-client:smoke -o "$RUNNER_TEMP/images.tar"
+          kind load image-archive --name breakcheck "$RUNNER_TEMP/images.tar"
       - name: Start external PostgreSQL
         run: |
           password=$(openssl rand -hex 24)
