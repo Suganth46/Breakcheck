@@ -632,6 +632,13 @@ select {
   border-top: 1px solid var(--line);
   padding: 24px 0;
 }
+.change-list code {
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: var(--subtle);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
 .change-list h5 {
   font-size: 18px;
   margin: 12px 0;

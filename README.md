@@ -86,6 +86,25 @@ The dashboard's **Warning** filter shows the changes and matching apps.
 Older reports show zero warnings and keep their saved matches. Run a new
 comparison to apply the current rules.
 
+### Compare enum values
+
+BreakCheck checks allowed values in request and response bodies, parameters
+and headers. A client may still send a removed input or have a switch that
+only handles known output values.
+
+| Enum change | Request | Response |
+| --- | --- | --- |
+| Remove a value | Breaking | Safe |
+| Add a value | Safe | Warning |
+
+```sh
+npx --offline breakcheck compare samples/enum-v1.yaml samples/enum-v2.yaml
+```
+
+The orders example replaces `pending` with `scheduled` on both sides of
+`POST /orders`. Expect one breaking change, one warning and two safe changes.
+The default check exits with code 1 because clients can still send `pending`.
+
 ### What fails on a pull request?
 
 This local replay shows the result of running the CI checker on the

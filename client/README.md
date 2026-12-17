@@ -148,6 +148,11 @@ project-access-protected helper endpoint returning that spec's ID/version and fi
 choices. It reuses the comparison parser and field notation, including local
 references, nested fields, arrays, and circular schemas. Response statuses and
 media types share choices because usage is tracked per endpoint/location/field.
+Select `request · x-state` for a request header named `X-State` and
+`response · header:x-state` for the corresponding response header.
+For enum changes, select the field that the app sends or reads. The report
+identifies matching apps by field, since the registry does not record
+which individual values an app handles.
 `$` tracks the whole body or a schema-free endpoint. Recursive object choices
 cover descendants; expansion stops when a schema repeats.
 

@@ -37,3 +37,19 @@ test('schema-free endpoints remain selectable and external references are reject
     [{ location: 'response', field: '$' }]);
   assert.throws(() => buildUsageOptions(spec({ $ref: 'https://example.test/schema' })), /Only local/);
 });
+
+test('picker exposes response headers separately from body fields and request headers', () => {
+  const document = spec({ properties: { state: { type: 'string' } } });
+  const get = document.paths['/users'].get;
+  get.parameters = [{ name: 'X-State', in: 'header', schema: { enum: ['draft'] } }];
+  get.responses[200].headers = { 'X-State': { $ref: '#/components/headers/State' } };
+  get.responses[201] = { headers: { 'x-state': { schema: { enum: ['submitted'] } } } };
+  document.components = { headers: { State: { schema: { enum: ['draft', 'submitted'] } } } };
+  const [endpoint] = buildUsageOptions(document);
+  assert.deepEqual(endpoint.fields, [
+    { location: 'request', field: 'x-state' },
+    { location: 'response', field: '$' },
+    { location: 'response', field: 'header:x-state' },
+    { location: 'response', field: 'state' },
+  ]);
+});

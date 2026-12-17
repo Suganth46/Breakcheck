@@ -46,6 +46,12 @@ export function buildUsageOptions(content) {
     }
     for (const response of endpoint.responses) {
       for (const media of response.content) walk(media.schema, 'response');
+      for (const header of response.headers) {
+        const field = `header:${header.name}`;
+        add('response', field);
+        walk(header.schema, 'response', field);
+        for (const media of header.content) walk(media.schema, 'response', field);
+      }
     }
     return { method: endpoint.method, path: endpoint.path, fields: [...fields.values()].sort((a, b) =>
       a.location.localeCompare(b.location) || a.field.localeCompare(b.field)) };

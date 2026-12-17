@@ -22,7 +22,7 @@ test('produces the expected endpoint and field model', () => {
   } });
   assert.deepEqual(parseOpenApi(spec), {
     endpoints: [{ method: 'GET', path: '/users', parameters: [], requestBody: null,
-      responses: [{ status: '200', content: [{ mediaType: 'application/json', schema: 0 }] }],
+      responses: [{ status: '200', headers: [], content: [{ mediaType: 'application/json', schema: 0 }] }],
     }],
     schemas: [
       { types: ['object'], required: ['id'], properties: [{ name: 'id', schema: 1 }, { name: 'name', schema: 2 }], readOnly: false, writeOnly: false },
@@ -38,7 +38,7 @@ test('collects HTTP methods and ignores path metadata and extensions', () => {
   for (const method of methods) pathItem[method] = { responses: { 204: { description: 'Empty' } } };
   const model = parseOpenApi({ openapi: '3.1.0', paths: { '/z': {}, 'x-metadata': {}, '/a': pathItem } });
   assert.deepEqual(model.endpoints.map(({ method, path }) => [method, path]), methods.map(method => [method.toUpperCase(), '/a']));
-  assert.deepEqual(model.endpoints[0].responses, [{ status: '204', content: [] }]);
+  assert.deepEqual(model.endpoints[0].responses, [{ status: '204', headers: [], content: [] }]);
 });
 
 test('inherits parameters and overrides them by location and name', () => {

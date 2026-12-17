@@ -53,6 +53,26 @@ parsing throws an `Error` with `status: 400` and `expose: true`.
   exact path templates and a location of `request` or `response`. Use `$` for
   a whole body, `user.id` for a nested field and `items[].id` for an array field.
 
+### Enum changes
+
+`enum_value_added` and `enum_value_removed` include the changed JSON value
+in `enumValue`. The comparison ignores order and duplicates and distinguishes
+numbers, strings, booleans and null. Object member order is immaterial.
+The first enum on an existing schema produces `enum_restricted`. Removing
+the entire restriction produces `enum_unrestricted`. Both carry the finite
+list in `enumValues`.
+
+Narrowing a request is breaking. Widening a response is a warning.
+The opposite changes are safe. The same rules apply to parameters and to
+matching response headers. The field picker uses `header:x-state` for a
+response header named `X-State`. Request headers use the existing parameter
+name, `x-state`. Header names are case-insensitive.
+
+Local references and `allOf` intersect declared enums. The schema view
+combines the values of `anyOf` and `oneOf` when every alternative supplies
+an enum. This compares declared values and does not evaluate all JSON
+Schema constraints or check exclusivity between overlapping alternatives.
+
 ### Schema helpers
 
 - `schemaExpression(id)` converts a schema ID to an expression, or returns

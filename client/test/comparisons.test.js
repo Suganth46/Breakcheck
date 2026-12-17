@@ -441,3 +441,30 @@ test("older comparisons display zero warnings without changing their counts", as
   await act(async () => filter.props.onClick());
   assert.match(text(), /No warnings\./);
 });
+
+test("enum changes show typed values and stay in the correct severity filter", async () => {
+  const report = structuredClone(comparison);
+  const change = (type, severity, location, enumValue) => ({
+    type, severity, location, enumValue, method: "POST", path: "/orders", field: "state", affected_clients: [],
+  });
+  report.result = {
+    summary: { total: 4, breaking: 1, warning: 1, safe: 2 },
+    changes: [
+      change("enum_value_removed", "breaking", "request", "pending"),
+      change("enum_value_added", "warning", "response", "scheduled"),
+      change("enum_value_added", "safe", "request", false),
+      change("enum_value_removed", "safe", "response", null),
+    ],
+  };
+  await act(async () => {
+    root = create(React.createElement(ComparisonReport, { comparison: report, versionName: String }));
+  });
+  const values = () => root.root.findAllByType("code").map(item => item.children[0]);
+  assert.deepEqual(values(), ['"pending"', '"scheduled"', "false", "null"]);
+  assert.match(text(), /Requests no longer accept/);
+  await act(async () => root.root.findByProps({ "aria-label": "Show warning changes" }).props.onClick());
+  assert.deepEqual(values(), ['"scheduled"']);
+  assert.match(text(), /fixed list of values/);
+  await act(async () => root.root.findByProps({ "aria-label": "Show safe changes" }).props.onClick());
+  assert.deepEqual(values(), ["false", "null"]);
+});
