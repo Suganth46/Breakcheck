@@ -15,7 +15,7 @@ When `id` becomes `userId`, BreakCheck flags Mobile App and shows its owner, Ale
 
 ## GitHub Action
 
-Check an OpenAPI 3.0 or 3.1 spec on each pull request.
+Check a Swagger 2.0 or OpenAPI 3.0/3.1 spec on each pull request.
 The [BreakCheck Action](https://github.com/marketplace/actions/breakcheck-openapi-compatibility) runs on
 your runner with Bash and Node.js 22.12+ and includes its dependencies.
 No npm install, BreakCheck account or API key is needed.
@@ -143,7 +143,7 @@ npx --offline breakcheck compare samples/users-v1.json samples/users-v2.json --f
 
 The example exits with **1**. Removing `id` from the response is breaking and
 adding `userId` is safe. Comparing v1 with itself exits with **0**.
-The CLI accepts OpenAPI 3.0.x and 3.1.x in JSON or YAML, up to 2 MB per file.
+The CLI accepts Swagger 2.0 and OpenAPI 3.0.x and 3.1.x in JSON or YAML, up to 2 MB per file.
 It uses the same comparison rules as the dashboard. App impact requires a
 connected project with registered field usage.
 

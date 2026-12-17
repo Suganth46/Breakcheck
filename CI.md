@@ -309,6 +309,6 @@ a field with no registered usage: the check must fail and show that unmatched
 breaking change. Local script tests cannot verify GitHub branch
 rule enforcement; this must be checked in the configured repository.
 
-Candidate specs must use OpenAPI `3.0.x` or `3.1.x` (numeric patch version).
-Swagger 2.0, other versions, and prerelease suffixes are rejected locally before
+Candidate specs must use Swagger 2.0 or OpenAPI `3.0.x` or `3.1.x` (numeric patch version).
+Other versions and prerelease suffixes are rejected locally before
 an HTTP request. The server and CI script use the same validator.

@@ -54,7 +54,16 @@ export function parseOpenApi(document) {
   const schemas = [];
   const pendingSchemas = [];
   const schemaIds = new Map();
-  const supportsSchemaSiblings = !document.openapi.startsWith('3.0.');
+  const swagger = document.swagger === '2.0';
+  const supportsSchemaSiblings = document.openapi?.startsWith('3.1.');
+
+  function legacyContent(schema, types = ['application/json']) {
+    if (!schema) return [];
+    return array(types, 'Media types').map(mediaType => {
+      if (typeof mediaType !== 'string') throw invalid('Expected a media type');
+      return { mediaType, schema: schemaId(schema) };
+    });
+  }
 
   // IDs link to entries in schemas, so recursive schemas stay finite and JSON-safe.
   function schemaId(value) {
@@ -106,9 +115,17 @@ export function parseOpenApi(document) {
     });
   }
 
-  function parameters(values = []) {
+  function parameters(values = [], bodies) {
     return array(values, 'Parameters').map((value) => {
       const parameter = resolveObject(value, 'Parameter');
+      if (swagger && parameter.in === 'body') {
+        bodies.push(parameter);
+        return null;
+      }
+      if (swagger) {
+        const { required, ...schema } = parameter;
+        parameter.schema = schema;
+      }
       if (typeof parameter.name !== 'string' || !parameter.name
           || !['path', 'query', 'header', 'cookie'].includes(parameter.in)) {
         throw invalid('Parameter must have a name and a valid location');
@@ -120,7 +137,7 @@ export function parseOpenApi(document) {
         schema: Object.hasOwn(parameter, 'schema') ? schemaId(parameter.schema) : null,
         content: mediaTypes(parameter.content),
       };
-    });
+    }).filter(Boolean);
   }
 
   const endpoints = [];
@@ -128,18 +145,24 @@ export function parseOpenApi(document) {
     if (path.startsWith('x-')) continue;
     if (!path.startsWith('/')) throw invalid('Endpoint paths must start with /');
     const pathItem = resolveObject(document.paths[path], 'Path item');
-    const inherited = parameters(pathItem.parameters);
+    const bodies = [];
+    const inherited = parameters(pathItem.parameters, bodies);
 
     for (const method of methods) {
       if (!Object.hasOwn(pathItem, method)) continue;
       const operation = object(pathItem[method], 'Operation');
       const merged = new Map();
-      for (const parameter of [...inherited, ...parameters(operation.parameters)]) {
+      const inputs = [...bodies];
+      for (const parameter of [...inherited, ...parameters(operation.parameters, inputs)]) {
         merged.set(JSON.stringify([parameter.in, parameter.name]), parameter);
       }
 
       let requestBody = null;
-      if (Object.hasOwn(operation, 'requestBody')) {
+      if (inputs.length) {
+        const body = inputs.at(-1);
+        requestBody = { required: body.required === true,
+          content: legacyContent(body.schema, operation.consumes ?? document.consumes) };
+      } else if (Object.hasOwn(operation, 'requestBody')) {
         const body = resolveObject(operation.requestBody, 'Request body');
         requestBody = { required: body.required === true, content: mediaTypes(body.content) };
       }
@@ -148,7 +171,7 @@ export function parseOpenApi(document) {
         .sort(([a], [b]) => a.localeCompare(b))
         .map(([status, value]) => {
           const response = resolveObject(value, 'Response');
-          return { status, content: mediaTypes(response.content), headers: responseHeaders(response.headers) };
+          return { status, content: swagger ? legacyContent(response.schema, operation.produces ?? document.produces) : mediaTypes(response.content), headers: responseHeaders(response.headers) };
         });
 
       endpoints.push({
@@ -183,6 +206,7 @@ export function parseOpenApi(document) {
     if (source.nullable === true && types.length) types.push('null');
     node.types = [...new Set(types)].sort();
     if (Object.hasOwn(source, 'enum')) node.enum = array(source.enum, 'Schema enum');
+    if (supportsSchemaSiblings && Object.hasOwn(source, 'const')) node.enum = [source.const];
     node.required = [...new Set(array(source.required ?? [], 'Required fields'))].sort();
     if (node.required.some((name) => typeof name !== 'string')) {
       throw invalid('Required field names must be strings');

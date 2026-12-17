@@ -17,10 +17,9 @@ for (const version of ['banana', '2.0', '3', '3.0', '3.2.0', '4.0.0', '3.0.x', '
     });
   });
 }
-test('explains Swagger 2.0 rejection', () => {
-  assert.throws(() => validateOpenApi({ swagger: '2.0', paths: {} }), {
-    status: 400, expose: true, message: 'Swagger 2.0 is not supported. Use OpenAPI 3.0.x or 3.1.x.',
-  });
+test('supports Swagger 2.0 and rejects unknown Swagger versions', () => {
+  assert.equal(validateOpenApi({ swagger: '2.0', paths: {} }).swagger, '2.0');
+  assert.throws(() => validateOpenApi({ swagger: '1.2', paths: {} }), /Swagger 2.0/);
 });
 test('still rejects malformed spec structure', () => {
   for (const spec of [null, [], {}, { openapi: 3, paths: {} }, { openapi: '3.0.3', paths: [] }]) {

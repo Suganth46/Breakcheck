@@ -185,7 +185,7 @@ test('CLI uploads authenticated JSON and YAML and returns real exit codes with a
     for (const args of [['--fail-on'], ['--fail-on', 'all'], ['--unknown', 'breaking'], ['--fail-on', 'breaking', 'extra']]) {
       assert.equal((await run({}, args)).code, 2);
     }
-    for (const content of [{ openapi: 'banana', paths: {} }, { swagger: '2.0', paths: {} }, { openapi: '3.2.0', paths: {} }]) {
+    for (const content of [{ openapi: 'banana', paths: {} }, { swagger: '1.2', paths: {} }, { openapi: '3.2.0', paths: {} }]) {
       await writeFile(spec, JSON.stringify(content));
       const invalidVersion = await run();
       assert.equal(invalidVersion.code, 2);
