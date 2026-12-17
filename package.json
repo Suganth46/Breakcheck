@@ -12,6 +12,7 @@
     "build:action": "node scripts/build-action.mjs"
   },
   "devDependencies": {
-    "esbuild": "0.28.2"
+    "@actions/core": "3.0.1",
+    "@vercel/ncc": "0.45.1"
   }
 }

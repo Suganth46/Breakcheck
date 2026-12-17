@@ -31,7 +31,7 @@ deliberately breaking test case.
 Use the [GitHub Action](README.md#github-action) in a consumer repository.
 [Action self-test](.github/workflows/action-self-test.yml) runs on pull
 requests and is called by the [release workflow](.github/workflows/release.yml)
-for stable v1 tags. It runs the committed bundle with Bash and Node.js 22
+for stable tags. It runs the committed JavaScript bundle on Node.js 24
 before installing any npm dependencies.
 
 | Case | Expected action result |

@@ -16,9 +16,22 @@ When `id` becomes `userId`, BreakCheck flags Mobile App and shows its owner, Ale
 ## GitHub Action
 
 Check a Swagger 2.0 or OpenAPI 3.0/3.1 spec on each pull request.
-The [BreakCheck Action](https://github.com/marketplace/actions/breakcheck-openapi-compatibility) runs on
-your runner with Bash and Node.js 22.12+ and includes its dependencies.
+The [BreakCheck Action](https://github.com/marketplace/actions/breakcheck-openapi-compatibility) runs
+on the GitHub Actions Node.js 24 runtime with bundled dependencies.
 No npm install, BreakCheck account or API key is needed.
+
+After checkout, add this step.
+
+```yaml
+- uses: Suganth46/Breakcheck@v1
+  with:
+    baseline: api/released.yaml
+    spec: api/openapi.yaml
+```
+
+For connected mode supply `api-url` and `api-key` from trusted settings and
+secrets. The Action posts the current spec to that HTTPS API. Omit
+`baseline` for the pinned project version or provide a saved spec ID.
 
 ### Compare with the pull request base
 
@@ -80,7 +93,7 @@ Keep `contents: read` and add `actions: read` under `permissions`. Replace the l
 | Name | Use |
 | --- | --- |
 | `spec` | Required. Current JSON or YAML file in the workspace. Each spec can be up to 2 MB. |
-| `baseline` | Required. File path, `git:ref:path`, `artifact:name`, `release:asset` or `url:https://…`. |
+| `baseline` | Required in standalone mode. File path, `git:ref:path`, `artifact:name`, `release:asset` or `url:https://…`. |
 | `fail-on` | `breaking` (default), `warning` to block warnings too, or `never` for reports only. Input errors always fail. |
 | `on-missing-baseline` | `fail` (default) or `notice` to skip a missing baseline on a first run. |
 | `run-id` | Optional artifact run ID. Defaults to the latest matching successful non-PR run on the default branch. |
