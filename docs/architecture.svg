@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="944" height="392" viewBox="0 0 944 392" role="img" aria-labelledby="title desc">
+  <title id="title">BreakCheck architecture</title>
+  <desc id="desc">The React client and hosted CI check call the Express API. It compares specs against registered usage in PostgreSQL. Saved comparisons can trigger signed webhooks. The standalone Action and CLI compare specs on the runner.</desc>
+  <style>
+    text { font-family: system-ui, sans-serif; fill: #f2f6fd; font-size: 19px; font-weight: 650 }
+    .sub { font-size: 16px; font-weight: 400; fill: #c2cfe2 }
+    .label { font-size: 14px; font-weight: 600; fill: #a9c9ff; text-anchor: middle }
+    .section { fill: #b9f085; font-size: 13px; letter-spacing: 2px }
+    .node { fill: #1d2b41; stroke: #465975 }
+    .icon { stroke: #afcbff; fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round }
+    .link { fill: none; stroke: #9db8e6; stroke-width: 2; marker-end: url(#arrow) }
+  </style>
+  <defs>
+    <marker id="arrow" refX="5" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse" markerUnits="userSpaceOnUse">
+      <path d="M1 0l6 4-6 4z" fill="#9db8e6"/>
+    </marker>
+  </defs>
+  <rect width="944" height="392" rx="14" fill="#131e30"/>
+  <text class="section" x="26" y="32">PROJECT CHECKS</text>
+  <g class="node">
+    <rect x="24" y="50" width="246" height="88" rx="10"/>
+    <rect x="24" y="162" width="246" height="88" rx="10"/>
+    <rect x="674" y="50" width="246" height="88" rx="10"/>
+    <rect x="674" y="162" width="246" height="88" rx="10"/>
+  </g>
+  <g class="icon">
+    <rect x="44" y="72" width="24" height="18" rx="3"/>
+    <path d="M44 78h24M50 75h1m3 0h1"/>
+    <rect x="44" y="184" width="24" height="18" rx="3"/>
+    <path d="M49 189l4 4-4 4m7 0h6"/>
+    <ellipse cx="706" cy="74" rx="11" ry="4"/>
+    <path d="M695 74v15c0 5 22 5 22 0V74m-22 7c0 5 22 5 22 0"/>
+    <circle cx="706" cy="186" r="4"/>
+    <circle cx="698" cy="200" r="4"/>
+    <circle cx="714" cy="200" r="4"/>
+    <path d="M700 196l4-6m4 0 4 6m-10 4h8"/>
+  </g>
+  <text x="80" y="88">React client</text>
+  <text class="sub" x="44" y="116">Upload specs, view impact</text>
+  <text x="80" y="200">Hosted CI check</text>
+  <text class="sub" x="44" y="228">Check a proposed spec</text>
+  <text x="730" y="88">PostgreSQL</text>
+  <text class="sub" x="694" y="116">Specs, usage and reports</text>
+  <text x="730" y="200">Owner webhook</text>
+  <text class="sub" x="694" y="228">Optional signed event</text>
+
+  <rect x="360" y="72" width="224" height="156" rx="12" fill="#1e3638" stroke="#91c875"/>
+  <g text-anchor="middle">
+    <text x="472" y="107" style="fill:#c1f497;font-size:22px">Express API</text>
+    <text class="sub" x="472" y="134">Node.js</text>
+    <path d="M381 150h182" stroke="#47615d"/>
+    <text x="472" y="179" style="font-size:17px">Compare versions</text>
+    <text class="sub" x="472" y="204">Match fields to apps</text>
+  </g>
+  <g class="link" marker-start="url(#arrow)">
+    <path d="M278 107h74"/>
+    <path d="M278 207h74"/>
+    <path d="M592 107h74"/>
+  </g>
+  <path class="link" d="M584 207h82" stroke-dasharray="5 4"/>
+  <text class="label" x="315" y="94">JWT</text>
+  <text class="label" x="315" y="194">API key</text>
+  <text class="label" x="629" y="94">SQL</text>
+  <text class="label" x="629" y="194">HTTPS</text>
+
+  <path d="M24 275h896" stroke="#3d5069"/>
+  <text class="section" x="26" y="307">STANDALONE CHECKS</text>
+  <text x="26" y="353">GitHub Action or CLI</text>
+  <path class="link" d="M253 346h66"/>
+  <text x="472" y="353" text-anchor="middle">Compare on the runner</text>
+  <path class="link" d="M625 346h66"/>
+  <text x="918" y="353" text-anchor="end">Report and exit code</text>
+</svg>
