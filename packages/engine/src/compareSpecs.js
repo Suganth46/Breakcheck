@@ -1,3 +1,4 @@
+import { compareEnums } from './enumValues.js';
 import { parseOpenApi } from './parseOpenApi.js';
 import { describeSchema, schemaExpression, typeNames } from './schemaView.js';
 
@@ -26,6 +27,8 @@ export function compareParsedSpecs(before, after) {
   const afterViews = new Map();
 
   function report(type, severity, context, field, message, details = {}) {
+    // Only enum rules apply to response headers.
+    if (context.location === 'response' && context.headerName && !type.startsWith('enum_')) return;
     changes.push({
       type, severity, ...context, field,
       message: `${context.method} ${context.path} ${context.schemaBranch ? `schema branch ${context.schemaBranch} ` : ''}${message}`,
@@ -78,6 +81,7 @@ export function compareParsedSpecs(before, after) {
       // each usage while recursive schemas cannot loop forever.
       const pair = JSON.stringify([previous?.identity ?? null, next?.identity ?? null]);
       if (active.has(pair)) continue;
+      if (previous && next) compareEnums(previous.enum, next.enum, details, field, report);
       active.add(pair);
       stack.push({ exit: pair });
       const previousProperties = previous?.properties ?? new Map();
@@ -148,6 +152,7 @@ export function compareParsedSpecs(before, after) {
       const newParameter = next.get(key);
       const parameter = newParameter ?? oldParameter;
       const details = { ...context, location: 'request', parameterIn: parameter.in };
+      if (parameter.in === 'header') details.headerName = parameter.name;
       if (!oldParameter || !newParameter) {
         const added = Boolean(newParameter);
         const breaking = added && parameter.required;
@@ -181,6 +186,20 @@ export function compareParsedSpecs(before, after) {
     compareContent(from.content, to.content, details);
   }
 
+  function compareHeaders(from, to, context) {
+    const previous = indexBy(from, header => header.name);
+    const next = indexBy(to, header => header.name);
+    for (const name of keys(previous, next)) {
+      const oldHeader = previous.get(name);
+      const newHeader = next.get(name);
+      if (!oldHeader || !newHeader) continue;
+      const details = { ...context, headerName: name };
+      const field = `header:${name}`;
+      compareSchemas(schemaExpression(oldHeader.schema), schemaExpression(newHeader.schema), details, field);
+      compareContent(oldHeader.content, newHeader.content, details, field);
+    }
+  }
+
   function compareResponses(from, to, context) {
     const previous = indexBy(from, response => response.status);
     const next = indexBy(to, response => response.status);
@@ -200,6 +219,7 @@ export function compareParsedSpecs(before, after) {
         continue;
       }
       compareContent(oldResponse.content, newResponse.content, details);
+      compareHeaders(oldResponse.headers ?? [], newResponse.headers ?? [], details);
     }
   }
 

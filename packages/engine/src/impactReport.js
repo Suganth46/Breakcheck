@@ -12,7 +12,13 @@ function matchesUsage(change, usage) {
   }
   if (change.location !== usage.location) return false;
   if (!change.field || change.field === '$') return true;
-  return containsField(change.field, usage.field) || containsField(usage.field, change.field);
+  // Header names are case-insensitive. Keep nested JSON property names case-sensitive.
+  let field = usage.field;
+  if (change.headerName) {
+    const root = change.location === 'response' ? `header:${change.headerName}` : change.headerName;
+    if (field.slice(0, root.length).toLowerCase() === root) field = root + field.slice(root.length);
+  }
+  return containsField(change.field, field) || containsField(field, change.field);
 }
 
 export function addImpactReport(report, clients) {

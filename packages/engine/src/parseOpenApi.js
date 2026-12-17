@@ -95,6 +95,17 @@ export function parseOpenApi(document) {
       });
   }
 
+  function responseHeaders(headers = {}) {
+    return Object.entries(object(headers, 'Response headers')).map(([name, value]) => {
+      const header = resolveObject(value, 'Header');
+      return {
+        name: name.toLowerCase(),
+        schema: Object.hasOwn(header, 'schema') ? schemaId(header.schema) : null,
+        content: mediaTypes(header.content),
+      };
+    });
+  }
+
   function parameters(values = []) {
     return array(values, 'Parameters').map((value) => {
       const parameter = resolveObject(value, 'Parameter');
@@ -135,10 +146,10 @@ export function parseOpenApi(document) {
       const responses = Object.entries(object(operation.responses ?? {}, 'Responses'))
         .filter(([status]) => !status.startsWith('x-'))
         .sort(([a], [b]) => a.localeCompare(b))
-        .map(([status, value]) => ({
-          status,
-          content: mediaTypes(resolveObject(value, 'Response').content),
-        }));
+        .map(([status, value]) => {
+          const response = resolveObject(value, 'Response');
+          return { status, content: mediaTypes(response.content), headers: responseHeaders(response.headers) };
+        });
 
       endpoints.push({
         method: method.toUpperCase(),
@@ -171,6 +182,7 @@ export function parseOpenApi(document) {
     if (types.some((type) => !schemaTypes.has(type))) throw invalid('Invalid schema type');
     if (source.nullable === true && types.length) types.push('null');
     node.types = [...new Set(types)].sort();
+    if (Object.hasOwn(source, 'enum')) node.enum = array(source.enum, 'Schema enum');
     node.required = [...new Set(array(source.required ?? [], 'Required fields'))].sort();
     if (node.required.some((name) => typeof name !== 'string')) {
       throw invalid('Required field names must be strings');

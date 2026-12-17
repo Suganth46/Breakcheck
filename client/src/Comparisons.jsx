@@ -50,6 +50,27 @@ function ImpactGraph({ paths, severityFilter }) {
   );
 }
 
+function ChangeMessage({ change }) {
+  const request = change.location === "request";
+  const value = <code>{JSON.stringify(change.enumValue)}</code>;
+  switch (change.type) {
+    case "enum_value_added":
+      return request
+        ? <p>Requests now accept {value}.</p>
+        : <p>Responses may now contain {value}. Check clients that handle a fixed list of values.</p>;
+    case "enum_value_removed":
+      return request
+        ? <p>Requests no longer accept {value}.</p>
+        : <p>Responses no longer include {value}.</p>;
+    case "enum_restricted":
+      return <p>Values are now limited to <code>{JSON.stringify(change.enumValues)}</code>.</p>;
+    case "enum_unrestricted":
+      return <p>The previous limit of <code>{JSON.stringify(change.enumValues)}</code> was removed.</p>;
+    default:
+      return <p>{change.message}</p>;
+  }
+}
+
 export function ComparisonReport({ comparison, versionName }) {
   const { result } = comparison;
   const unmatched = result.impact?.unmatched_breaking_changes;
@@ -194,11 +215,13 @@ export function ComparisonReport({ comparison, versionName }) {
                         <h5>
                           {change.method} {change.path}
                         </h5>
-                        <p>{change.message}</p>
+                        <ChangeMessage change={change} />
                         <p className="help">
                           {[
                             change.location,
-                            change.field && `Field: ${change.field}`,
+                            change.headerName && change.location === "response"
+                              ? `Header: ${change.field.slice("header:".length)}`
+                              : change.field && `Field: ${change.field}`,
                             change.parameterIn &&
                               `Parameter: ${change.parameterIn}`,
                             change.status && `Status: ${change.status}`,

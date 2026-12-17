@@ -10,7 +10,7 @@ function readFixture(name) {
     return value;
   });
 
-  // Check every retained component link, even headers the engine doesn't compare.
+  // Check every retained link, including components not reached from an operation.
   for (const ref of references) {
     const match = /^#\/components\/([\w.-]+)\/([\w.-]+)$/.exec(ref);
     assert.ok(match, `${name}: expected a local component reference, got ${ref}`);
