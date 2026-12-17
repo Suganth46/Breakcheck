@@ -55,12 +55,24 @@ function validWebhookUrl(value) {
   }
 }
 
-function prepare(comparison, webhookUrl, secret) {
+function prepare(comparison, webhookUrl, secret, format, dashboard) {
   const owners = getAffectedOwners(comparison);
   if (!owners.length) return { status: 'not_needed', owner_count: 0 };
   if (!webhookUrl) return { status: 'not_configured', owner_count: owners.length };
   const endpoint = validWebhookUrl(webhookUrl);
-  if (!endpoint || typeof secret !== 'string' || Buffer.byteLength(secret) < 32) {
+  if (endpoint && format === 'slack' && validWebhookUrl(dashboard)) {
+    const { summary, changes } = comparison.result;
+    const url = new URL('/projects/' + comparison.project_id + '?tab=compare&report=' + comparison.id, dashboard);
+    const text = changes.filter(c => c.severity === 'breaking').slice(0, 5)
+      .map(c => c.message.slice(0, 300)).join('\n');
+    const title = `BreakCheck · ${summary.breaking} breaking, ${summary.warning ?? 0} warnings, ${summary.safe} safe`;
+    const body = JSON.stringify({ text: title, blocks: [
+      { type: 'section', text: { type: 'plain_text', text: title + '\n' + text } },
+      { type: 'section', text: { type: 'mrkdwn', text: '<' + url.href + '|Open comparison>' } },
+    ] });
+    return { status: 'queued', owner_count: owners.length, endpoint, body };
+  }
+  if (!endpoint || format !== 'json' || typeof secret !== 'string' || Buffer.byteLength(secret) < 32) {
     return { status: 'failed', owner_count: owners.length, reason: 'invalid_configuration' };
   }
   return { status: 'queued', owner_count: owners.length, endpoint, body: JSON.stringify({
@@ -76,23 +88,25 @@ function prepare(comparison, webhookUrl, secret) {
 export async function notifyAffectedOwners(comparison, {
   webhookUrl = process.env.BREAKCHECK_OWNER_WEBHOOK_URL,
   secret = process.env.BREAKCHECK_WEBHOOK_SECRET,
+  format = process.env.BREAKCHECK_WEBHOOK_FORMAT || 'json', dashboard = process.env.BREAKCHECK_DASHBOARD_URL,
   fetchImpl = globalThis.fetch, sleep = delay, now = Date.now,
   record = event => console.info(JSON.stringify(event)),
 } = {}) {
-  const event = prepare(comparison, webhookUrl, secret);
+  const event = prepare(comparison, webhookUrl, secret, format, dashboard);
   if (event.status !== 'queued') return event;
   const id = `breakcheck-comparison-${comparison.id}`;
   for (let attempt = 1; attempt <= 3; attempt++) {
     if (attempt > 1) await sleep(attempt === 2 ? 1000 : 5000);
     const timestamp = String(Math.floor(now() / 1000));
-    const signature = createHmac('sha256', secret).update(`${timestamp}.${event.body}`).digest('hex');
+    const signature = format === 'json' && createHmac('sha256', secret).update(`${timestamp}.${event.body}`).digest('hex');
     let reason;
     try {
       const response = await fetchImpl(event.endpoint, {
         method: 'POST', redirect: 'error', signal: AbortSignal.timeout(webhookTimeoutMs),
         headers: {
-          'Content-Type': 'application/json', 'Idempotency-Key': id,
-          'X-BreakCheck-Timestamp': timestamp, 'X-BreakCheck-Signature': `sha256=${signature}`,
+          'Content-Type': 'application/json',
+          ...(signature && { 'Idempotency-Key': id,
+          'X-BreakCheck-Timestamp': timestamp, 'X-BreakCheck-Signature': `sha256=${signature}` }),
         },
         body: event.body,
       });
@@ -113,8 +127,9 @@ export async function notifyAffectedOwners(comparison, {
 export function queueAffectedOwners(comparison, response, options = {}) {
   // Capture configuration now so all retries use the same destination and secret.
   const settings = { webhookUrl: process.env.BREAKCHECK_OWNER_WEBHOOK_URL,
-    secret: process.env.BREAKCHECK_WEBHOOK_SECRET, ...options };
-  const event = prepare(comparison, settings.webhookUrl, settings.secret);
+    secret: process.env.BREAKCHECK_WEBHOOK_SECRET,
+    format: process.env.BREAKCHECK_WEBHOOK_FORMAT || 'json', dashboard: process.env.BREAKCHECK_DASHBOARD_URL, ...options };
+  const event = prepare(comparison, settings.webhookUrl, settings.secret, settings.format, settings.dashboard);
   if (event.status !== 'queued') return event;
   response.once('finish', () => {
     setImmediate(() => {

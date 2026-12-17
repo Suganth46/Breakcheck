@@ -263,6 +263,12 @@ Delivery runs in memory, not a durable outbox. Restarts can lose pending events;
 there is no automatic recovery or manual replay endpoint. Retain server logs to
 keep delivery records. No database migration is required for webhook delivery.
 
+For Slack, set `BREAKCHECK_WEBHOOK_FORMAT=slack`, use the incoming webhook URL
+as `BREAKCHECK_OWNER_WEBHOOK_URL` and set `BREAKCHECK_DASHBOARD_URL` to your HTTPS
+dashboard origin. Slack authenticates with the private URL. It gets counts,
+up to five changes and an authenticated report link. Retries may duplicate
+messages. The default `json` format retains signed owner details and retries.
+
 ### Verify webhook signatures
 
 Headers are `X-BreakCheck-Timestamp` (Unix seconds) and

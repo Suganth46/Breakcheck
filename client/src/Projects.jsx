@@ -287,7 +287,7 @@ export function ProjectDetails({ project, token, role, actions }) {
     compare: (
       <Comparisons
         key={revision}
-        initialReportId={state?.reportId}
+        initialReportId={Number(params.get("report")) || state?.reportId}
         project={project}
         token={token}
         role={role}
