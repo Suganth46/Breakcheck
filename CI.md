@@ -36,13 +36,80 @@ branch and enter paths relative to the root of that branch for both inputs.
 | `baseline` | `samples/users-v1.json` |
 | `spec` | `samples/users-v2.json` |
 
-The **Compare local specs** job runs the [standalone CLI](README.md#compare-two-files-without-a-server)
+The **Compare standalone specs** job runs the [standalone CLI](README.md#compare-two-files-without-a-server)
 with `--fail-on breaking`. It needs no BreakCheck credentials and sends
 neither file to the API. The sample rename prints one breaking change and
 one safe change in the log, then fails the job. Enter the v1 path in both
 fields for a passing run. Supplying only one path is a usage error.
 
 Leave both fields empty to run the configured hosted check.
+
+## Baseline sources
+
+Use a file path or one of these values for the workflow's `baseline` input
+or the first argument to `breakcheck compare`. The current spec stays local.
+
+| Example | What BreakCheck reads |
+| --- | --- |
+| `git:main:samples/users-v1.json` | The committed file at a branch, tag or SHA. Use a repository-relative path and set `fetch-depth: 0` in `actions/checkout`. |
+| `artifact:openapi` | The newest matching upload from a successful non-PR run on the default branch of this repository. Set `run-id` (CLI `--run-id`) to select a specific run instead. |
+| `release:openapi.json` | The named asset on this repository's latest published full release. |
+| `url:https://api.example.com/openapi.json` | A public HTTPS spec. Use a URL without secrets. |
+
+```sh
+npx --offline breakcheck compare git:HEAD:samples/users-v1.json samples/users-v1.json
+```
+
+Expect zero changes on a clean checkout. For GitHub downloads, the workflow
+passes the built-in `github.token` as `GITHUB_TOKEN`. Locally, set
+`GITHUB_REPOSITORY` to `owner/repo` and supply `GITHUB_TOKEN` through the
+environment. Use `actions: read` for artifacts and `contents: read` for
+release assets. No token is sent to a `url:` source or forwarded on redirects.
+
+Downloads have a 20-second deadline and a 2 MB spec limit. BreakCheck
+checks the destination before connecting and after each of up to three
+redirects. It rejects HTTP, embedded credentials and hosts resolving to
+non-public addresses, including loopback, private and link-local IPs.
+
+By default, `on-missing-baseline: fail` returns exit code 2 for a missing
+file, absent or expired artifact, missing release or asset, or HTTP 404/410
+from a URL. For the first run, select `notice` (CLI
+`--on-missing-baseline notice`) to report a skipped comparison and exit 0.
+Switch back to `fail` after publishing the baseline. Unknown Git refs,
+invalid inputs, permission errors and network failures still fail the check.
+
+### Upload a spec on push to main
+
+Save this workflow as `.github/workflows/publish-spec.yml` in the repository
+that runs the check. For generated specs, run your build before the upload
+and change `path` to the generated file. Include exactly one JSON or YAML
+spec in the artifact.
+
+```yaml
+name: Publish OpenAPI spec
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: openapi
+          path: samples/users-v1.json
+          if-no-files-found: error
+          retention-days: 30
+```
+
+After the first successful push, select `artifact:openapi` as the baseline.
+If your default branch has another name, change the push filter to match.
+Artifacts expire. Upload a fresh spec or adjust retention for future uploads.
 
 ## Job summaries and annotations
 
@@ -79,9 +146,15 @@ tracked spec. The proposed revision supplies no scripts or dependencies.
 | Fork or Dependabot PR with either variable set | Compare the base and head files locally without passing an API key or comment token. |
 | Neither variable set | Skip **API compatibility**. The separate **CI** workflow still runs. |
 
-Standalone PR comparisons require the file in both revisions and fail on
-any breaking change. They cannot check the hosted registry. Missing files
-fail the job. Hosted runs fail on missing credentials, invalid responses
+Standalone PR comparisons default to the same path on the base commit.
+Set `BREAKCHECK_BASELINE` to a repository-relative file on the trusted base
+commit (for example, `baselines/api.yaml`) or use one of the four
+[baseline sources](#baseline-sources). To allow a missing
+baseline temporarily, set `BREAKCHECK_ON_MISSING_BASELINE` to `notice`.
+The proposed file is always required. Standalone checks fail on any breaking
+change and cannot check the hosted registry.
+
+Hosted runs fail on missing credentials, invalid responses
 or service failures. Protect access to the configuration variables because
 a skipped job does not enforce compatibility.
 
@@ -128,7 +201,7 @@ to commit directly to `main` does not imply enabling a rule that forbids it.
 
 ## Policy and exit codes
 
-The `fail-on` policy controls which valid reports fail:
+For hosted comparisons, the `fail-on` policy controls which valid reports fail.
 
 | Policy | Failure condition |
 | --- | --- |
@@ -159,11 +232,13 @@ after changing the base revision or hosted baseline.
 From the repository root with Node.js 22:
 
 ```sh
-node --test scripts/check-api.test.mjs packages/cli/test/github.test.js
+npm ci --workspace @breakcheck/cli --ignore-scripts
+node --test scripts/check-api.test.mjs packages/cli/test/github.test.js packages/cli/test/baselines.test.js
 ```
 
 Expect passing tests for exit codes, summaries, annotations, permissions and
-HTTP uploads. To check your own spec, set `BREAKCHECK_API_KEY`,
+HTTP uploads. The baseline tests use a temporary Git repository and mocked
+network responses, including a compressed YAML artifact. To check your own spec, set `BREAKCHECK_API_KEY`,
 `BREAKCHECK_URL`, `BREAKCHECK_SPEC` (a local JSON or YAML path), and optionally
 `BREAKCHECK_FROM` in your environment, then run:
 

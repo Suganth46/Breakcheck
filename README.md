@@ -48,6 +48,10 @@ The CLI accepts OpenAPI 3.0.x and 3.1.x in JSON or YAML, up to 2 MB per file.
 It uses the same comparison rules as the dashboard. App impact requires a
 connected project with registered field usage.
 
+The baseline can also come from [Git, a workflow artifact, a release asset
+or a public HTTPS URL](CI.md#baseline-sources). Missing baselines fail by
+default. Use `--on-missing-baseline notice` to allow a first run to skip.
+
 Use `--format github` for a capped job summary and file annotations.
 For a full report, use `--format markdown` (default) or `--format json`. JSON contains
 `changes` and `summary`. Both formats print the full report to stdout even
@@ -55,9 +59,9 @@ when the policy fails. The standalone policy defaults to `breaking`.
 
 | Exit code | Meaning |
 | --- | --- |
-| 0 | No breaking changes |
+| 0 | No breaking changes or an explicitly allowed skip |
 | 1 | At least one breaking change |
-| 2 | Invalid command, unreadable file or invalid input. See stderr. |
+| 2 | Invalid command, unavailable baseline, unreadable file or invalid input. See stderr. |
 
 [Run the same comparison in GitHub Actions](CI.md#compare-two-files).
 
@@ -629,8 +633,8 @@ Saved reports preserve the registry snapshot from when they were created.
   at repeated schema objects; selecting an object covers its descendants.
 - The default CI policy passes unmatched breaking changes while warning about
   them; select `BREAKCHECK_FAIL_ON=breaking` to reject all breaking changes.
-  Fork and Dependabot PRs compare the spec with the base commit and fail on
-  any breaking change. See the [CI guide](CI.md#job-summaries-and-annotations).
+  Fork and Dependabot PRs use the standalone check with the base commit by
+  default and fail on any breaking change. See the [CI guide](CI.md#job-summaries-and-annotations).
 - The hosted demo uses free Render and Netlify plans. Treat its data as temporary.
 
 To stop the demo database without deleting its data, run

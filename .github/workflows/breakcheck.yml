@@ -5,14 +5,23 @@ on:
   workflow_dispatch:
     inputs:
       baseline:
-        description: Baseline file path for a standalone comparison
+        description: 'Baseline file path or git:, artifact:, release:, or url: source'
         type: string
       spec:
         description: Current file path for a standalone comparison
         type: string
+      run-id:
+        description: Optional workflow run ID for an artifact baseline
+        type: string
+      on-missing-baseline:
+        description: What to do when no baseline has been published
+        type: choice
+        options: [fail, notice]
+        default: fail
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: breakcheck-${{ github.event.pull_request.number || github.ref }}
@@ -20,13 +29,14 @@ concurrency:
 
 jobs:
   compare-files:
-    name: Compare local specs
+    name: Compare standalone specs
     if: ${{ inputs.baseline != '' || inputs.spec != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -36,18 +46,31 @@ jobs:
         env:
           BASELINE: ${{ inputs.baseline }}
           CURRENT: ${{ inputs.spec }}
-        run: npx --offline breakcheck compare --fail-on breaking --format github -- "$BASELINE" "$CURRENT"
+          RUN_ID: ${{ inputs.run-id }}
+          ON_MISSING: ${{ inputs.on-missing-baseline || 'fail' }}
+          GITHUB_TOKEN: ${{ (startsWith(inputs.baseline, 'artifact:') || startsWith(inputs.baseline, 'release:')) && github.token || '' }}
+        run: |
+          args=(--format github --on-missing-baseline "$ON_MISSING")
+          if [[ -n "$RUN_ID" ]]; then args+=(--run-id "$RUN_ID"); fi
+          node packages/cli/bin/breakcheck.js compare "${args[@]}" -- "$BASELINE" "$CURRENT"
 
   compatibility:
     name: API compatibility
     permissions:
       contents: read
+      actions: read
       pull-requests: write
     if: >-
       inputs.baseline == '' && inputs.spec == '' &&
       (vars.BREAKCHECK_URL != '' || (github.event_name == 'pull_request' && vars.BREAKCHECK_SPEC_PATH != ''))
     env:
       BREAKCHECK_SPEC_PATH: ${{ vars.BREAKCHECK_SPEC_PATH || 'openapi.json' }}
+      RUNNER_PATHS: |
+        scripts/check-api.mjs
+        /package.json
+        /package-lock.json
+        /packages/
+        ${{ vars.BREAKCHECK_SPEC_PATH || 'openapi.json' }}
       LOCAL_COMPARE: >-
         ${{ github.event_name == 'pull_request' &&
             (vars.BREAKCHECK_URL == '' || github.event.pull_request.head.repo.full_name != github.repository ||
@@ -61,13 +84,14 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.base.sha || github.sha }}
           path: runner
+          # Git baselines may need blobs outside the sparse checkout or from older commits.
+          fetch-depth: ${{ startsWith(vars.BREAKCHECK_BASELINE, 'git:') && '0' || '1' }}
           persist-credentials: false
-          sparse-checkout: |
-            scripts/check-api.mjs
-            /package.json
-            /package-lock.json
-            /packages/
-            ${{ env.BREAKCHECK_SPEC_PATH }}
+          # A custom local file can be anywhere in the trusted revision.
+          sparse-checkout: >-
+            ${{ (vars.BREAKCHECK_BASELINE == '' || startsWith(vars.BREAKCHECK_BASELINE, 'artifact:') ||
+                startsWith(vars.BREAKCHECK_BASELINE, 'release:') || startsWith(vars.BREAKCHECK_BASELINE, 'url:'))
+                && env.RUNNER_PATHS || '' }}
           sparse-checkout-cone-mode: false
       - name: Check out proposed spec
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -87,12 +111,19 @@ jobs:
             echo "Expected one regular spec file in the proposed revision."
             exit 2
           fi
-      - name: Compare against the trusted base without secrets
+      - name: Install the trusted standalone CLI
         if: env.LOCAL_COMPARE == 'true'
+        run: npm ci --prefix runner --workspace @breakcheck/cli --ignore-scripts
+      - name: Compare against the configured standalone baseline
+        if: env.LOCAL_COMPARE == 'true'
+        working-directory: runner
+        env:
+          BASELINE: ${{ vars.BREAKCHECK_BASELINE || env.BREAKCHECK_SPEC_PATH }}
+          ON_MISSING: ${{ vars.BREAKCHECK_ON_MISSING_BASELINE || 'fail' }}
+          GITHUB_TOKEN: ${{ (startsWith(vars.BREAKCHECK_BASELINE, 'artifact:') || startsWith(vars.BREAKCHECK_BASELINE, 'release:')) && github.token || '' }}
         run: |
-          npm ci --prefix runner --workspace @breakcheck/cli --ignore-scripts
-          node runner/packages/cli/bin/breakcheck.js compare --format github -- \
-            "runner/$BREAKCHECK_SPEC_PATH" "candidate/$BREAKCHECK_SPEC_PATH"
+          node packages/cli/bin/breakcheck.js compare --format github --on-missing-baseline "$ON_MISSING" -- \
+            "$BASELINE" "../candidate/$BREAKCHECK_SPEC_PATH"
       - name: Check API compatibility
         if: env.LOCAL_COMPARE != 'true'
         env:

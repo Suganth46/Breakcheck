@@ -13,6 +13,8 @@
   },
   "dependencies": {
     "@breakcheck/engine": "1.0.0",
-    "@breakcheck/input": "1.0.0"
+    "@breakcheck/input": "1.0.0",
+    "ipaddr.js": "^2.5.0",
+    "yauzl": "^3.4.0"
   }
 }

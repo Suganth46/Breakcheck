@@ -2,9 +2,10 @@
 import { appendFile, readFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import { annotations, renderSummary } from '../src/github.mjs';
+import { MissingBaseline } from '../src/download.js';
 import { compareFiles, formatMarkdown } from '../src/compare.js';
 
-const usage = 'Usage: breakcheck compare <baseline> <current> [--fail-on breaking] [--format json|markdown|github]';
+const usage = 'Usage: breakcheck compare <baseline> <current> [--fail-on breaking] [--format json|markdown|github] [--run-id ID] [--on-missing-baseline fail|notice]';
 
 function parseCommand(args) {
   const { positionals, values } = parseArgs({
@@ -12,6 +13,8 @@ function parseCommand(args) {
     allowPositionals: true,
     options: {
       'fail-on': { type: 'string', default: 'breaking' },
+      'run-id': { type: 'string' },
+      'on-missing-baseline': { type: 'string', default: 'fail' },
       format: { type: 'string', default: 'markdown' },
     },
   });
@@ -21,7 +24,14 @@ function parseCommand(args) {
   }
   if (values['fail-on'] !== 'breaking') throw new Error('fail-on must be breaking.');
   if (!['json', 'markdown', 'github'].includes(values.format)) throw new Error('format must be json, markdown or github.');
-  return { baseline, current, format: values.format };
+  if (!['notice', 'fail'].includes(values['on-missing-baseline'])) {
+    throw new Error('on-missing-baseline must be notice or fail.');
+  }
+  const runId = values['run-id'];
+  if (runId !== undefined && (!baseline.startsWith('artifact:') || !/^[1-9]\d*$/.test(runId))) {
+    throw new Error('Use --run-id with a positive run ID and an artifact: baseline.');
+  }
+  return { baseline, current, format: values.format, runId, onMissing: values['on-missing-baseline'] };
 }
 
 async function main(args) {
@@ -29,8 +39,20 @@ async function main(args) {
     console.log(usage);
     return 0;
   }
-  const { baseline, current, format } = parseCommand(args);
-  const report = await compareFiles(baseline, current);
+  const { baseline, current, format, runId, onMissing } = parseCommand(args);
+  let report;
+  try {
+    report = await compareFiles(baseline, current, { runId });
+  } catch (error) {
+    if (!(error instanceof MissingBaseline) || onMissing === 'fail') throw error;
+    const message = `Comparison skipped. ${error.message}`;
+    if (format === 'json') console.log(JSON.stringify({ skipped: true, message }));
+    else if (format === 'github') {
+      console.log(`::notice::${message}`);
+      if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, `## BreakCheck\n\n${message}\n`);
+    } else console.log(message);
+    return 0;
+  }
   const failed = report.summary.breaking > 0;
   if (format === 'github') {
     const summary = renderSummary({ result: report }, { failOn: 'breaking', failed, clients: [] });

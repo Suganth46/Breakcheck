@@ -17,8 +17,10 @@ function propertyPath(parent, name) {
 }
 
 export function compareSpecs(fromSpec, toSpec) {
-  const before = parseOpenApi(fromSpec);
-  const after = parseOpenApi(toSpec);
+  return compareParsedSpecs(parseOpenApi(fromSpec), parseOpenApi(toSpec));
+}
+
+export function compareParsedSpecs(before, after) {
   const changes = [];
   const beforeViews = new Map();
   const afterViews = new Map();

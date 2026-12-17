@@ -1,6 +1,8 @@
 import { readFile, stat } from 'node:fs/promises';
-import { compareSpecs } from '@breakcheck/engine';
+import { compareParsedSpecs, parseOpenApi } from '@breakcheck/engine';
 import { maxSpecBytes, parseOpenApiInput } from '@breakcheck/input';
+import { loadBaseline } from './baseline.js';
+import { MissingBaseline } from './download.js';
 
 async function readSpec(path, label) {
   try {
@@ -9,14 +11,21 @@ async function readSpec(path, label) {
     if (file.size > maxSpecBytes) throw new Error('Payload Too Large');
     return parseOpenApiInput(await readFile(path, 'utf8'));
   } catch (error) {
+    if (label === 'Baseline' && error.code === 'ENOENT') {
+      throw new MissingBaseline('Baseline: ENOENT, local file not found.');
+    }
     throw new Error(`${label}: ${error.message}`, { cause: error });
   }
 }
 
-export async function compareFiles(baseline, current) {
-  const before = await readSpec(baseline, 'Baseline');
-  const after = await readSpec(current, 'Current');
-  return compareSpecs(before, after);
+export async function compareFiles(baseline, current, options = {}) {
+  // Check the candidate even if the first run has no baseline yet.
+  const after = parseOpenApi(await readSpec(current, 'Current'));
+  const bytes = await loadBaseline(baseline, options);
+  const before = bytes === null
+    ? await readSpec(baseline, 'Baseline')
+    : parseOpenApiInput(bytes.toString('utf8'));
+  return compareParsedSpecs(parseOpenApi(before), after);
 }
 
 export function formatMarkdown({ summary, changes }) {
