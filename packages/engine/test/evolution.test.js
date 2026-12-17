@@ -72,3 +72,17 @@ test('security overrides, new scopes, alternatives, and changed scheme definitio
   assert.equal(diff(key,secured([{key:[]}], 'X-Token'))[0].severity,'breaking');
   assert.equal(diff(scoped,secured([{oauth:['write','read'],key:[]}]))[0].severity,'breaking');
 });
+
+test('only length and item minima default to zero', () => {
+  for (const key of ['minItems', 'minLength']) {
+    const zero = spec({ [key]: 0 });
+    assert.deepEqual(diff(spec({}), zero), []);
+    assert.deepEqual(diff(zero, spec({})), []);
+    const one = spec({ [key]: 1 });
+    assert.deepEqual(diff(zero, one).map(c => c.severity), ['breaking','safe']);
+    assert.deepEqual(diff(one, zero).map(c => c.severity), ['safe','warning']);
+  }
+  for (const key of ['minimum', 'maxLength', 'maxItems']) {
+    assert.equal(diff(spec({}), spec({ [key]: 0 }))[0].severity, 'breaking');
+  }
+});
