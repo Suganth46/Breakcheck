@@ -57,3 +57,18 @@ test('deprecated operations, parameters and fields include registered consumers 
   assert.match(diff(old, api({}, {paths:{}}))[0].message, /previously deprecated/);
   assert.deepEqual(diff(spec({}),spec({deprecated:true})).map(c=>c.severity),['warning','warning']);
 });
+
+test('security overrides, new scopes, alternatives, and changed scheme definitions', () => {
+  const secured = (security, name = 'key') => api({}, {
+    paths: { '/public': { get: { security: [] } }, '/private': { post: {} } },
+    security, components:{ securitySchemes:{ key:{ type:'apiKey',in:'header',name } } },
+  });
+  const key = secured([{key:[]}]);
+  const scoped = secured([{key:[],oauth:['read']}]);
+  assert.deepEqual(diff(secured([]),key).map(c => c.path), ['/private']);
+  assert.equal(diff(key,scoped)[0].severity,'breaking');
+  assert.equal(diff(scoped,key)[0].severity,'safe');
+  assert.equal(diff(key,secured([{key:[]},{}]))[0].severity,'safe');
+  assert.equal(diff(key,secured([{key:[]}], 'X-Token'))[0].severity,'breaking');
+  assert.equal(diff(scoped,secured([{oauth:['write','read'],key:[]}]))[0].severity,'breaking');
+});

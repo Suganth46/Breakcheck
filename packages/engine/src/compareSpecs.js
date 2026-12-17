@@ -1,3 +1,4 @@
+import { compareSecurity } from './security.js';
 import { compareLimits } from './constraints.js';
 import { compareEnums } from './enumValues.js';
 import { parseOpenApi } from './parseOpenApi.js';
@@ -248,6 +249,7 @@ export function compareParsedSpecs(before, after) {
         null, `endpoint was ${added ? 'added' : 'removed'}${note}`);
       continue;
     }
+    compareSecurity(from.security, to.security, context, report);
     compareParameters(from.parameters, to.parameters, context);
     compareBody(from.requestBody, to.requestBody, context);
     compareResponses(from.responses, to.responses, context);

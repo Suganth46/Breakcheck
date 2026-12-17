@@ -1,3 +1,4 @@
+import { security } from './security.js';
 import { constraints } from './constraints.js';
 import { validateOpenApi } from './openapi.mjs';
 
@@ -176,7 +177,15 @@ export function parseOpenApi(document) {
           return { status, content: swagger ? legacyContent(response.schema, operation.produces ?? document.produces) : mediaTypes(response.content), headers: responseHeaders(response.headers) };
         });
 
+      const requirements = array(operation.security ?? document.security ?? [], 'Security');
+      for (const item of requirements) {
+        for (const scopes of Object.values(object(item, 'Security requirement'))) {
+          if (array(scopes, 'Scopes').some(scope => typeof scope !== 'string')) throw invalid('Invalid scope');
+        }
+      }
+      const schemes = document.components?.securitySchemes ?? document.securityDefinitions ?? {};
       endpoints.push({
+        ...(requirements.length && { security: security(requirements, schemes, resolveObject) }),
         ...(operation.deprecated === true && { deprecated: true }),
         method: method.toUpperCase(),
         path,
