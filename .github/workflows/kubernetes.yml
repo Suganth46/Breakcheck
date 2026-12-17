@@ -6,6 +6,9 @@ on:
 permissions:
   contents: read
 jobs:
+  scan:
+    if: github.event_name == 'pull_request'
+    uses: ./.github/workflows/images.yml
   smoke:
     runs-on: ubuntu-latest
     timeout-minutes: 15

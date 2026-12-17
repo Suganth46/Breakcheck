@@ -20,6 +20,7 @@ services:
       dockerfile: server/Dockerfile
     environment:
       NODE_ENV: production
+      BREAKCHECK_INIT_SCHEMA: "true"
       PGHOST: db
       PGPORT: 5432
       PGDATABASE: breakcheck

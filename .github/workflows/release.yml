@@ -1,4 +1,4 @@
-name: Release action
+name: Release BreakCheck
 
 on:
   push:
@@ -10,15 +10,17 @@ permissions:
 
 jobs:
   verify:
-    if: github.event.created && startsWith(github.ref_name, 'v1.')
+    if: github.event.created && contains(github.ref_name, '.')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Require a stable v1 release tag
-        run: '[[ "$GITHUB_REF_NAME" =~ ^v1\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]'
+      - name: Require a stable release tag
+        run: '[[ "$GITHUB_REF_NAME" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]'
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - run: git merge-base --is-ancestor HEAD origin/main
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
@@ -33,8 +35,15 @@ jobs:
     needs: verify
     uses: ./.github/workflows/action-self-test.yml
 
-  publish:
+  images:
     needs: self-test
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/images.yml
+
+  publish:
+    needs: images
     concurrency: publish-action-v1
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -44,7 +53,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - name: Release the verified commit and advance v1
+      - name: Release the verified commit and advance v1 for patch releases
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -52,17 +61,21 @@ jobs:
           test "$(git rev-parse "refs/tags/$tag^{commit}")" = "$(git rev-parse HEAD)"
           git merge-base --is-ancestor HEAD origin/main
 
-          # Never roll back v1 on a rerun or replace a concurrent update.
-          previous=$(git rev-parse --verify --quiet refs/tags/v1 || true)
-          if [[ -n "$previous" ]]; then
-            git merge-base --is-ancestor "$previous" HEAD
+          if [[ "$tag" == v1.* ]]; then
+            # Never roll back v1 on a rerun or replace a concurrent update.
+            previous=$(git rev-parse --verify --quiet refs/tags/v1 || true)
+            if [[ -n "$previous" ]]; then
+              git merge-base --is-ancestor "$previous" HEAD
+            fi
+            latest=$(git tag --list 'v1.*' | grep -E '^v1\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
+            test "$latest" = "$tag"
           fi
-          latest=$(git tag --list 'v1.*' | grep -E '^v1\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
-          test "$latest" = "$tag"
 
           if gh release view "$tag" --json isDraft,isPrerelease > "$RUNNER_TEMP/release.json"; then
             jq -e '(.isDraft or .isPrerelease) | not' "$RUNNER_TEMP/release.json"
           else
             gh release create "$tag" --verify-tag --title "BreakCheck $tag" --generate-notes
           fi
-          git push --force-with-lease="refs/tags/v1:$previous" origin HEAD:refs/tags/v1
+          if [[ "$tag" == v1.* ]]; then
+            git push --force-with-lease="refs/tags/v1:$previous" origin HEAD:refs/tags/v1
+          fi

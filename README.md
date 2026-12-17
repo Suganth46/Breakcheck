@@ -947,3 +947,21 @@ Open http://localhost:8080/api/health to verify the connection. Override
 `secret.name`, `secret.databaseKey` and `secret.jwtKey` to use an existing Secret.
 For an ingress controller, set `ingress.enabled=true`, `ingress.host` and
 `ingress.className`. Configure HTTPS at your ingress before public use.
+
+### Release images
+
+From the checkout of the matching version, set `POSTGRES_PASSWORD` and
+`JWT_SECRET` in your local ignored `.env` as described above. If a package is
+private, authenticate with `docker login ghcr.io` using a token with
+`read:packages`. Pull and start the versioned images with PostgreSQL.
+
+```sh
+export BREAKCHECK_VERSION=v2.0.0
+docker compose -f docker-compose.yml -f docker-compose.release.yml pull
+docker compose -f docker-compose.yml -f docker-compose.release.yml up --no-build -d --wait
+curl -fsS http://localhost:8080/api/health
+```
+
+Stable `vMAJOR.MINOR.PATCH` tags on commits from main run the Action self-test
+and Trivy scans. A critical finding blocks both image pushes. GitHub generates
+release notes after publication. See [CHANGELOG.md](CHANGELOG.md).

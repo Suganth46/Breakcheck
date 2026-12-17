@@ -1,0 +1,43 @@
+name: Container images
+on:
+  workflow_call:
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      API: ghcr.io/suganth46/breakcheck-api
+      CLIENT: ghcr.io/suganth46/breakcheck-client
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Build release images
+        run: |
+          docker build -f server/Dockerfile -t "$API:scan" .
+          docker build -t "$CLIENT:scan" client
+      - name: Scan API
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.API }}:scan
+          scanners: vuln
+          severity: CRITICAL
+          exit-code: '1'
+      - name: Scan client
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          image-ref: ${{ env.CLIENT }}:scan
+          skip-setup-trivy: 'true'
+          scanners: vuln
+          severity: CRITICAL
+          exit-code: '1'
+      - name: Publish both verified images
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for image in "$API" "$CLIENT"; do
+            docker tag "$image:scan" "$image:$GITHUB_REF_NAME"
+            docker push "$image:$GITHUB_REF_NAME"
+          done
