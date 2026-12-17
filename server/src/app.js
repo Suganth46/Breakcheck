@@ -1,3 +1,4 @@
+import { metrics, observe } from './middleware/metrics.js';
 import { sandbox } from './routes/sandbox.js';
 import { readShare } from './controllers/share.js';
 import { ciRouter } from './routes/ci.js';
@@ -18,7 +19,9 @@ if (!/^(0|[1-9]\d*)$/.test(trustProxyHopsText)
 
 export const app = express();
 app.set('trust proxy', Number(trustProxyHopsText));
+app.use(observe);
 app.use(helmet());
+app.get('/metrics', metrics);
 app.use(cors(corsOptions));
 app.use(express.json({ limit: '2mb' }));
 app.use(healthRouter);

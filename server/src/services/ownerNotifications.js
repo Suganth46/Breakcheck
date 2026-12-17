@@ -1,3 +1,4 @@
+import { webhookFailed } from '../middleware/metrics.js';
 import { createHmac } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 
@@ -116,6 +117,7 @@ export async function notifyAffectedOwners(comparison, {
     } catch (error) {
       reason = error.name === 'TimeoutError' ? 'timeout' : 'request_failed';
     }
+    if (reason && attempt === 3) webhookFailed();
     record({ event: 'breakcheck.webhook.delivery', comparison_id: comparison.id,
       attempt, status: reason ? (attempt < 3 ? 'retrying' : 'failed') : 'sent',
       ...(reason ? { reason } : {}) });

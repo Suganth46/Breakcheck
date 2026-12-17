@@ -906,3 +906,12 @@ In Versions, supply a new version and a public HTTP or HTTPS URL. The API
 fetches on demand, validates every redirect and remembers the successful
 URL for the project. Prefer HTTPS and never include secrets. Existing
 databases need migrations 095 and 097 unless startup schema setup is enabled.
+
+## Monitoring
+
+Run `docker compose -f docker-compose.dev.yml --profile monitoring up -d`.
+Open Grafana on localhost port 3030 and select **BreakCheck API**. Prometheus
+runs on port 9090. Production disables the API's internal `/metrics` endpoint
+unless `METRICS_TOKEN` is configured. Send it as a Bearer token to scrape.
+Match the response's `X-Request-Id` with the JSON request log and the latest
+request ID comment for that route. Latency includes parsing and database time.

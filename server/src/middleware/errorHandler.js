@@ -7,7 +7,7 @@ export function errorHandler(error, req, res, next) {
     ? error.status
     : 500;
 
-  if (status >= 500) console.error(error.message);
+  if (status >= 500) console.error(JSON.stringify({event:"request.error", requestId:req.id, status}));
 
   let message = error.type === 'entity.parse.failed'
     ? 'Invalid JSON'
