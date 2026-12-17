@@ -40,6 +40,24 @@ function groupChanges(changes, failOn) {
   return { errors, warnings: warnings.concat(advisory), safe };
 }
 
+function testLinks(change) {
+  const links = new Set();
+  for (const client of change.affected_clients ?? []) {
+    for (const { source } of client.field_usage ?? []) {
+      if (!source) continue;
+      const { repository, commit, file, line, test } = source;
+      const label = escapeMarkdown(test + ' (' + file + ':' + line + ')');
+      const link = repository && commit
+        ? `[${label}](https://github.com/${repository}/blob/${commit}/${file}#L${line})`
+        : label + ' (revision unavailable)';
+      links.add(link);
+      if (links.size === 2) break;
+    }
+    if (links.size === 2) break;
+  }
+  return links.size ? ' · Test coverage — ' + [...links].join(', ') : '';
+}
+
 export function renderSummary({ result }, decision) {
   const { failOn, failed, clients } = decision;
   const { errors, warnings, safe } = groupChanges(result.changes, failOn);
@@ -77,7 +95,7 @@ export function renderSummary({ result }, decision) {
         const more = extra ? ` and ${extra} more` : '';
         impact = names.length ? ` (${escapeMarkdown(names.join(', '))}${more})` : ' (No matched app usage)';
       }
-      lines.push(`| ${change.severity} | ${escapeMarkdown(operation)} | ${escapeMarkdown(detail)}${impact} |`);
+      lines.push(`| ${change.severity} | ${escapeMarkdown(operation)} | ${escapeMarkdown(detail)}${impact}${testLinks(change)} |`);
     }
     lines.push('');
     if (result.changes.length > maxChanges) lines.push(`Change rows omitted: ${result.changes.length - maxChanges}.`, '');

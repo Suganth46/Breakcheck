@@ -56,3 +56,18 @@ unreviewed PR checkout with secrets. The CLI and Action validate the proposed
 file, flag edits separately, and enforce the copy at the pull request's base
 SHA. A missing or invalid usage file produces an input error even when a
 missing baseline would otherwise be skipped.
+
+## Capture explicit test reads
+
+Run `node samples/consumer.mjs > observed.json` from the repository root on
+Node 22.12+. Review the proposed additions and unobserved declarations printed
+on stderr. Merge selected rows manually. A test missing a read cannot safely
+remove a declaration. Use one recorder per test and operation.
+
+Call `read(payload, "users", 0, "id")` to record `users[].id`. Supply static
+labels and path templates only. The helper turns `/users/:id` into
+`/users/{id}`. The optional usage row property `source` holds the test name,
+repository-relative file, positive line, optional GitHub repository and full
+tested commit. Providing both repository and commit enables a pinned link.
+Without either, the summary retains the file and line as text. This is evidence
+from that test run, independent of which version has reached production.

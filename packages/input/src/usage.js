@@ -17,6 +17,19 @@ function text(value, label) {
   return value.trim();
 }
 
+function sourceInfo(source, at) {
+  keys(source, ['test','file','line','repository','commit'], at + '.source');
+  const { file, line, repository, commit } = source;
+  const test = text(source.test, at + '.test');
+  check(typeof file === 'string' && /^[\w./-]+$/.test(file)
+    && file.split('/').every(part => part && part !== '.' && part !== '..'), at + ' needs a relative test file');
+  check(Number.isSafeInteger(line) && line > 0, at + ' needs a positive line number');
+  check(repository === undefined || (typeof repository === 'string' && /^[\w-]+\/[\w.-]+$/.test(repository)
+    && !repository.endsWith('/..') && !repository.endsWith('/.')), at + ' needs owner/repository');
+  check(commit === undefined || (typeof commit === 'string' && /^[a-f0-9]{40}$/.test(commit)), at + ' needs a full commit SHA');
+  return { test, file, line, repository, commit };
+}
+
 export function parseUsage(source) {
   let doc;
   try { doc = parse(source, { maxAliasCount: 0, logLevel: 'error' }); }
@@ -35,7 +48,7 @@ export function parseUsage(source) {
     const seen = new Set();
     const usage = client.usage.map((row, i) => {
       const at = label + '.usage[' + i + ']';
-      keys(row, ['method','path','location','field'], at);
+      keys(row, ['method','path','location','field','source'], at);
       const { method, location } = row;
       const path = text(row.path, at + '.path');
       const field = text(row.field, at + '.field');
@@ -45,7 +58,8 @@ export function parseUsage(source) {
       const key = JSON.stringify([method,path,location,field]);
       check(!seen.has(key), 'duplicate field usage at ' + at);
       seen.add(key);
-      return { method, path, location, field };
+      const source = row.source === undefined ? null : sourceInfo(row.source, at);
+      return { method, path, location, field, ...(source && { source }) };
     });
     return { id: index + 1, name, owner_name: owner, owner_contact: '', field_usage: usage };
   });
