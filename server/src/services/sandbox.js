@@ -1,11 +1,10 @@
 import { parentPort, workerData } from 'node:worker_threads';
-import { parseOpenApiInput } from '@breakcheck/input';
-import { compareSpecs } from '@breakcheck/engine';
+import { preview } from './preview.js';
 
 try {
-  const result = compareSpecs(parseOpenApiInput(workerData.from), parseOpenApiInput(workerData.to));
-  if (JSON.stringify(result).length > 2000000) throw new Error();
-  parentPort.postMessage({result});
+  const report = preview(workerData, Date.now());
+  if (Buffer.byteLength(JSON.stringify(report)) > 2000000) throw new Error();
+  parentPort.postMessage(report);
 } catch (error) {
   parentPort.postMessage({error: error.expose ? error.message : 'Unable to compare these specs.'});
 }

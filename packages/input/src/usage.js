@@ -39,8 +39,9 @@ export function parseUsage(source) {
   const names = new Set();
   return doc.clients.map((client, index) => {
     const label = 'clients[' + index + ']';
-    keys(client, ['name','owner','usage','review'], label);
-    const name = text(client.name, label + '.name');
+    keys(client, ['name','owner','usage','review','version'], label);
+    const app = text(client.name, label + '.name');
+    const name = client.version === undefined ? app : app + ' ' + text(client.version, label + '.version');
     check(!names.has(name.toLowerCase()), 'duplicate client at ' + label);
     names.add(name.toLowerCase());
     const owner = text(client.owner, label + '.owner');

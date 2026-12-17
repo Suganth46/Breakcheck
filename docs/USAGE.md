@@ -92,3 +92,16 @@ Choose `--fail-on review`, Action `fail-on: review`, or hosted
 incomplete coverage. An empty registry and reports without coverage fall back
 to blocking all breaks. The default breaking policy is unchanged. None of
 these checks can identify every unregistered consumer.
+
+## Rehearse a response field change
+
+Open `/rollout` and confirm the example rename. The original, transition
+and final specs must show the removal and addition on the same operation,
+status and media type. Select the stage to inspect its complete comparison.
+Only the final stage excludes the versions you mark as retired.
+
+Set the optional client `version` string to represent concurrently active
+releases with distinct usage. Each displayed name including version must be
+unique. The removal checklist is a simulation. Verify deployment and coverage
+with the owners before making a real change. The 2 MB request limit includes
+all three specs and the usage file.

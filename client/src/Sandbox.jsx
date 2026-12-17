@@ -30,7 +30,7 @@ export function Sandbox() {
     compare(pair);
   }
   return <main className="dashboard">
-    <a href="/">BreakCheck</a>
+    <a href="/">BreakCheck</a> · <a href="/rollout">Preview a migration</a>
     <h1>Try an API comparison</h1>
     <p>Load the example or paste JSON or YAML. The server compares without saving. Use public data only, up to 2 MB total.</p>
     <button className="secondary" disabled={busy} onClick={load}>Load sample</button>

@@ -1165,3 +1165,15 @@ input::placeholder {
   border-radius: 8px;
   resize: vertical;
 }
+
+.rehearsal { max-width: 1020px; overflow-wrap: anywhere; }
+.rehearsal .panel { margin: 18px 0; }
+.rehearsal legend { font-weight: 650; }
+.rehearsal summary { cursor: pointer; color: var(--accent); padding: 14px 0; }
+.rehearsal .pair, .stage-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(235px,100%),1fr)); gap: 16px; }
+.rehearsal .pair input { width: 100%; }
+.rehearsal .retire { display: inline-flex; align-items: center; gap: 8px; margin-right: 20px; }
+.retire input { width: 18px; height: 18px; }
+.stage-list button.panel { display: grid; gap: 8px; margin: 0; color: inherit; font: inherit; text-align: left; }
+.stage-list button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+.rehearsal pre { white-space: pre-wrap; font-size: 14px; }
