@@ -87,7 +87,11 @@ jobs:
           # Git baselines may need blobs outside the sparse checkout or from older commits.
           fetch-depth: ${{ startsWith(vars.BREAKCHECK_BASELINE, 'git:') && '0' || '1' }}
           persist-credentials: false
-          sparse-checkout: ${{ !startsWith(vars.BREAKCHECK_BASELINE, 'git:') && env.RUNNER_PATHS || '' }}
+          # A custom local file can be anywhere in the trusted revision.
+          sparse-checkout: >-
+            ${{ (vars.BREAKCHECK_BASELINE == '' || startsWith(vars.BREAKCHECK_BASELINE, 'artifact:') ||
+                startsWith(vars.BREAKCHECK_BASELINE, 'release:') || startsWith(vars.BREAKCHECK_BASELINE, 'url:'))
+                && env.RUNNER_PATHS || '' }}
           sparse-checkout-cone-mode: false
       - name: Check out proposed spec
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

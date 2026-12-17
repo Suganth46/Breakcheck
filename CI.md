@@ -147,8 +147,9 @@ tracked spec. The proposed revision supplies no scripts or dependencies.
 | Neither variable set | Skip **API compatibility**. The separate **CI** workflow still runs. |
 
 Standalone PR comparisons default to the same path on the base commit.
-Set the repository variable `BREAKCHECK_BASELINE` to one of the four
-[baseline sources](#baseline-sources) to override this. To allow a missing
+Set `BREAKCHECK_BASELINE` to a repository-relative file on the trusted base
+commit (for example, `baselines/api.yaml`) or use one of the four
+[baseline sources](#baseline-sources). To allow a missing
 baseline temporarily, set `BREAKCHECK_ON_MISSING_BASELINE` to `notice`.
 The proposed file is always required. Standalone checks fail on any breaking
 change and cannot check the hosted registry.

@@ -34,8 +34,10 @@ async function gitSpec(source, cwd) {
   try {
     const entry = await git('--literal-pathspecs', 'ls-tree', '--full-tree', revision, '--', path);
     if (!entry.length) throw new MissingBaseline('Baseline file is missing at the selected Git ref.');
-    if (!/^100(644|755) blob /.test(entry.toString())) throw new Error('Not a regular file');
-    return await git('show', '--no-textconv', '--no-ext-diff', `${revision}:${path}`);
+    const blob = /^100(?:644|755) blob ([a-f0-9]+)\t/.exec(entry.toString());
+    if (!blob) throw new Error('Not a regular file');
+    // A ./ path passed to git show would be relative to the caller's directory.
+    return await git('show', '--no-textconv', '--no-ext-diff', blob[1]);
   } catch (error) {
     if (error instanceof MissingBaseline) throw error;
     if (error.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') throw new Error('Git baseline exceeds 2 MB.');

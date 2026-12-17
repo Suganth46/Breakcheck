@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
@@ -41,12 +41,18 @@ test('git uses the committed blob, including spaces, and gives a checkout hint f
   const git = (...args) => execFileSync('git', args, { cwd });
   git('init', '-q');
   await writeFile(join(cwd, 'old spec.json'), previous);
+  const subdir = join(cwd, 'sub');
+  await mkdir(subdir);
+  await writeFile(join(subdir, 'old spec.json'), await readFile(current));
   git('add', '.');
   git('-c', 'user.name=Test', '-c', 'user.email=test@example.test', 'commit', '-qm', 'Baseline');
   await writeFile(join(cwd, 'old spec.json'), 'not a spec');
   const result = run(cwd, 'git:HEAD:old spec.json', current, '--format', 'json');
   assert.equal(result.status, 1, result.stderr);
   assert.deepEqual(JSON.parse(result.stdout).summary, renamed);
+  const nested = run(subdir, 'git:HEAD:./old spec.json', current, '--format', 'json');
+  assert.equal(nested.status, 1, nested.stderr);
+  assert.deepEqual(JSON.parse(nested.stdout).summary, renamed);
   const missing = run(cwd, 'git:no-such-ref:api.json', current, '--on-missing-baseline', 'notice');
   assert.equal(missing.status, 2);
   assert.match(missing.stderr, /fetch-depth: 0/);
@@ -70,6 +76,20 @@ test('first-run notice is explicit and never hides a bad candidate or invalid op
   assert.equal(run(cwd, 'missing.json', current, '--on-missing-baseline', 'ignore').status, 2);
   assert.equal(run(cwd, 'https://example.org/spec', current, '--on-missing-baseline', 'notice').status, 2);
   assert.equal(run(cwd, 'artifact:spec', current, '--run-id', 'NaN').status, 2);
+});
+
+test('a circular path reference fails before a missing baseline can skip the comparison', async t => {
+  const cwd = await mkdtemp(join(tmpdir(), 'breakcheck-circular-'));
+  t.after(() => rm(cwd, { recursive: true, force: true }));
+  const file = join(cwd, 'circular.json');
+  await writeFile(file, JSON.stringify({ openapi: '3.0.3', paths: { '/users': { $ref: '#/paths/~1users' } } }));
+  const result = run(cwd, 'missing.json', file, '--on-missing-baseline', 'notice');
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /Circular reference in Path item/);
+  assert.equal(result.stdout, '');
+  await assert.rejects(compareFiles('url:https://example.org/spec', file, {
+    request: () => assert.fail('The invalid candidate should prevent a download'),
+  }), /Circular reference in Path item/);
 });
 
 test('artifact selects the newest successful default-branch upload, then downloads and unzips it', async () => {
