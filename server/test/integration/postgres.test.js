@@ -358,6 +358,13 @@ test('API and SQL work against PostgreSQL', { timeout: 60000 }, async t => {
       assert.equal(keys[0].key_hash, undefined);
       assert.equal((await request('GET', `${base}/specs`, alice.token)).specs.length, 2);
       assert.equal((await request('GET', `${base}/comparisons`, alice.token)).comparisons.length, 1);
+      const saved = await request('POST', '/api/ci/check', key.key, { content: specs[1], save_report: true });
+      const history = await request('GET', `${base}/comparisons`, alice.token);
+      const entry = history.comparisons.find(row => row.id === saved.comparison_id);
+      assert.equal(entry.to_spec_id, null);
+      assert.deepEqual(entry.result, report.result);
+      assert.equal((await request('GET', `${base}/specs`, alice.token)).specs.length, 2);
+      await pool.query('DELETE FROM comparisons WHERE id = $1', [saved.comparison_id]);
       await request('DELETE', `${base}/keys`, alice.token, { key_id: key.id }, 204);
       await request('POST', '/api/ci/check', key.key, { content: specs[1] }, 401);
       assert.ok((await request('GET', `${base}/keys`, alice.token)).keys[0].revoked_at);

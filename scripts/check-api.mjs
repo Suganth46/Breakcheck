@@ -153,6 +153,14 @@ export async function runCheck(env = process.env, args = [], fetchImpl = fetch) 
       validateOpenApi(content);
     }
     const body = { content };
+    let dashboard;
+    if (env.BREAKCHECK_PR_NUMBER && env.BREAKCHECK_DASHBOARD_URL) {
+      dashboard = new URL(env.BREAKCHECK_DASHBOARD_URL);
+      if (dashboard.protocol !== 'https:' || dashboard.href !== dashboard.origin + '/') {
+        throw new Error('Expected an HTTPS dashboard origin.');
+      }
+      body.save_report = true;
+    }
     if (env.BREAKCHECK_FROM) {
       const from = Number(env.BREAKCHECK_FROM);
       if (!/^[1-9]\d*$/.test(env.BREAKCHECK_FROM) || !Number.isInteger(from) || from > 2147483647) throw new Error('BREAKCHECK_FROM must be a positive saved spec ID.');
@@ -171,7 +179,10 @@ export async function runCheck(env = process.env, args = [], fetchImpl = fetch) 
     let report;
     try { report = await response.json(); } catch { invalidReport(); }
     const decision = evaluateReport(report, failOn);
-    const summary = renderSummary(report, decision);
+    let summary = renderSummary(report, decision);
+    if (dashboard && Number.isInteger(report.project_id) && Number.isInteger(report.comparison_id)) {
+      summary += `\n[View full comparison](${dashboard.origin}/projects/${report.project_id}?tab=compare&report=${report.comparison_id})\n`;
+    }
     await publish(summary);
     if (env.GITHUB_STEP_SUMMARY || env.GITHUB_ACTIONS === 'true') {
       const file = env.BREAKCHECK_SPEC_PATH || env.BREAKCHECK_SPEC;

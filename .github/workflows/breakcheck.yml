@@ -138,6 +138,7 @@ jobs:
           BREAKCHECK_API_KEY: ${{ secrets.BREAKCHECK_API_KEY }}
           BREAKCHECK_URL: ${{ vars.BREAKCHECK_URL }}
           BREAKCHECK_FAIL_ON: ${{ vars.BREAKCHECK_FAIL_ON || 'breaking' }}
+          BREAKCHECK_DASHBOARD_URL: ${{ vars.BREAKCHECK_DASHBOARD_URL }}
           BREAKCHECK_FROM: ${{ vars.BREAKCHECK_FROM }}
           BREAKCHECK_SPEC: candidate/${{ env.BREAKCHECK_SPEC_PATH }}
           BREAKCHECK_GITHUB_TOKEN: ${{ github.event_name == 'pull_request' && vars.BREAKCHECK_PR_COMMENT == 'true' && github.token || '' }}

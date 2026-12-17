@@ -189,12 +189,18 @@ a skipped job does not enforce compatibility.
 
 ### Optional PR comment
 
-To update a single bot comment on hosted, same-repository PRs, set the
-repository variable `BREAKCHECK_PR_COMMENT` to `true` and allow the job's
-`pull-requests: write` permission. Only this mode passes the built-in token
-to the comment helper. Missing or denied comment access leaves the job
-summary, annotations and comparison exit code intact. Manual runs, forks
-and Dependabot PRs never request a comment.
+Set `BREAKCHECK_PR_COMMENT=true` in repository variables and allow
+`pull-requests: write` to update one bot comment on each push. Hosted checks
+can also set `BREAKCHECK_DASHBOARD_URL` to the HTTPS dashboard origin. This
+opts into saving the result with `save_report: true` and linking to it for
+signed-in project members. Candidate specs are never stored. Leave this
+unset to keep CI checks transient.
+
+For standalone and fork PRs, include `standalone-comment.yml`. This optional
+workflow runs the base branch's bundle under `pull_request_target`, reads only
+the proposed spec as data and uses the built-in token without project secrets.
+It never checks out the head, runs contributor scripts or consumes PR artifacts
+as code. The regular PR check enforces policy even if comments are disabled.
 
 ## Configure the consuming repository
 
