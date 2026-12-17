@@ -895,3 +895,10 @@ Member lookup trade-off: adding a member is restricted to project owners, but
 existing users only; it does not queue invitations or send invitation emails.
 Only grant owner access to people permitted to perform these lookups. A future
 invitation flow would be needed to hide account existence consistently.
+
+## Import a published spec
+
+In Versions, supply a new version and a public HTTP or HTTPS URL. The API
+fetches on demand, validates every redirect and remembers the successful
+URL for the project. Prefer HTTPS and never include secrets. Existing
+databases need migrations 095 and 097 unless startup schema setup is enabled.

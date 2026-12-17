@@ -24,7 +24,7 @@ export async function insertProject(userId, name) {
 
 export async function findProjectsByUser(userId) {
   const result = await pool.query(
-    `SELECT p.id, p.user_id, p.name, p.baseline_spec_id, p.created_at,
+    `SELECT p.id, p.user_id, p.name, p.baseline_spec_id, p.spec_url, p.created_at,
        CASE WHEN p.user_id = $1 THEN 'owner' ELSE pm.role END AS role,
        (SELECT count(*)::int FROM specs s WHERE s.project_id = p.id) AS version_count,
        (SELECT count(*)::int FROM clients c WHERE c.project_id = p.id) AS client_count,

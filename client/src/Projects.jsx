@@ -347,6 +347,7 @@ export function SpecVersions({ project, token, onUploaded, role = project.role ?
   const canEdit = role === "owner" || role === "editor";
   const path = `/projects/${project.id}/specs`;
   const specs = useCollection(path, token, "specs");
+  const [source, setSource] = useState(project.spec_url ?? "");
   const [version, setVersion] = useState("");
   const [file, setFile] = useState(null);
   const [fileKey, setFileKey] = useState(0);
@@ -392,8 +393,9 @@ export function SpecVersions({ project, token, onUploaded, role = project.role ?
     setError("");
     setNotice("");
     try {
-      const body = await prepareSpecUpload(version, file);
-      const { spec } = await apiRequest(path, { token, method: "POST", body });
+      const remote = source.trim() && !file;
+      const body = remote ? { version, url: source.trim() } : await prepareSpecUpload(version, file);
+      const { spec } = await apiRequest(remote ? path + "/import" : path, { token, method: "POST", body });
       setNotice(`Version ${spec.version} uploaded.`);
       toast("Spec uploaded.");
       setVersion("");
@@ -508,6 +510,11 @@ export function SpecVersions({ project, token, onUploaded, role = project.role ?
                 placeholder="e.g. 1.0.0"
               />
             </label>
+            <label>Public spec URL (optional)
+              <input type="url" value={source} disabled={busy || !!file}
+                onChange={e => setSource(e.target.value)} placeholder="https://example.org/openapi.json" />
+            </label>
+            <p className="help">Successful imports remember the URL for this project. Never enter secrets. A selected file takes priority.</p>
             <FileDrop key={fileKey} inputName="spec" label="OpenAPI JSON or YAML file"
               accept=".json,.yaml,.yml,application/json,application/yaml,text/yaml"
               disabled={busy} validate={validateSpecFile}
@@ -525,8 +532,8 @@ export function SpecVersions({ project, token, onUploaded, role = project.role ?
                 {notice}
               </p>
             )}
-            <button className="primary" disabled={busy || !file}>
-              {busy ? "Uploading…" : "Upload spec"}
+            <button className="primary" disabled={busy || (!file && !source.trim())}>
+              {busy ? "Uploading…" : source.trim() && !file ? "Import spec" : "Upload spec"}
             </button>
           </form>
         </section>}

@@ -22,6 +22,13 @@ export async function prepareSchema(db, { requireEmpty = false } = {}) {
   if (!required.every(name => tables.has(name))) {
     throw new SetupError('Incomplete BreakCheck schema. Check DATABASE_URL and server/migrations/ before continuing.');
   }
+  // Additive upgrades for existing Render databases. Avoid locks once installed.
+  const { rows: columns } = await db.query(
+    "SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND (table_name, column_name) IN (('projects','spec_url'), ('comparisons','share_hash'))");
+  if (columns.length < 2) {
+    await db.query('ALTER TABLE projects ADD COLUMN IF NOT EXISTS spec_url TEXT');
+    await db.query('ALTER TABLE comparisons ADD COLUMN IF NOT EXISTS share_hash TEXT');
+  }
   // An older users table can accept inserts but cannot authenticate sessions.
   await db.query('SELECT token_version FROM users LIMIT 0');
 }

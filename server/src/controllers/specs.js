@@ -1,5 +1,24 @@
+import { pool } from '../config/db.js';
+import { download } from '@breakcheck/input/download';
 import { parseOpenApiInput } from '@breakcheck/input';
 import { renameSpec, removeSpec, findSpecById, findSpecsByProject, insertSpec } from '../services/specs.js';
+
+export async function importUrl(req, res) {
+  const { version, url } = req.body;
+  if (!version.trim() || version.length > 100 || url.length > 2048 || !/^https?:\/\//i.test(url)) {
+    throw Object.assign(new Error('Provide a version and public HTTP or HTTPS URL.'), { status:400, expose:true });
+  }
+  let content;
+  try {
+    content = (await download(url, { allowHttp:true })).toString('utf8');
+  } catch {
+    console.warn(JSON.stringify({ event:'spec.fetch_failed', project:req.project.id, requestId:req.id }));
+    throw Object.assign(new Error('Import failed. Check the public address, redirects and 2 MB size limit.'), { status:400, expose:true });
+  }
+  const spec = await insertSpec(req.project.id, req.user.id, version.trim(), parseOpenApiInput(content));
+  await pool.query('UPDATE projects SET spec_url = $1 WHERE id = $2', [url, req.project.id]);
+  res.status(201).json({ spec });
+}
 
 export async function uploadSpec(req, res) {
   const { version, content } = req.body ?? {};
