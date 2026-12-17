@@ -14,7 +14,7 @@ export async function changeShare(req, res) {
     `UPDATE comparisons c SET share_hash = $1 FROM projects p
      WHERE c.id = $2 AND c.project_id = $3 AND p.id = c.project_id AND p.user_id = $4`,
     [token && hash(token), reportId(req), req.project.id, req.user.id]);
-  if (!updated.rowCount) return res.sendStatus(404);
+  if (!updated.rowCount) throw Object.assign(new Error(), { status: 404 });
   res.set('Cache-Control','no-store');
   if (!token) return res.sendStatus(204);
   res.status(201).json({ token });
