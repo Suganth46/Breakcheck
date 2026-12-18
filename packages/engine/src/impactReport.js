@@ -3,6 +3,18 @@ function containsField(parent, child) {
     || child.startsWith(`${parent}.`) || child.startsWith(`${parent}[`);
 }
 
+// Only exclude a reader when the two variants are demonstrably disjoint.
+function overlaps(change, usage) {
+  const a = change.status;
+  const b = usage.status;
+  const known = /^[1-5](?:\d\d|XX)$/;
+  if (typeof a === 'string' && typeof b === 'string' && known.test(a) && known.test(b) && a !== b &&
+      (a[0] !== b[0] || (!a.endsWith('XX') && !b.endsWith('XX')))) return false;
+  const type = change.mediaType?.split(';', 1)[0].trim().toLowerCase();
+  return !usage.mediaType || !type || !/^[\w!#$&^.+-]+\/[\w!#$&^.+-]+$/.test(type) ||
+    type === usage.mediaType.toLowerCase();
+}
+
 function matchesUsage(change, usage) {
   if (change.method !== usage.method || change.path !== usage.path) return false;
   if (change.field === null) return true;
@@ -11,6 +23,7 @@ function matchesUsage(change, usage) {
     return true;
   }
   if (change.location !== usage.location) return false;
+  if (change.location === 'response' && !overlaps(change, usage)) return false;
   if (!change.field || change.field === '$') return true;
   // Header names are case-insensitive. Keep nested JSON property names case-sensitive.
   let field = usage.field;

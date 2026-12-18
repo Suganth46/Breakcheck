@@ -92,8 +92,11 @@ test('API and SQL work against PostgreSQL', { timeout: 60000 }, async t => {
     await t.test('upgrade a pre-review schema and preserve registered users on restart', async () => {
       // This test uses a dedicated disposable schema.
       await pool.query('ALTER TABLE clients DROP COLUMN review');
+      await pool.query('ALTER TABLE field_usage DROP COLUMN status, DROP COLUMN media_type');
       await prepareSchema(pool);
       await pool.query('SELECT review FROM clients LIMIT 0');
+      await pool.query('SELECT status, media_type FROM field_usage LIMIT 0');
+      await pool.query(await readFile(new URL('../../migrations/139_response_variants.sql', import.meta.url), 'utf8'));
       await prepareSchema(pool);
       const { rows } = await pool.query('SELECT email FROM users WHERE id = $1', [alice.user.id]);
       assert.equal(rows[0].email, 'alice@example.test');
@@ -346,6 +349,29 @@ test('API and SQL work against PostgreSQL', { timeout: 60000 }, async t => {
       await request('PUT', `${base}/clients/${client.id}`, alice.token, { ...updated, field_usage: [] });
       assert.deepEqual((await request('GET', `${base}/clients/${client.id}`, alice.token)).client.field_usage, []);
       await request('PUT', `${base}/clients/${client.id}`, alice.token, details);
+    });
+
+    await t.test('hosted and offline checks agree on scoped usage without rewriting history', async () => {
+      const { parseUsage } = await import('@breakcheck/input/usage');
+      const { compareSpecs, addImpactReport } = await import('@breakcheck/engine');
+      const rows = [
+        { ...usage('id'), status: '404', mediaType: 'application/json' },
+        { ...usage('id'), status: '200', mediaType: 'application/xml' },
+        { ...usage('id'), status: '200', mediaType: 'application/json' },
+      ];
+      const url = `${base}/clients/${client.id}`;
+      await request('PUT', url, alice.token, { ...details, field_usage: rows });
+      const saved = (await request('GET', url, alice.token)).client;
+      assert.deepEqual(saved.field_usage.map(({id,client_id,...row}) => row), rows);
+      const manifest = { version:1, clients:[{name:details.name,owner:details.owner_name,usage:rows}] };
+      const offline = addImpactReport(compareSpecs(...specs), parseUsage(JSON.stringify(manifest)));
+      const { result } = await request('POST', '/api/ci/check', key.key, { content:specs[1] });
+      const matched = data => data.changes.find(c => c.type === 'field_removed').affected_clients[0].field_usage
+        .map(({id,client_id,...row}) => row);
+      assert.deepEqual(matched(result), [rows[2]]);
+      assert.deepEqual(matched(result), matched(offline));
+      assert.deepEqual((await request('GET', `${base}/comparisons`, alice.token)).comparisons, [comparison]);
+      await request('PUT', url, alice.token, details);
     });
 
     await t.test('a warning-only CI response identifies registered usage without saving a report', async () => {

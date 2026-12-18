@@ -109,6 +109,7 @@ export function renderSummary({ result }, decision, { full = false } = {}) {
       const operation = `${change.method} ${change.path}`;
       const detail = change.message.startsWith(operation + ' ')
         ? change.message.slice(operation.length + 1) : change.message;
+      const variant = [change.status, change.mediaType].filter(Boolean).join(' ');
       let impact = '';
       if (change.severity !== 'safe' && change.affected_clients) {
         const names = change.affected_clients.slice(0, maxApps).map(app => app.name);
@@ -116,7 +117,7 @@ export function renderSummary({ result }, decision, { full = false } = {}) {
         const more = extra ? ` and ${extra} more` : '';
         impact = names.length ? ` (${escapeMarkdown(names.join(', '))}${more})` : ' (No matched app usage)';
       }
-      lines.push(`| ${change.severity} | ${escapeMarkdown(operation)} | ${escapeMarkdown(detail)}${impact}${testLinks(change, full)} |`);
+      lines.push(`| ${change.severity} | ${escapeMarkdown(variant ? operation + " · " + variant : operation)} | ${escapeMarkdown(detail)}${impact}${testLinks(change, full)} |`);
     }
     lines.push('');
     if (result.changes.length > maxChanges) lines.push(`Change rows omitted: ${result.changes.length - maxChanges}.`, '');

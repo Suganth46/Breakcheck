@@ -9,7 +9,9 @@ import { readHarFile } from "./harUsage";
 import { pluralize } from "./pluralize";
 
 const usageKey = (entry) =>
-  JSON.stringify([entry.method, entry.path, entry.location, entry.field]);
+  JSON.stringify([entry.method, entry.path, entry.location, entry.field, entry.status, entry.mediaType]);
+const choices = endpoint => [...endpoint.fields, ...(endpoint.scopedFields ?? [])];
+const variant = entry => [entry.status, entry.mediaType].filter(Boolean).join(" · ");
 const clientFields = [
   { name: 'name', label: 'App name', maxLength: 100, placeholder: 'Mobile App', autoComplete: 'off', hint: 'A name your team will recognize. Up to 100 characters.' },
   { name: 'owner_name', label: 'Owner name', maxLength: 100, placeholder: 'Asha', autoComplete: 'name', hint: 'The person or team responsible for this app. Up to 100 characters.' },
@@ -81,9 +83,13 @@ export function ClientRegistry({ project, token, specRevision, role = project.ro
   );
   const available = new Set(
     catalog.endpoints.flatMap((item) =>
-      item.fields.map((field) =>
-        usageKey({ method: item.method, path: item.path, ...field }),
-      ),
+      choices(item).flatMap(field => {
+        const row = { method: item.method, path: item.path, ...field };
+        // The API also accepts a status or media type on its own.
+        return field.status && field.mediaType
+          ? [usageKey(row), usageKey({ ...row, status: undefined }), usageKey({ ...row, mediaType: undefined })]
+          : [usageKey(row)];
+      }),
     ),
   );
   const selected = new Set(draft.field_usage.map(usageKey));
@@ -96,11 +102,11 @@ export function ClientRegistry({ project, token, specRevision, role = project.ro
       owner_name: client.owner_name,
       owner_contact: client.owner_contact,
       field_usage: client.field_usage.map(
-        ({ method, path, location, field }) => ({
+        ({ method, path, location, field, status, mediaType }) => ({
           method,
           path,
           location,
-          field,
+          field, status, mediaType,
         }),
       ),
     });
@@ -339,8 +345,8 @@ export function ClientRegistry({ project, token, specRevision, role = project.ro
               ) : (
                 <>
                   <p className="help">
-                    Latest upload: {catalog.spec.version}. Fields are combined
-                    across response statuses and media types.
+                    Latest upload: {catalog.spec.version}. Choose broad usage or a specific
+                    response status and media type. Broad usage covers every variant.
                   </p>
                   {catalog.endpoints.length === 0 ? (
                     <p>This spec has no endpoints.</p>
@@ -371,7 +377,7 @@ export function ClientRegistry({ project, token, specRevision, role = project.ro
                       </label>
                       {endpoint && (
                         <div className="field-options">
-                          {endpoint.fields.map((field) => {
+                          {choices(endpoint).map((field) => {
                             const entry = {
                               method: endpoint.method,
                               path: endpoint.path,
@@ -392,6 +398,7 @@ export function ClientRegistry({ project, token, specRevision, role = project.ro
                                   {field.field === "$"
                                     ? "Whole body / endpoint usage ($)"
                                     : field.field}
+                                  {variant(field) && " · " + variant(field)}
                                 </span>
                               </label>
                             );
@@ -418,7 +425,7 @@ export function ClientRegistry({ project, token, specRevision, role = project.ro
                     <li key={usageKey(entry)}>
                       <span>
                         {entry.method} {entry.path} · {entry.location} ·{" "}
-                        {entry.field}
+                        {entry.field}{variant(entry) && " · " + variant(entry)}
                         {!catalog.loading &&
                           !catalog.error &&
                           !available.has(usageKey(entry)) && (
@@ -431,7 +438,7 @@ export function ClientRegistry({ project, token, specRevision, role = project.ro
                         type="button"
                         className="secondary"
                         onClick={() => toggle(entry)}
-                        aria-label={`Remove ${entry.method} ${entry.path} ${entry.location} ${entry.field}`}
+                        aria-label={`Remove ${entry.method} ${entry.path} ${entry.location} ${entry.field}${variant(entry) ? " " + variant(entry) : ""}`}
                       >
                         Remove
                       </button>

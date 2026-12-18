@@ -91,3 +91,14 @@ test('impact Markdown lists all changes while GitHub limits its summary', async 
   assert.doesNotMatch(markdown, /omitted/);
   assert.match(compare('--format', 'github'), /Change rows omitted: 3/);
 });
+
+test('scope only response body declarations and normalize concrete media types', () => {
+  const row = { method:'GET', path:'/users', location:'response', field:'id', status:'404', mediaType:'APPLICATION/JSON' };
+  const parse = (...usage) => parseUsage(JSON.stringify({ version:1, clients:[{ name:'App',owner:'Team',usage }] }));
+  assert.equal(parse(row, {...row,status:'200'})[0].field_usage[0].mediaType, 'application/json');
+  assert.throws(() => parse(row, {...row,mediaType:'application/json'}), /duplicate/);
+  for (const other of [{location:'request'}, {field:'header:x'}, {status:200}, {status:'ok'}, {mediaType:'*/*'}]) {
+    assert.throws(() => parse({...row,...other}), /response/);
+  }
+  assert.match(run('--usage',fixture).stdout, /200 application/);
+});

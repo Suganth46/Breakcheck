@@ -247,3 +247,24 @@ test('client fields provide hints and inline errors that clear when corrected', 
   assert.match(text(), /chat handle/);
   assert.match(text(), /Enter app name/);
 });
+
+test("the same field can be selected for two distinct response variants", async () => {
+  const scopedFields = ["200", "404"].map(status => ({
+    location: "response", field: "id", status, mediaType: "application/json",
+  }));
+  let saved;
+  globalThis.fetch = async (url, options) => {
+    if (url.endsWith("usage-options"))
+      return Response.json({ ...catalog, endpoints: [{ ...catalog.endpoints[0], scopedFields }] });
+    if (options.method === "POST") saved = JSON.parse(options.body);
+    return Response.json({ clients: [] });
+  };
+  await mount();
+  for (const name of ["name", "owner_name", "owner_contact"]) await change(name, client[name]);
+  await change("endpoint", JSON.stringify(["GET", "/users"]));
+  for (const checkbox of root.root.findAllByProps({type:"checkbox"}).slice(1)) {
+    await act(async () => checkbox.props.onChange());
+  }
+  await submit();
+  assert.deepEqual(saved.field_usage, scopedFields.map(row => ({ ...usage, ...row })));
+});

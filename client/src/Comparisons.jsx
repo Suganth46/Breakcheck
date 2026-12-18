@@ -276,6 +276,8 @@ export function ComparisonReport({ comparison, versionName }) {
                                             <li key={index}>
                                               {entry.method} {entry.path} ·{" "}
                                               {entry.location} · {entry.field}
+                                              {entry.status && " · " + entry.status}
+                                              {entry.mediaType && " · " + entry.mediaType}
                                             </li>
                                           ),
                                         )}

@@ -30,6 +30,22 @@ function sourceInfo(source, at) {
   return { test, file, line, repository, commit };
 }
 
+export function responseSelectors({ status, mediaType }, location, field) {
+  if (status === undefined && mediaType === undefined) return {};
+  check(location === 'response' && !/^header:/i.test(field), 'selectors require a response body');
+  const selectors = {};
+  if (status !== undefined) {
+    check(typeof status === 'string' && /^(?:[1-5](?:\d\d|XX)|default)$/.test(status), 'invalid response status');
+    selectors.status = status;
+  }
+  if (mediaType !== undefined) {
+    check(typeof mediaType === 'string' && mediaType.length <= 200 &&
+      /^[a-z0-9][a-z0-9!#$&^_.+-]*\/[a-z0-9][a-z0-9!#$&^_.+-]*$/i.test(mediaType), 'invalid response media type');
+    selectors.mediaType = mediaType.toLowerCase();
+  }
+  return selectors;
+}
+
 export function parseUsage(source) {
   let doc;
   try { doc = parse(source, { maxAliasCount: 0, logLevel: 'error' }); }
@@ -49,18 +65,19 @@ export function parseUsage(source) {
     const seen = new Set();
     const usage = client.usage.map((row, i) => {
       const at = label + '.usage[' + i + ']';
-      keys(row, ['method','path','location','field','source'], at);
+      keys(row, ['method','path','location','field','source','status','mediaType'], at);
       const { method, location } = row;
       const path = text(row.path, at + '.path');
       const field = text(row.field, at + '.field');
       check(methods.includes(method), at + ' needs an uppercase HTTP method');
       check(/^\/(?!\/)(?:[^\s?#{}]|\{[^\/{}\s?#]+\})*$/.test(path), at + ' needs a path template without query or fragment');
       check(['request','response'].includes(location), at + ' location must be request or response');
-      const key = JSON.stringify([method,path,location,field]);
+      const selectors = responseSelectors(row, location, field);
+      const key = JSON.stringify([method,path,location,field,selectors]);
       check(!seen.has(key), 'duplicate field usage at ' + at);
       seen.add(key);
       const source = row.source === undefined ? null : sourceInfo(row.source, at);
-      return { method, path, location, field, ...(source && { source }) };
+      return { method, path, location, field, ...selectors, ...(source && { source }) };
     });
     let review;
     if (client.review !== undefined) {

@@ -37,14 +37,15 @@ export async function saveClient(projectId, userId, details, clientId = null) {
 
     const client = saved.rows[0];
     const usage = await connection.query(
-      `INSERT INTO field_usage (client_id, method, path, location, field)
-       SELECT $1, usage.method, usage.path, usage.location, usage.field
-       FROM jsonb_to_recordset($2::jsonb) AS usage(method text, path text, location text, field text)
-       RETURNING id, client_id, method, path, location, field`,
+      `INSERT INTO field_usage (client_id, method, path, location, field, status, media_type)
+       SELECT $1, usage.method, usage.path, usage.location, usage.field, usage.status, usage."mediaType"
+       FROM jsonb_to_recordset($2::jsonb) AS usage(method text, path text, location text, field text, status text, "mediaType" text)
+       RETURNING id, client_id, method, path, location, field, status, media_type AS "mediaType"`,
       [client.id, JSON.stringify(details.field_usage)],
     );
     await connection.query('COMMIT');
-    return { ...client, field_usage: usage.rows };
+    return { ...client, field_usage: usage.rows.map(({status, mediaType, ...entry}) =>
+      ({ ...entry, ...(status && {status}), ...(mediaType && {mediaType}) })) };
   } catch (error) {
     try {
       await connection.query('ROLLBACK');
@@ -60,10 +61,11 @@ export async function saveClient(projectId, userId, details, clientId = null) {
 export async function findClients(projectId, userId, clientId = null, connection = pool) {
   const result = await connection.query(
     `SELECT c.id, c.project_id, c.name, c.owner_name, c.owner_contact, c.review,
-       COALESCE(jsonb_agg(jsonb_build_object(
+       COALESCE(jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
          'id', u.id, 'client_id', u.client_id, 'method', u.method,
-         'path', u.path, 'location', u.location, 'field', u.field
-       ) ORDER BY u.id) FILTER (WHERE u.id IS NOT NULL), '[]'::jsonb) AS field_usage
+         'path', u.path, 'location', u.location, 'field', u.field,
+         'status', u.status, 'mediaType', u.media_type
+       )) ORDER BY u.id) FILTER (WHERE u.id IS NOT NULL), '[]'::jsonb) AS field_usage
      FROM clients c JOIN projects p ON p.id = c.project_id
      LEFT JOIN field_usage u ON u.client_id = c.id
      WHERE p.id = $1 AND (p.user_id = $2 OR EXISTS (
