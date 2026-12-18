@@ -32,6 +32,8 @@ async function main() {
     '--on-missing-baseline',core.getInput('on-missing-baseline') || 'fail'];
   const usage = core.getInput('usage');
   if (usage) args.push('--usage', usage);
+  const replay = core.getInput('replay');
+  if (replay) args.push('--replay', replay);
   const runId = core.getInput('run-id');
   if (runId) args.push('--run-id',runId);
   return run([...args,'--',baseline || (url ? 'pinned' : ''),core.getInput('spec')], url && connected);

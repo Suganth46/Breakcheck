@@ -1,0 +1,3 @@
+ALTER TABLE field_usage
+  ADD COLUMN IF NOT EXISTS status TEXT,
+  ADD COLUMN IF NOT EXISTS media_type TEXT;

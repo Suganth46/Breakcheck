@@ -1,3 +1,5 @@
+import { responseSelectors } from '@breakcheck/input/usage';
+
 const methods = new Set(['GET', 'PUT', 'POST', 'DELETE', 'OPTIONS', 'HEAD', 'PATCH', 'TRACE']);
 
 function invalid(message) {
@@ -39,10 +41,11 @@ export function validateClient(body, requireFieldUsage = false) {
     if (!methods.has(method)) throw invalid('Unsupported HTTP method');
     if (!path.startsWith('/')) throw invalid('path must start with /');
     if (!['request', 'response'].includes(location)) throw invalid('location must be request or response');
-    const key = JSON.stringify([method, path, location, field]);
+    const selectors = responseSelectors(entry, location, field);
+    const key = JSON.stringify([method, path, location, field, selectors]);
     if (seen.has(key)) throw invalid('Duplicate field usage');
     seen.add(key);
-    return { method, path, location, field };
+    return { method, path, location, field, ...selectors };
   });
 
   const version = body.reviewed_version === undefined ? null : text(body.reviewed_version, 'reviewed_version', 100);

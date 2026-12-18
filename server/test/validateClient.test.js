@@ -74,3 +74,11 @@ test('accepts boundaries, Unicode and field names used by comparison reports', (
   };
   assert.equal(validateClient(input).field_usage.length, 5);
 });
+
+test('hosted usage rejects ambiguous selectors on requests and invalid responses', () => {
+  const usage = {method:'GET',path:'/users',location:'response',field:'id',status:'200'};
+  for (const patch of [{location:'request'}, {status:'600'}, {mediaType:'bad'}]) {
+    assert.throws(() => validateClient({name:'App',owner_name:'Team',owner_contact:'contact',
+      field_usage:[{...usage,...patch}]}), /response/);
+  }
+});

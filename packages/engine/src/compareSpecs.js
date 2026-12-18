@@ -14,7 +14,7 @@ function keys(before, after) {
   return [...new Set([...before.keys(), ...after.keys()])].sort();
 }
 
-function propertyPath(parent, name) {
+export function propertyPath(parent, name) {
   if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) return parent ? `${parent}.${name}` : name;
   return `${parent}[${JSON.stringify(name)}]`;
 }

@@ -53,3 +53,14 @@ test('picker exposes response headers separately from body fields and request he
     { location: 'response', field: 'state' },
   ]);
 });
+
+test('field picker keeps generic entries and identifies exact variants', () => {
+  const document = spec({type:'object', properties:{id:{type:'integer'}}});
+  const responses = document.paths['/users'].get.responses;
+  responses[404] = responses[200];
+  const [endpoint] = buildUsageOptions(document);
+  assert.equal(endpoint.fields.filter(row => row.field === 'id').length, 1);
+  assert.deepEqual(endpoint.scopedFields.filter(row => row.field === 'id'), ['200','404'].map(status => ({
+    location:'response', field:'id', status, mediaType:'application/json',
+  })));
+});

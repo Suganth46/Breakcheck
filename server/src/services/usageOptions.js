@@ -1,3 +1,4 @@
+import { responseSelectors } from '@breakcheck/input/usage';
 import { describeSchema, parseOpenApi, schemaExpression } from '@breakcheck/engine';
 
 function propertyPath(parent, name) {
@@ -11,10 +12,11 @@ export function buildUsageOptions(content) {
   let visited = 0;
   return endpoints.map(endpoint => {
     const fields = new Map();
+    const scoped = new Map();
     function add(location, field) {
       fields.set(JSON.stringify([location, field]), { location, field });
     }
-    function walk(id, location, root = '') {
+    function walk(id, location, root = '', variant) {
       const stack = [{ expression: schemaExpression(id), field: root, ancestors: new Set() }];
       while (stack.length) {
         if (++visited > 20000) throw Object.assign(new Error('Spec is too complex for the field picker'), { status: 400, expose: true });
@@ -22,6 +24,10 @@ export function buildUsageOptions(content) {
         const view = describeSchema(schemas, expression, cache);
         if (!view || view[location === 'request' ? 'readOnly' : 'writeOnly']) continue;
         add(location, field || '$');
+        if (variant) {
+          const row = { location, field: field || '$', ...variant };
+          scoped.set(JSON.stringify(row), row);
+        }
         const identity = JSON.stringify(view.identity);
         if (ancestors.has(identity)) continue;
         const next = new Set([...ancestors, identity]);
@@ -45,7 +51,16 @@ export function buildUsageOptions(content) {
       for (const media of endpoint.requestBody.content) walk(media.schema, 'request');
     }
     for (const response of endpoint.responses) {
-      for (const media of response.content) walk(media.schema, 'response');
+      for (const media of response.content) {
+        // Wildcard or unusual content types remain available as broad registrations.
+        let variant;
+        try {
+          variant = responseSelectors({ status: response.status, mediaType: media.mediaType }, 'response', '$');
+        } catch (error) {
+          if (error.status !== 400) throw error;
+        }
+        walk(media.schema, 'response', '', variant);
+      }
       for (const header of response.headers) {
         const field = `header:${header.name}`;
         add('response', field);
@@ -53,7 +68,7 @@ export function buildUsageOptions(content) {
         for (const media of header.content) walk(media.schema, 'response', field);
       }
     }
-    return { method: endpoint.method, path: endpoint.path, fields: [...fields.values()].sort((a, b) =>
+    return { method: endpoint.method, path: endpoint.path, scopedFields: [...scoped.values()], fields: [...fields.values()].sort((a, b) =>
       a.location.localeCompare(b.location) || a.field.localeCompare(b.field)) };
   });
 }

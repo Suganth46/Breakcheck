@@ -15,6 +15,13 @@ See [the two-client example](../samples/usage.yaml). Unknown fields are rejected
 | location | request or response |
 | field | Field path such as id, users[].name, header:x-total or $ for the whole payload |
 
+Optional response body selectors `status: "404"` and `mediaType: application/json`
+scope a field to a particular variant. Either may be omitted. Quote exact
+status codes in YAML. A status range such as `2XX` overlaps any 2xx response.
+An omitted selector, `default` status or unknown variant keeps potential matches.
+Use a concrete media type without parameters. Request fields and header
+registrations do not accept selectors. Older declarations still cover all variants.
+
 Use single-line text up to 300 characters. Keep private contact data out of public files.
 
 For both the comparison and the test recorder below, use Node.js 22.12+

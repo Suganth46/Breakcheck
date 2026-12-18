@@ -224,12 +224,13 @@ test('consumer PR cannot remove a match by changing its usage file', async t => 
   await cp(join(root,'samples'), join(cwd,'samples'), {recursive:true});
   const usage = join(cwd, 'samples/usage.yaml');
   const revision = process.env.TESTED_COMMIT || process.env.GITHUB_SHA || 'b'.repeat(40);
-  const sample = spawnSync(process.execPath, ['samples/consumer.mjs'], {
+  const sample = spawnSync(process.execPath, ['samples/replay-pr.mjs'], {
     cwd:root, encoding:'utf8', env:{ GITHUB_SHA:revision, GITHUB_REPOSITORY:process.env.GITHUB_REPOSITORY || 'example/mobile' },
   });
   assert.equal(sample.status, 0, sample.stderr);
-  const manifest = JSON.parse(sample.stdout);
-  manifest.clients.push(parse(await readFile(usage, 'utf8')).clients[1]);
+  const { manifest, evidence } = JSON.parse(sample.stdout);
+  const replay = join(cwd, 'replay.json');
+  await writeFile(replay, JSON.stringify(evidence));
   await writeFile(usage, JSON.stringify(manifest));
   git('add', 'samples/usage.yaml');
   git('-c','user.name=Fixture','-c','user.email=fixture@example.test','commit','-qm','base');
@@ -239,9 +240,9 @@ test('consumer PR cannot remove a match by changing its usage file', async t => 
   manifest.clients.shift();
   await writeFile(usage, JSON.stringify(manifest));
   const summary = join(cwd, 'report.md');
-  const check = () => spawnSync(process.execPath, [join(root,'dist/breakcheck.mjs')], {
+  const check = (input = 'replay.json') => spawnSync(process.execPath, [join(root,'dist/breakcheck.mjs')], {
     cwd, encoding:'utf8', env: { PATH:process.env.PATH, INPUT_SPEC:v2, INPUT_BASELINE:v1,
-      GITHUB_STEP_SUMMARY:summary, GITHUB_EVENT_PATH:event, GITHUB_EVENT_NAME:'pull_request', INPUT_USAGE:'samples/usage.yaml',
+      GITHUB_STEP_SUMMARY:summary, GITHUB_EVENT_PATH:event, GITHUB_EVENT_NAME:'pull_request', INPUT_USAGE:'samples/usage.yaml', INPUT_REPLAY:input,
       'INPUT_FAIL-ON':'affected', RUNNER_TEMP:cwd },
   });
   const result = check();
@@ -249,7 +250,20 @@ test('consumer PR cannot remove a match by changing its usage file', async t => 
   assert.match(result.stdout, /Usage edits proposed/);
   assert.match(result.stdout, /Mobile team/);
   const markdown = await readFile(summary, 'utf8');
-  assert.ok(markdown.includes('/blob/' + revision + '/samples/consumer.mjs#L'));
+  assert.ok(markdown.includes('/blob/' + revision + '/samples/replay-pr.mjs#L'));
+  assert.match(markdown, /unverified · advisory only/);
+  assert.match(markdown, /Mobile .*pass .*fail .*New failure/);
+  assert.match(markdown, /Admin .*pass .*pass .*Both passed/);
+  assert.match(markdown, /Web .*Untested/);
+  assert.doesNotMatch(check('').stdout, /Consumer replay/);
+  // A fabricated pass is advisory even when it names the right test and bytes.
+  const forged = structuredClone(evidence);
+  Object.assign(forged.results[0], { after:'pass', verdict:'passed' });
+  await writeFile(replay, JSON.stringify(forged));
+  const blocked = check();
+  assert.equal(blocked.status, 1);
+  assert.match(blocked.stdout, /Mobile .*Both passed/);
+  assert.match(blocked.stdout, /Mobile team/);
   assert.match(markdown, /Admin — unknown/);
   assert.doesNotMatch(markdown, /example@example.test|checkout.*Alex/);
   if (process.env.GITHUB_STEP_SUMMARY) {

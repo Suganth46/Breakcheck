@@ -79,7 +79,9 @@ CREATE TABLE field_usage (
   method TEXT NOT NULL CHECK (method IN ('GET', 'PUT', 'POST', 'DELETE', 'OPTIONS', 'HEAD', 'PATCH', 'TRACE')),
   path TEXT NOT NULL,
   location TEXT NOT NULL CHECK (location IN ('request', 'response')),
-  field TEXT NOT NULL
+  field TEXT NOT NULL,
+  status TEXT,
+  media_type TEXT
 );
 
 CREATE INDEX field_usage_client_id_idx ON field_usage(client_id);

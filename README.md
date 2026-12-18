@@ -99,6 +99,7 @@ includes these changes. See [the usage guide](docs/USAGE.md).
 | `spec` | Required. Current JSON or YAML file in the workspace. Each spec can be up to 2 MB. |
 | `baseline` | Required in standalone mode. File path, `git:ref:path`, `artifact:name`, `release:asset` or `url:https://…`. |
 | `usage` | Optional client usage file from the repository. PRs enforce the trusted base version. |
+| `replay` | Optional [consumer test results](docs/REPLAY.md) for standalone checks with `usage`. Advisory only. |
 | `fail-on` | `breaking` (default), `warning`, `affected`, `review` or `never`. The two impact policies require client usage or a connected project. |
 | `api-url` and `api-key` | Optional connected mode. Configure both together and omit `usage`. |
 | `on-missing-baseline` | `fail` (default) or `notice` to skip a missing baseline on a first run. |
@@ -126,14 +127,16 @@ can also match changes to registered client apps.
 ## Upgrading an existing database
 
 Enable `BREAKCHECK_INIT_SCHEMA=true` for additive upgrades or apply
-[131_client_review.sql](server/migrations/131_client_review.sql) to a v2.0.0
+[131_client_review.sql](server/migrations/131_client_review.sql) and
+[139_response_variants.sql](server/migrations/139_response_variants.sql) to a v2.0.0
 database before deploying this API. Existing registrations start unverified.
 
 ## Live demo
 
 [Try without signing up](https://breakcheck.netlify.app/try). Select **Load sample**
 to see why Mobile loses `id` while Admin still reads `name`. Choose **Serve both
-fields** to compare the transition. [Preview a migration](https://breakcheck.netlify.app/rollout)
+fields** to compare the transition. **Run client tests** replays the fictional readers
+against the responses in your browser. [Preview a migration](https://breakcheck.netlify.app/rollout)
 to model retiring Mobile 1 without changing real registrations.
 
 <picture>
@@ -814,7 +817,7 @@ Saved reports preserve the registry snapshot from when they were created.
   latency, runtime authentication behavior and every JSON Schema constraint are not covered.
 - Only local references are supported. External/network references are rejected.
 - Usage is keyed by method, path, request/response location and field; response
-  statuses and media types share usage entries. Recursive picker expansion stops
+  body usage can optionally narrow matches by status and media type. Recursive picker expansion stops
   at repeated schema objects; selecting an object covers its descendants.
 - The optional hosted `affected` policy allows unmatched breaking changes.
   Fork and Dependabot PRs use the standalone check and fall back to the
