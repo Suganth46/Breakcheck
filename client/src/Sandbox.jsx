@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { ReplayPanel } from "./ReplayPanel";
 import { apiRequest } from "./api";
 import { ComparisonReport } from "./Comparisons";
 import { users, sampleUsage } from "./demoSpecs";
@@ -12,6 +13,7 @@ const action = `- uses: Suganth46/Breakcheck@v2.0.0
 export function Sandbox() {
   const [specs, setSpecs] = useState({ from: "", to: "" });
   const [example, setExample] = useState(null);
+  const [custom, setCustom] = useState(false);
   const [result, setResult] = useState();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -21,6 +23,7 @@ export function Sandbox() {
     setError("");
     setResult(null);
     setExample(mode);
+    setCustom(!mode);
     try {
       const request = mode ? { ...body, usage: sampleUsage } : body;
       setResult((await apiRequest("/sandbox", { method: "POST", body: request })).result);
@@ -51,6 +54,7 @@ export function Sandbox() {
         <button className="primary" disabled={busy} onClick={() => load(false)}>{example ? "Replace id" : "Load sample"}</button>
         <button className="secondary" disabled={busy} onClick={() => load(true)}>Serve both fields</button>
       </div>
+      {!custom && <ReplayPanel staged={staged} />}
       {example && result && <p role="status" className="scenario">
         {staged ? "Both apps can still read their fields. Keep id while Mobile moves to userId."
           : "Mobile loses id. The Mobile team needs to update its reader. Admin still receives name."}
@@ -65,6 +69,7 @@ export function Sandbox() {
             setSpecs({ ...specs, [key]: e.target.value });
             setResult(null);
             setExample(null);
+            setCustom(true);
             setError("");
           }} />
         </label>)}
