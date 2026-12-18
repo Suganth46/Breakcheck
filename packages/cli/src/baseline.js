@@ -6,7 +6,7 @@ import { githubBaseline } from './githubBaseline.js';
 
 const run = promisify(execFile);
 
-async function gitSpec(source, cwd) {
+async function gitSpec(source, { cwd, relativeToCwd }) {
   const parts = /^git:([^:]+):(.+)$/.exec(source);
   if (!parts || parts[1].startsWith('-') || parts[2].startsWith('/') || parts[2].split('/').includes('..')) {
     throw new Error('Use git:<ref>:<repository-relative path>.');
@@ -32,7 +32,9 @@ async function gitSpec(source, cwd) {
   }
   if (!revision) throw new Error('Baseline Git ref not found. Check the ref and set fetch-depth: 0 in actions/checkout.');
   try {
-    const entry = await git('--literal-pathspecs', 'ls-tree', '--full-tree', revision, '--', path);
+    // Usage follows the local file path. Explicit git: specs start at the repo root.
+    const scope = relativeToCwd ? [] : ['--full-tree'];
+    const entry = await git('--literal-pathspecs', 'ls-tree', ...scope, revision, '--', path);
     if (!entry.length) throw new MissingBaseline('Baseline file is missing at the selected Git ref.');
     const blob = /^100(?:644|755) blob ([a-f0-9]+)\t/.exec(entry.toString());
     if (!blob) throw new Error('Not a regular file');
@@ -46,7 +48,7 @@ async function gitSpec(source, cwd) {
 }
 
 export async function loadBaseline(source, options = {}) {
-  if (source.startsWith('git:')) return gitSpec(source, options.cwd);
+  if (source.startsWith('git:')) return gitSpec(source, options);
   if (source.startsWith('url:')) {
     try {
       return await (options.request ?? download)(source.slice(4), { signal: options.signal });

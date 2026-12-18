@@ -84,17 +84,21 @@ export async function run(args, connected) {
   if (failOn === 'affected' && !report.impact) throw new Error('The affected policy needs an impact report.');
   const policy = effectivePolicy(report, failOn);
   const failed = report.changes.some(change => failsPolicy(change, policy));
-  const clients = [...new Map(report.changes.flatMap(c => c.affected_clients ?? []).map(c => [c.id, c])).values()];
-  const summary = renderSummary({ result: report }, { failOn, failed, clients });
-  if (format === 'github') {
-    await writeOutputs(report);
-    const file = process.env.BREAKCHECK_SPEC_PATH || current;
-    console.log(summary);
-    if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, summary);
-    const source = await readFile(current, 'utf8');
-    for (const command of annotations(report, failOn, file, source)) console.log(command);
+  if (format === 'json') {
+    console.log(JSON.stringify(report));
+  } else if (format === 'markdown' && !report.impact) {
+    console.log(formatMarkdown(report));
   } else {
-    console.log(format === 'json' ? JSON.stringify(report) : report.impact ? summary : formatMarkdown(report));
+    const clients = [...new Map(report.changes.flatMap(c => c.affected_clients ?? []).map(c => [c.id, c])).values()];
+    const summary = renderSummary({ result: report }, { failOn, failed, clients }, { full: format === 'markdown' });
+    console.log(summary);
+    if (format === 'github') {
+      await writeOutputs(report);
+      const file = process.env.BREAKCHECK_SPEC_PATH || current;
+      if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, summary);
+      const source = await readFile(current, 'utf8');
+      for (const command of annotations(report, failOn, file, source)) console.log(command);
+    }
   }
   return failed ? 1 : 0;
 }

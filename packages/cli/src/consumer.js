@@ -1,4 +1,4 @@
-import { relative, sep } from 'node:path';
+import { isAbsolute, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getCallSites } from 'node:util';
 import { parseUsage } from '@breakcheck/input/usage';
@@ -22,7 +22,8 @@ export function consumerTest({ name, owner, test, method, path, repository, comm
     }
     if (!field) throw new Error('Specify the field being read');
     const { scriptName, lineNumber } = getCallSites(2)[1];
-    const file = relative(root, fileURLToPath(scriptName)).split(sep).join('/');
+    const caller = isAbsolute(scriptName) ? scriptName : fileURLToPath(scriptName);
+    const file = relative(root, caller).split(sep).join('/');
     const source = { test, file, line: lineNumber, repository, commit };
     const entry = { method, path: operation, location: 'response', field, source };
     if (!fields.has(field)) fields.set(field, entry);
@@ -31,7 +32,7 @@ export function consumerTest({ name, owner, test, method, path, repository, comm
 
   function review(declared = []) {
     const usage = manifest();
-    parseUsage(JSON.stringify(usage));
+    if (fields.size) parseUsage(JSON.stringify(usage));
     const observed = usage.clients[0].usage.map(row => row.field);
     return { manifest: usage, added: observed.filter(field => !declared.includes(field)),
       unobserved: declared.filter(field => !fields.has(field)) };

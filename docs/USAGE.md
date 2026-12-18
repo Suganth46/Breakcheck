@@ -17,6 +17,15 @@ See [the two-client example](../samples/usage.yaml). Unknown fields are rejected
 
 Use single-line text up to 300 characters. Keep private contact data out of public files.
 
+For both the comparison and the test recorder below, use Node.js 22.12+
+and install the CLI dependencies once from the BreakCheck repository root.
+
+```sh
+npm ci --workspace @breakcheck/cli --ignore-scripts
+```
+
+Run the comparison from the same directory.
+
 ```sh
 node packages/cli/bin/breakcheck.js compare samples/users-v1.json samples/users-v2.json \
   --usage samples/usage.yaml --fail-on affected --format markdown
@@ -26,10 +35,11 @@ This exits 1. Mobile reads id and Admin reads name. The default policy still
 blocks all breaking changes. An explicit affected policy can pass unmatched
 breaks, so maintain the file alongside your consumer code.
 
-For a repository with BreakCheck checked out at the root, use the bundled
-Action after committing the usage file to the base branch. In a separate
-consumer repository replace the local Action path with the reviewed BreakCheck
-commit that includes this feature.
+Commit the usage file to the base branch before enabling this check. Treat
+the PR checkout as data only. Never run PR code with secrets. This example
+assumes the trusted base of the BreakCheck repository contains the bundled
+Action and checks it out separately at the exact base SHA. In another
+repository, pin the Action to a reviewed BreakCheck commit that supports usage.
 
 ```yaml
 on: pull_request
@@ -43,7 +53,12 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: ./
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: trusted-action
+          persist-credentials: false
+      - uses: ./trusted-action
         with:
           baseline: git:${{ github.event.pull_request.base.sha }}:samples/users-v1.json
           spec: samples/users-v2.json
@@ -51,16 +66,15 @@ jobs:
           fail-on: affected
 ```
 
-Use a pinned, trusted Action revision in protected workflows. Never execute an
-unreviewed PR checkout with secrets. The CLI and Action validate the proposed
-file, flag edits separately, and enforce the copy at the pull request's base
-SHA. A missing or invalid usage file produces an input error even when a
-missing baseline would otherwise be skipped.
+The CLI and Action validate the proposed file, flag edits separately, and
+enforce the copy at the pull request's base SHA. A missing or invalid usage
+file produces an input error even when a missing baseline would otherwise be skipped.
 
 ## Capture explicit test reads
 
-Run `node samples/consumer.mjs > observed.json` from the repository root on
-Node 22.12+. Review the proposed additions and unobserved declarations printed
+After installing the CLI dependencies above, run
+`node samples/consumer.mjs > observed.json` from the repository root.
+Review the proposed additions and unobserved declarations printed
 on stderr. Merge selected rows manually. A test missing a read cannot safely
 remove a declaration. Use one recorder per test and operation.
 

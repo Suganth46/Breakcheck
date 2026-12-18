@@ -19,7 +19,7 @@ export async function readUsage(file, env = process.env) {
   const sha = event.pull_request?.base?.sha;
   if (!/^[a-f0-9]{40}$/.test(sha)) throw new Error('Cannot determine the trusted PR base.');
   let base;
-  try { base = await loadBaseline('git:' + sha + ':' + file); }
+  try { base = await loadBaseline('git:' + sha + ':' + file, { relativeToCwd: true }); }
   catch { throw new Error('Fetch the PR base and commit the usage file there before enforcing it.'); }
   const clients = parseUsage(base.toString('utf8'));
   return { clients, base: sha, proposedChanges: JSON.stringify(clients) !== JSON.stringify(proposed) };

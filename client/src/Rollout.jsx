@@ -27,15 +27,15 @@ export function Rollout() {
   async function preview(ids) {
     const { from, to, transition, usage } = draft;
     setBusy(true);
-    setRetired(ids);
     setError("");
     setCopied(false);
     try {
       const rollout = { oldField, newField, transition, retired: ids };
       const data = await apiRequest("/sandbox", { method: "POST", body: { from, to, usage, rollout } });
       setReport(data);
+      setRetired(ids);
       select(2);
-    } catch (e) { setRetired(retired); setError(e.message); }
+    } catch (e) { setError(e.message); }
     finally { setBusy(false); }
   }
 

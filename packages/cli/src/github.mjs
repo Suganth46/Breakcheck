@@ -1,6 +1,4 @@
 // Both the standalone CLI and the dependency-free hosted runner use this file.
-const maxChanges = 20;
-const maxApps = 10;
 const maxAnnotations = 10;
 
 function shorten(text) {
@@ -46,7 +44,7 @@ function groupChanges(changes, failOn) {
   return { errors, warnings: warnings.concat(advisory), safe };
 }
 
-function testLinks(change) {
+function testLinks(change, full) {
   const links = new Set();
   for (const client of change.affected_clients ?? []) {
     for (const { source } of client.field_usage ?? []) {
@@ -57,14 +55,16 @@ function testLinks(change) {
         ? `[${label}](https://github.com/${repository}/blob/${commit}/${file}#L${line})`
         : label + ' (revision unavailable)';
       links.add(link);
-      if (links.size === 2) break;
+      if (!full && links.size === 2) break;
     }
-    if (links.size === 2) break;
+    if (!full && links.size === 2) break;
   }
   return links.size ? ' · Test coverage — ' + [...links].join(', ') : '';
 }
 
-export function renderSummary({ result }, decision) {
+export function renderSummary({ result }, decision, { full = false } = {}) {
+  const maxChanges = full ? Infinity : 20;
+  const maxApps = full ? Infinity : 10;
   const { failOn, failed, clients } = decision;
   const { errors, warnings, safe } = groupChanges(result.changes, effectivePolicy(result, failOn));
   let outcome;
@@ -116,12 +116,12 @@ export function renderSummary({ result }, decision) {
         const more = extra ? ` and ${extra} more` : '';
         impact = names.length ? ` (${escapeMarkdown(names.join(', '))}${more})` : ' (No matched app usage)';
       }
-      lines.push(`| ${change.severity} | ${escapeMarkdown(operation)} | ${escapeMarkdown(detail)}${impact}${testLinks(change)} |`);
+      lines.push(`| ${change.severity} | ${escapeMarkdown(operation)} | ${escapeMarkdown(detail)}${impact}${testLinks(change, full)} |`);
     }
     lines.push('');
     if (result.changes.length > maxChanges) lines.push(`Change rows omitted: ${result.changes.length - maxChanges}.`, '');
     const omitted = errors.length + warnings.length - maxAnnotations;
-    if (omitted > 0) lines.push(`Annotations omitted: ${omitted}.`, '');
+    if (!full && omitted > 0) lines.push(`Annotations omitted: ${omitted}.`, '');
   }
   if (clients.length) {
     lines.push('### Affected apps', '', '| App | Owner | Contact |', '| --- | --- | --- |');
