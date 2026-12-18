@@ -45,3 +45,17 @@ test('ambiguous, recursive, constrained and oversized examples decline explicitl
   shape(many).properties['a'.repeat(101)] = {type:'integer'};
   assert.match(responseExample(before, many, change).reason, /exceeds/);
 });
+
+test('quoted top-level paths omit the actual property and keep report notation', () => {
+  for (const key of ['user-id', 'user.id', 'a"b', 'items[0]']) {
+    const from = spec([key, 'name']);
+    shape(from).properties[key] = {type:'integer'};
+    const to = structuredClone(from);
+    shape(to).required = ['name'];
+    const [loss] = compareSpecs(from, to).changes;
+    const example = responseExample(from, to, loss);
+    assert.equal(example.field, `[${JSON.stringify(key)}]`);
+    assert.deepEqual(example.baseline, { [key]:42, name:'sample' });
+    assert.deepEqual(example.candidate, { name:'sample' });
+  }
+});

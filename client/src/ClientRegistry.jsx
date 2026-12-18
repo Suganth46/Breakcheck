@@ -12,6 +12,34 @@ const usageKey = (entry) =>
   JSON.stringify([entry.method, entry.path, entry.location, entry.field, entry.status, entry.mediaType]);
 const choices = endpoint => [...endpoint.fields, ...(endpoint.scopedFields ?? [])];
 const variant = entry => [entry.status, entry.mediaType].filter(Boolean).join(" · ");
+
+const fieldKey = row => JSON.stringify([row.method, row.path, row.location, row.field]);
+
+function indexFields(endpoints) {
+  const fields = new Map();
+  for (const endpoint of endpoints) {
+    for (const field of choices(endpoint)) {
+      const key = fieldKey({ method: endpoint.method, path: endpoint.path, ...field });
+      if (!fields.has(key)) fields.set(key, []);
+      // Generic picker rows combine all variants and cannot establish an exact match.
+      if (field.status || field.mediaType) fields.get(key).push(field);
+    }
+  }
+  return fields;
+}
+
+function isAvailable(fields, entry) {
+  const variants = fields.get(fieldKey(entry));
+  if (!variants) return false;
+  if (!entry.status && !entry.mediaType) return true;
+  return variants.some(({ status, mediaType }) => {
+    if (entry.mediaType && mediaType && entry.mediaType.toLowerCase() !== mediaType.toLowerCase()) return false;
+    const saved = entry.status;
+    if (!saved || !status || saved === status || saved === "default" || status === "default") return true;
+    return saved[0] === status[0] && (saved.endsWith("XX") || status.endsWith("XX"));
+  });
+}
+
 const clientFields = [
   { name: 'name', label: 'App name', maxLength: 100, placeholder: 'Mobile App', autoComplete: 'off', hint: 'A name your team will recognize. Up to 100 characters.' },
   { name: 'owner_name', label: 'Owner name', maxLength: 100, placeholder: 'Asha', autoComplete: 'name', hint: 'The person or team responsible for this app. Up to 100 characters.' },
@@ -81,17 +109,7 @@ export function ClientRegistry({ project, token, specRevision, role = project.ro
   const endpoint = catalog.endpoints.find(
     (item) => JSON.stringify([item.method, item.path]) === endpointKey,
   );
-  const available = new Set(
-    catalog.endpoints.flatMap((item) =>
-      choices(item).flatMap(field => {
-        const row = { method: item.method, path: item.path, ...field };
-        // The API also accepts a status or media type on its own.
-        return field.status && field.mediaType
-          ? [usageKey(row), usageKey({ ...row, status: undefined }), usageKey({ ...row, mediaType: undefined })]
-          : [usageKey(row)];
-      }),
-    ),
-  );
+  const available = indexFields(catalog.endpoints);
   const selected = new Set(draft.field_usage.map(usageKey));
 
   function edit(client) {
@@ -428,7 +446,7 @@ export function ClientRegistry({ project, token, specRevision, role = project.ro
                         {entry.field}{variant(entry) && " · " + variant(entry)}
                         {!catalog.loading &&
                           !catalog.error &&
-                          !available.has(usageKey(entry)) && (
+                          !isAvailable(available, entry) && (
                             <small>
                               Not in the latest spec; kept until you remove it.
                             </small>

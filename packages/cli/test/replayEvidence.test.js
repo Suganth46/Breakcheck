@@ -31,6 +31,12 @@ test('replay evidence is tied to the spec bytes and registered consumer test', a
   assert.equal(valid.status, 1, valid.stderr);
   assert.match(valid.stdout, /fail .*pass .*Inconclusive/);
   assert.match(valid.stdout, /revision unavailable/);
+  const mixedCase = { ...result, mediaType: 'Application/JSON' };
+  const matched = await run([mixedCase]);
+  assert.equal(matched.status, 1);
+  assert.match(matched.stdout, /fail .*pass .*Inconclusive/);
+  assert.doesNotMatch(matched.stdout, /Untested|unrelated or stale/);
+  assert.equal((await run([result, mixedCase])).status, 2);
   for (const key of ['baseline','candidate']) {
     const mismatch = await run([result], {[key]:'0'.repeat(64)});
     assert.equal(mismatch.status, 1);

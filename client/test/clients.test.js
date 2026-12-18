@@ -268,3 +268,39 @@ test("the same field can be selected for two distinct response variants", async 
   await submit();
   assert.deepEqual(saved.field_usage, scopedFields.map(row => ({ ...usage, ...row })));
 });
+
+for (const [savedStatus, specStatus] of [["2XX", "200"], ["200", "2XX"]]) {
+  test(`editing keeps ${savedStatus} usage available for a ${specStatus} response without broadening it`, async () => {
+    const json = "application/json";
+    const scopedFields = [
+      { location: "response", field: "id", status: specStatus, mediaType: json },
+      { location: "response", field: "name", status: "404", mediaType: json },
+    ];
+    const rows = [
+      { ...usage, status: savedStatus, mediaType: json },
+      { ...usage, status: savedStatus },
+      { ...usage, mediaType: json },
+      { ...usage, status: specStatus, mediaType: json },
+      { ...usage, status: "404", mediaType: json },
+      { ...usage, status: savedStatus, mediaType: "application/xml" },
+    ];
+    let saved;
+    globalThis.fetch = async (url, options) => {
+      if (url.endsWith("usage-options"))
+        return Response.json({ ...catalog, endpoints: [{ ...catalog.endpoints[0], scopedFields }] });
+      if (options.method === "PUT") {
+        saved = JSON.parse(options.body);
+        return Response.json({ client: { id: 3, ...saved } });
+      }
+      return Response.json({ clients: [{ ...client, field_usage: rows }] });
+    };
+    await mount();
+    await act(async () => root.root.findByProps({ "aria-label": "Edit Mobile" }).props.onClick());
+    const items = root.root.findAllByType("li").filter(item =>
+      item.findAllByType("button").some(button => button.props["aria-label"]?.startsWith("Remove GET")));
+    const missing = items.map(item => item.findAllByType("small").some(note => note.children.join("").includes("Not in the latest spec")));
+    assert.deepEqual(missing, [false, false, false, false, true, true]);
+    await submit();
+    assert.deepEqual(saved.field_usage, rows);
+  });
+}

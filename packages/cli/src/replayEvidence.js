@@ -17,7 +17,7 @@ function check(condition) {
 }
 
 function identity({ client, test, revision, method, path, status, mediaType }) {
-  return JSON.stringify([client, test, revision, method, path, status, mediaType]);
+  return JSON.stringify([client, test, revision, method, path, status, mediaType.toLowerCase()]);
 }
 
 export async function readReplay(file) {
@@ -66,7 +66,7 @@ export function correlate(doc, clients, baseline, candidate, operations) {
     if (!source || !operations.every(spec => spec.endpoints.some(endpoint =>
       endpoint.method === row.method && endpoint.path === row.path &&
       endpoint.responses.some(response => response.status === row.status &&
-        response.content.some(media => media.mediaType.toLowerCase() === row.mediaType))))) continue;
+        response.content.some(media => media.mediaType.toLowerCase() === row.mediaType.toLowerCase()))))) continue;
     tested.add(row.client);
     rows.push({ ...row, source });
   }

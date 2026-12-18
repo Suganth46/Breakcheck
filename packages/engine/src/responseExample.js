@@ -1,3 +1,5 @@
+import { propertyPath } from './compareSpecs.js';
+
 const synthetic = { string: 'sample', number: 1.5, integer: 42, boolean: true };
 const annotations = ['title', 'description', 'deprecated', 'example', 'examples', 'default'];
 const only = (object, allowed) => Object.keys(object).every(key => allowed.includes(key) || annotations.includes(key));
@@ -42,8 +44,10 @@ export function responseExample(before, after, change) {
   if (old.reason) return old;
   const next = shape(after, change);
   if (next.reason) return next;
-  const remaining = old.required.filter(key => key !== field);
-  if (!old.required.includes(field) || next.required.includes(field) ||
+  // Match the engine's encoded path without interpreting dots or brackets in a key.
+  const property = old.required.find(key => propertyPath('', key) === field);
+  const remaining = old.required.filter(key => key !== property);
+  if (property === undefined || next.required.includes(property) ||
       JSON.stringify(old.types) !== JSON.stringify(next.types) ||
       remaining.length !== next.required.length || !remaining.every(key => next.required.includes(key))) {
     return { reason: 'Expected only one required property to become optional.' };
@@ -52,7 +56,7 @@ export function responseExample(before, after, change) {
     .filter(([key]) => old.required.includes(key))
     .map(([key, type]) => [key, synthetic[type]]));
   const candidate = { ...baseline };
-  delete candidate[field];
+  delete candidate[property];
   return { method, path, status, mediaType, field, baseline, candidate,
     baselineId: 'required', candidateId: 'omitted' };
 }
