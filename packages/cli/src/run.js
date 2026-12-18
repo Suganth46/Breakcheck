@@ -1,4 +1,5 @@
 import { addImpactReport } from '@breakcheck/engine';
+import { readReplay } from './replayEvidence.js';
 import { readUsage } from './usage.js';
 import { appendFile, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -8,7 +9,7 @@ import { annotations, effectivePolicy, failsPolicy, renderSummary } from './gith
 import { MissingBaseline } from './download.js';
 import { compareFiles, formatMarkdown } from './compare.js';
 
-const usage = 'Usage: breakcheck compare <baseline> <current> [--usage FILE] [--examples] [--fail-on breaking|warning|affected|review|never] [--format json|markdown|github] [--run-id ID] [--on-missing-baseline fail|notice]';
+const usage = 'Usage: breakcheck compare <baseline> <current> [--usage FILE] [--replay FILE] [--examples] [--fail-on breaking|warning|affected|review|never] [--format json|markdown|github] [--run-id ID] [--on-missing-baseline fail|notice]';
 
 function parseCommand(args) {
   const { positionals, values } = parseArgs({
@@ -19,6 +20,7 @@ function parseCommand(args) {
       'run-id': { type: 'string' },
       'on-missing-baseline': { type: 'string', default: 'fail' },
       usage: { type: 'string' },
+      replay: { type: 'string' },
       examples: { type: 'boolean' },
       format: { type: 'string', default: 'markdown' },
     },
@@ -39,7 +41,8 @@ function parseCommand(args) {
   }
   if (values.usage === '') throw new Error('Expected a usage file.');
   if (values.examples && values.format !== 'json') throw new Error('--examples requires --format json.');
-  return { baseline, current, examples: values.examples, usageFile: values.usage, format: values.format, failOn, runId, onMissing: values['on-missing-baseline'] };
+  if (values.replay !== undefined && (!values.replay || !values.usage)) throw new Error('--replay requires a file and --usage.');
+  return { baseline, current, replayFile: values.replay, examples: values.examples, usageFile: values.usage, format: values.format, failOn, runId, onMissing: values['on-missing-baseline'] };
 }
 
 async function writeOutputs(report) {
@@ -61,13 +64,14 @@ export async function run(args, connected) {
     console.log(usage);
     return 0;
   }
-  const { baseline, current, format, failOn, runId, onMissing, usageFile, examples } = parseCommand(args);
+  const { baseline, current, format, failOn, runId, onMissing, usageFile, examples, replayFile } = parseCommand(args);
   if (connected && usageFile) throw new Error('Connected checks use the project registry.');
   if (['affected','review'].includes(failOn) && !usageFile && !connected) throw new Error('Impact policies require --usage.');
   const usage = usageFile && await readUsage(usageFile);
+  const replay = replayFile && await readReplay(replayFile);
   let report;
   try {
-    report = connected ? await connected(current) : await compareFiles(baseline, current, { runId, examples });
+    report = connected ? await connected(current) : await compareFiles(baseline, current, { runId, examples, replay, clients: usage?.clients });
   } catch (error) {
     if (!(error instanceof MissingBaseline) || onMissing === 'fail') throw error;
     const message = `Comparison skipped. ${error.message}`;

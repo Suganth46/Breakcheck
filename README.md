@@ -99,6 +99,7 @@ includes these changes. See [the usage guide](docs/USAGE.md).
 | `spec` | Required. Current JSON or YAML file in the workspace. Each spec can be up to 2 MB. |
 | `baseline` | Required in standalone mode. File path, `git:ref:path`, `artifact:name`, `release:asset` or `url:https://…`. |
 | `usage` | Optional client usage file from the repository. PRs enforce the trusted base version. |
+| `replay` | Optional [consumer test results](docs/REPLAY.md) for standalone checks with `usage`. Advisory only. |
 | `fail-on` | `breaking` (default), `warning`, `affected`, `review` or `never`. The two impact policies require client usage or a connected project. |
 | `api-url` and `api-key` | Optional connected mode. Configure both together and omit `usage`. |
 | `on-missing-baseline` | `fail` (default) or `notice` to skip a missing baseline on a first run. |
@@ -134,7 +135,8 @@ database before deploying this API. Existing registrations start unverified.
 
 [Try without signing up](https://breakcheck.netlify.app/try). Select **Load sample**
 to see why Mobile loses `id` while Admin still reads `name`. Choose **Serve both
-fields** to compare the transition. [Preview a migration](https://breakcheck.netlify.app/rollout)
+fields** to compare the transition. **Run client tests** replays the fictional readers
+against the responses in your browser. [Preview a migration](https://breakcheck.netlify.app/rollout)
 to model retiring Mobile 1 without changing real registrations.
 
 <picture>

@@ -44,17 +44,38 @@ function groupChanges(changes, failOn) {
   return { errors, warnings: warnings.concat(advisory), safe };
 }
 
+function testLink({ repository, commit, file, line, test }) {
+  const label = escapeMarkdown(test + ' (' + file + ':' + line + ')');
+  return repository && commit
+    ? `[${label}](https://github.com/${repository}/blob/${commit}/${file}#L${line})`
+    : label + ' (revision unavailable)';
+}
+
+function replayLines(replay, limit) {
+  const lines = ['### Consumer replay', '', 'Supplied results · unverified · advisory only', ''];
+  if (replay.mismatch) return [...lines, 'Unusable evidence — spec digests do not match.', ''];
+  if (replay.unusable) lines.push(`${replay.unusable} unrelated or stale results ignored.`, '');
+  lines.push('| App | Response and test | Baseline | Candidate | Outcome |', '| --- | --- | --- | --- | --- |');
+  for (const row of replay.rows.slice(0, limit)) {
+    const client = escapeMarkdown(row.client);
+    if (row.verdict === 'untested') {
+      lines.push(`| ${client} | — | — | — | Untested |`);
+      continue;
+    }
+    const response = escapeMarkdown([row.method, row.path, row.status, row.mediaType].join(' '));
+    const outcome = { regression:'New failure', passed:'Both passed', inconclusive:'Inconclusive' }[row.verdict];
+    lines.push(`| ${client} | ${response} · ${testLink(row.source)} | ${row.before} | ${row.after} | ${outcome} |`);
+  }
+  if (replay.rows.length > limit) lines.push('', 'Further replay rows omitted. Check the full report.');
+  return [...lines, ''];
+}
+
 function testLinks(change, full) {
   const links = new Set();
   for (const client of change.affected_clients ?? []) {
     for (const { source } of client.field_usage ?? []) {
       if (!source) continue;
-      const { repository, commit, file, line, test } = source;
-      const label = escapeMarkdown(test + ' (' + file + ':' + line + ')');
-      const link = repository && commit
-        ? `[${label}](https://github.com/${repository}/blob/${commit}/${file}#L${line})`
-        : label + ' (revision unavailable)';
-      links.add(link);
+      links.add(testLink(source));
       if (!full && links.size === 2) break;
     }
     if (!full && links.size === 2) break;
@@ -102,6 +123,7 @@ export function renderSummary({ result }, decision, { full = false } = {}) {
     lines.push('Enforced usage from PR base `' + result.usage.base + '`.', '');
     if (result.usage.proposedChanges) lines.push('**Usage edits proposed.** Review them separately. They did not affect this decision.', '');
   }
+  if (result.replay) lines.push(...replayLines(result.replay, maxApps));
   if (result.changes.length) {
     lines.push('| Severity | Operation | Change |', '| --- | --- | --- |');
     const rows = [...errors, ...warnings, ...safe].slice(0, maxChanges);
