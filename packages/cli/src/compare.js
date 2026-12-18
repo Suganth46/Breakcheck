@@ -1,5 +1,5 @@
 import { readFile, stat } from 'node:fs/promises';
-import { compareParsedSpecs, parseOpenApi } from '@breakcheck/engine';
+import { compareParsedSpecs, parseOpenApi, responseExample } from '@breakcheck/engine';
 import { maxSpecBytes, parseOpenApiInput } from '@breakcheck/input';
 import { loadBaseline } from './baseline.js';
 import { MissingBaseline } from './download.js';
@@ -21,12 +21,19 @@ async function readSpec(path, label) {
 
 export async function compareFiles(baseline, current, options = {}) {
   // Check the candidate even if the first run has no baseline yet.
-  const after = parseOpenApi(await readSpec(current, 'Current'));
+  const candidate = await readSpec(current, 'Current');
+  const after = parseOpenApi(candidate);
   const bytes = await loadBaseline(baseline, options);
   const before = bytes === null
     ? await readSpec(baseline, 'Baseline')
     : parseOpenApiInput(bytes.toString('utf8'));
-  return compareParsedSpecs(parseOpenApi(before), after);
+  const report = compareParsedSpecs(parseOpenApi(before), after);
+  if (options.examples) {
+    const losses = report.changes.filter(change => change.type === 'output_optional');
+    report.example = losses.length === 1 ? responseExample(before, candidate, losses[0])
+      : { reason: 'Expected exactly one lost response guarantee.' };
+  }
+  return report;
 }
 
 export function formatMarkdown({ summary, changes }) {

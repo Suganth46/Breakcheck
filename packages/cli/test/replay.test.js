@@ -37,3 +37,27 @@ test('each run has isolated data and exported metadata excludes secrets and erro
   assert.doesNotMatch(JSON.stringify([result, rejected]), /hidden|seed-token|private|Alex|42/);
   await assert.rejects(replay({...pair, test:'/home/private.js'}, mobile), /static replay/);
 });
+
+test('optional example export preserves the CLI decision and ordinary JSON', async t => {
+  const { mkdtemp, readFile, writeFile, rm } = await import('node:fs/promises');
+  const { execFileSync, spawnSync } = await import('node:child_process');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const cwd = await mkdtemp(join(tmpdir(), 'bc-example-'));
+  t.after(() => rm(cwd, { recursive:true, force:true }));
+  const source = new URL('../../../samples/users-v1.json', import.meta.url);
+  const spec = JSON.parse(await readFile(source));
+  await writeFile(join(cwd, 'before.json'), JSON.stringify(spec));
+  spec.components.schemas.User.required = ['name'];
+  await writeFile(join(cwd, 'after.json'), JSON.stringify(spec));
+  const compare = (...args) => spawnSync(process.execPath, [join(import.meta.dirname, '../bin/breakcheck.js'),
+    'compare','before.json','after.json','--format','json',...args], {cwd, encoding:'utf8'});
+  const full = compare('--examples');
+  assert.equal(full.status, 1, full.stderr);
+  const { example, ...rest } = JSON.parse(full.stdout);
+  assert.deepEqual(rest, JSON.parse(compare().stdout));
+  assert.deepEqual(example.candidate, {name:'sample'});
+  await writeFile(join(cwd,'report.json'), full.stdout);
+  assert.match(execFileSync(process.execPath, [join(import.meta.dirname, '../../../samples/replay-example.mjs'),
+    'report.json'], {cwd, encoding:'utf8'}), /regression/);
+});
