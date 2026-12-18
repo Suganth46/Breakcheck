@@ -18,7 +18,7 @@ async function uploadVersion(page, version, filename) {
   await expect(page.getByText(version, { exact: true })).toBeVisible();
 }
 
-test("renaming id identifies Mobile App and its owner", async ({ page }) => {
+test("renaming id identifies Mobile App and its owner", async ({ page, browser }) => {
   const email = `demo-${randomUUID()}@example.test`;
   const password = randomUUID();
   await page.goto("/register");
@@ -58,7 +58,9 @@ test("renaming id identifies Mobile App and its owner", async ({ page }) => {
   await expect(page.getByRole("tab", { name: "Compare", selected: true })).toBeVisible();
   await page.getByLabel("From version (baseline)").selectOption({ label: "1.0.0" });
   await page.getByLabel("To version (proposed)").selectOption({ label: "2.0.0" });
+  const saved = page.waitForResponse(r => r.url().endsWith("/comparisons") && r.request().method() === "POST");
   await page.getByRole("button", { name: "Compare versions" }).click();
+  const { comparison } = await (await saved).json();
 
   const report = page.getByRole("region", { name: "1.0.0 to 2.0.0" });
   await expect(report.getByText("1 app affected", { exact: true })).toBeVisible();
@@ -76,6 +78,23 @@ test("renaming id identifies Mobile App and its owner", async ({ page }) => {
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     await map.screenshot({ path: resolve(screenshots, "impact-map-dark.png") });
     await page.emulateMedia({ colorScheme: "light" });
+  }
+
+  const reviewer = await browser.newPage();
+  try {
+    const url = page.url() + "&report=" + comparison.id;
+    await reviewer.goto(url);
+    await expect(reviewer).toHaveURL(/\/login$/);
+    await reviewer.getByLabel("Email address").fill(email);
+    await reviewer.getByLabel("Password").fill(password);
+    await reviewer.getByRole("button", { name: "Sign in" }).click();
+    await expect(reviewer).toHaveURL(url);
+    await expect(reviewer.getByRole("tab", { name: "Compare", selected: true })).toBeVisible();
+    await expect(reviewer.getByRole("region", { name: "1.0.0 to 2.0.0" })).toBeVisible();
+    await reviewer.goto(url + "99");
+    await expect(reviewer.getByText(/This comparison is unavailable/)).toBeVisible();
+  } finally {
+    await reviewer.close();
   }
 
   await page.getByRole("link", { name: "All projects" }).click();

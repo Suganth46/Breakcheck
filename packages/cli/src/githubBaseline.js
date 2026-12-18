@@ -52,7 +52,7 @@ async function findArtifact(api, name, runId) {
 
 export async function githubBaseline(kind, name, {
   repository = process.env.GITHUB_REPOSITORY, token = process.env.GITHUB_TOKEN, runId,
-  request = download, signal = AbortSignal.timeout(20000),
+  request = download, sleep = wait, signal = AbortSignal.timeout(20000),
 } = {}) {
   if (!/^[\w.-]+\/[\w.-]+$/.test(repository ?? '')) throw new Error('Set GITHUB_REPOSITORY to owner/repo.');
   if (kind === 'artifact' && !token) throw new Error('Artifact downloads require a GitHub token with actions: read.');
@@ -79,25 +79,26 @@ export async function githubBaseline(kind, name, {
     return request(`${base}/releases/assets/${asset.id}`, { token, signal, accept: 'application/octet-stream' });
   }
 
-  let item = await findArtifact(api, name, runId);
-  // A just-uploaded artifact can take several seconds to appear in the REST API.
-  if (runId && runId === process.env.GITHUB_RUN_ID) {
-    for (const delay of [500, 1000, 2000, 4000]) {
-      if (item) break;
-      await wait(delay, undefined, { signal });
-      item = await findArtifact(api, name, runId);
+  // GitHub may list a fresh artifact before its ZIP is available.
+  const delays = runId && runId === process.env.GITHUB_RUN_ID ? [500, 1000, 2000, 4000] : [];
+  for (let attempt = 0; ; attempt++) {
+    signal.throwIfAborted();
+    const item = await findArtifact(api, name, runId);
+    if (item?.expired) throw new MissingBaseline('Baseline artifact expired. Upload a fresh spec or increase retention-days.');
+    if (item) {
+      try {
+        const zip = await request(`${base}/actions/artifacts/${item.id}/zip`, {
+          ...apiOptions, limit: maxSpecBytes + 65536,
+        });
+        return await extractSpec(zip);
+      } catch (error) {
+        if (error.status === 410) throw new MissingBaseline('Baseline artifact expired. Upload a fresh spec.');
+        if (error.status !== 404) throw error;
+      }
     }
-  }
-  if (!item) throw new MissingBaseline('Baseline artifact not found. Upload it on push to the default branch or specify a run-id.');
-  if (item.expired) throw new MissingBaseline('Baseline artifact expired. Upload a fresh spec or increase retention-days.');
-  try {
-    // GitHub requires the API media type for the redirect to the ZIP.
-    const zip = await request(`${base}/actions/artifacts/${item.id}/zip`, {
-      ...apiOptions, limit: maxSpecBytes + 65536, // Allow for ZIP headers.
-    });
-    return await extractSpec(zip);
-  } catch (error) {
-    if (error.status === 410 || error.status === 404) throw new MissingBaseline('Baseline artifact expired. Upload a fresh spec.');
-    throw error;
+    if (attempt >= delays.length) {
+      throw new MissingBaseline('Baseline artifact not found. Upload it on push to the default branch or specify a run-id.');
+    }
+    await sleep(delays[attempt], undefined, { signal });
   }
 }

@@ -1,12 +1,14 @@
+import { addImpactReport } from '@breakcheck/engine';
+import { readUsage } from './usage.js';
 import { appendFile, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { annotations, failsPolicy, renderSummary } from './github.mjs';
+import { annotations, effectivePolicy, failsPolicy, renderSummary } from './github.mjs';
 import { MissingBaseline } from './download.js';
 import { compareFiles, formatMarkdown } from './compare.js';
 
-const usage = 'Usage: breakcheck compare <baseline> <current> [--fail-on breaking|warning|never] [--format json|markdown|github] [--run-id ID] [--on-missing-baseline fail|notice]';
+const usage = 'Usage: breakcheck compare <baseline> <current> [--usage FILE] [--fail-on breaking|warning|affected|review|never] [--format json|markdown|github] [--run-id ID] [--on-missing-baseline fail|notice]';
 
 function parseCommand(args) {
   const { positionals, values } = parseArgs({
@@ -16,6 +18,7 @@ function parseCommand(args) {
       'fail-on': { type: 'string', default: 'breaking' },
       'run-id': { type: 'string' },
       'on-missing-baseline': { type: 'string', default: 'fail' },
+      usage: { type: 'string' },
       format: { type: 'string', default: 'markdown' },
     },
   });
@@ -24,7 +27,7 @@ function parseCommand(args) {
     throw new Error(usage);
   }
   const failOn = values['fail-on'];
-  if (!['breaking', 'warning', 'never'].includes(failOn)) throw new Error('fail-on must be breaking, warning or never.');
+  if (!['breaking', 'warning', 'affected', 'review', 'never'].includes(failOn)) throw new Error('fail-on must be breaking, warning, affected, review or never.');
   if (!['json', 'markdown', 'github'].includes(values.format)) throw new Error('format must be json, markdown or github.');
   if (!['notice', 'fail'].includes(values['on-missing-baseline'])) {
     throw new Error('on-missing-baseline must be notice or fail.');
@@ -33,7 +36,8 @@ function parseCommand(args) {
   if (runId !== undefined && (!baseline.startsWith('artifact:') || !/^[1-9]\d*$/.test(runId))) {
     throw new Error('Use --run-id with a positive run ID and an artifact: baseline.');
   }
-  return { baseline, current, format: values.format, failOn, runId, onMissing: values['on-missing-baseline'] };
+  if (values.usage === '') throw new Error('Expected a usage file.');
+  return { baseline, current, usageFile: values.usage, format: values.format, failOn, runId, onMissing: values['on-missing-baseline'] };
 }
 
 async function writeOutputs(report) {
@@ -55,7 +59,10 @@ export async function run(args, connected) {
     console.log(usage);
     return 0;
   }
-  const { baseline, current, format, failOn, runId, onMissing } = parseCommand(args);
+  const { baseline, current, format, failOn, runId, onMissing, usageFile } = parseCommand(args);
+  if (connected && usageFile) throw new Error('Connected checks use the project registry.');
+  if (['affected','review'].includes(failOn) && !usageFile && !connected) throw new Error('Impact policies require --usage.');
+  const usage = usageFile && await readUsage(usageFile);
   let report;
   try {
     report = connected ? await connected(current) : await compareFiles(baseline, current, { runId });
@@ -70,17 +77,28 @@ export async function run(args, connected) {
     } else console.log(message);
     return 0;
   }
-  const failed = report.changes.some(change => failsPolicy(change, failOn));
-  if (format === 'github') {
-    await writeOutputs(report);
-    const summary = renderSummary({ result: report }, { failOn, failed, clients: [] });
-    const file = process.env.BREAKCHECK_SPEC_PATH || current;
-    console.log(summary);
-    if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, summary);
-    const source = await readFile(current, 'utf8');
-    for (const command of annotations(report, failOn, file, source)) console.log(command);
+  if (usage) {
+    report = addImpactReport(report, usage.clients, Date.now());
+    if (usage.base) report.usage = { base: usage.base, proposedChanges: usage.proposedChanges };
+  }
+  if (failOn === 'affected' && !report.impact) throw new Error('The affected policy needs an impact report.');
+  const policy = effectivePolicy(report, failOn);
+  const failed = report.changes.some(change => failsPolicy(change, policy));
+  if (format === 'json') {
+    console.log(JSON.stringify(report));
+  } else if (format === 'markdown' && !report.impact) {
+    console.log(formatMarkdown(report));
   } else {
-    console.log(format === 'json' ? JSON.stringify(report) : formatMarkdown(report));
+    const clients = [...new Map(report.changes.flatMap(c => c.affected_clients ?? []).map(c => [c.id, c])).values()];
+    const summary = renderSummary({ result: report }, { failOn, failed, clients }, { full: format === 'markdown' });
+    console.log(summary);
+    if (format === 'github') {
+      await writeOutputs(report);
+      const file = process.env.BREAKCHECK_SPEC_PATH || current;
+      if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, summary);
+      const source = await readFile(current, 'utf8');
+      for (const command of annotations(report, failOn, file, source)) console.log(command);
+    }
   }
   return failed ? 1 : 0;
 }

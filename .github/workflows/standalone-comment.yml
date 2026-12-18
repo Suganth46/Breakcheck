@@ -1,55 +1,73 @@
 name: Standalone PR comment
 on:
-  pull_request_target:
-    types: [opened, synchronize, reopened]
+  workflow_run:
+    workflows: [BreakCheck]
+    types: [completed]
 
 permissions:
   contents: read
   actions: read
   pull-requests: write
 concurrency:
-  group: impact-comment-${{ github.event.pull_request.number }}
+  group: impact-comment-${{ github.event.workflow_run.event }}-${{ github.event.workflow_run.head_repository.id }}-${{ github.event.workflow_run.head_branch }}
   cancel-in-progress: true
 
 jobs:
   comment:
     if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.path == '.github/workflows/breakcheck.yml' &&
+      (github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.conclusion == 'failure') &&
       vars.BREAKCHECK_PR_COMMENT == 'true' &&
-      (vars.BREAKCHECK_SPEC_PATH != '' || vars.BREAKCHECK_URL != '') &&
-      (vars.BREAKCHECK_URL == '' || github.event.pull_request.head.repo.full_name != github.repository ||
-       github.event.pull_request.user.login == 'dependabot[bot]')
+      (vars.BREAKCHECK_SPEC_PATH != '' || vars.BREAKCHECK_URL != '')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
       SPEC: ${{ vars.BREAKCHECK_SPEC_PATH || 'openapi.json' }}
     steps:
-      # Never check out or execute a fork. Only read the spec at the event's immutable SHA.
+      - name: Resolve the open PR for this exact head
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HOSTED: ${{ vars.BREAKCHECK_URL != '' }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/pulls" | jq -r '
+            map(select(.state == "open" and .head.sha == env.HEAD_SHA and .base.repo.full_name == env.GITHUB_REPOSITORY)
+              | select(env.HOSTED == "false" or .head.repo.full_name != env.GITHUB_REPOSITORY or .user.login == "dependabot[bot]"))
+            | if length == 1 then "number=\(.[0].number)\nbase=\(.[0].base.sha)" else empty end
+          ' >> "$GITHUB_OUTPUT"
+      # Only execute default-branch code. Never download artifacts or scripts from the triggering run.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: steps.pr.outputs.number != ''
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: ${{ github.sha }}
           persist-credentials: false
           fetch-depth: 0
       - name: Read candidate data
+        if: steps.pr.outputs.number != ''
         env:
           GH_TOKEN: ${{ github.token }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           gh api -H 'Accept: application/vnd.github.raw+json' \
             "repos/$GITHUB_REPOSITORY/contents/$SPEC?ref=$HEAD_SHA" > "$RUNNER_TEMP/candidate"
           test "$(wc -c < "$RUNNER_TEMP/candidate")" -le 2097152
       - name: Compare with the trusted bundle
+        if: steps.pr.outputs.number != ''
         env:
           INPUT_SPEC: ${{ runner.temp }}/candidate
-          INPUT_BASELINE: ${{ vars.BREAKCHECK_BASELINE || env.SPEC }}
-          INPUT_FAIL-ON: ${{ vars.BREAKCHECK_FAIL_ON == 'affected' && 'breaking' || vars.BREAKCHECK_FAIL_ON || 'breaking' }}
+          INPUT_BASELINE: ${{ vars.BREAKCHECK_BASELINE || format('git:{0}:{1}', steps.pr.outputs.base, env.SPEC) }}
+          INPUT_FAIL-ON: ${{ (vars.BREAKCHECK_FAIL_ON == 'affected' || vars.BREAKCHECK_FAIL_ON == 'review') && 'breaking' || vars.BREAKCHECK_FAIL_ON || 'breaking' }}
           INPUT_ON-MISSING-BASELINE: ${{ vars.BREAKCHECK_ON_MISSING_BASELINE || 'fail' }}
           INPUT_GITHUB-TOKEN: ${{ (startsWith(vars.BREAKCHECK_BASELINE, 'artifact:') || startsWith(vars.BREAKCHECK_BASELINE, 'release:')) && github.token || '' }}
         run: |
           GITHUB_STEP_SUMMARY="$RUNNER_TEMP/report.md" node dist/breakcheck.mjs || test "$?" = 1
       - name: Update the bot comment
+        if: steps.pr.outputs.number != ''
         env:
           BREAKCHECK_GITHUB_TOKEN: ${{ github.token }}
-          BREAKCHECK_PR_NUMBER: ${{ github.event.pull_request.number }}
+          BREAKCHECK_PR_NUMBER: ${{ steps.pr.outputs.number }}
         run: |
           node --input-type=module <<'JS'
           import { readFile } from 'node:fs/promises';

@@ -1,8 +1,16 @@
 name: Container images
 on:
   workflow_call:
+    outputs:
+      api:
+        value: ${{ jobs.images.outputs.api }}
+      client:
+        value: ${{ jobs.images.outputs.client }}
 jobs:
   images:
+    outputs:
+      api: ${{ steps.push.outputs.api }}
+      client: ${{ steps.push.outputs.client }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -12,10 +20,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Build release images
-        run: |
-          docker build -f server/Dockerfile -t "$API:scan" .
-          docker build -t "$CLIENT:scan" client
+      - name: Authenticate on release tags
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Build or restore release images
+        run: node scripts/release-images.mjs prepare
       - name: Scan API
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
@@ -33,11 +44,5 @@ jobs:
           exit-code: '1'
       - name: Publish both verified images
         if: github.event_name == 'push' && github.ref_type == 'tag'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          for image in "$API" "$CLIENT"; do
-            docker tag "$image:scan" "$image:$GITHUB_REF_NAME"
-            docker push "$image:$GITHUB_REF_NAME"
-          done
+        id: push
+        run: node scripts/release-images.mjs publish

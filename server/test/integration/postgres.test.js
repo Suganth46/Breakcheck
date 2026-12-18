@@ -89,7 +89,11 @@ test('API and SQL work against PostgreSQL', { timeout: 60000 }, async t => {
       assert.match(rows[0].password_hash, /^\$2[ab]\$/);
     });
 
-    await t.test('repeating startup preserves registered users', async () => {
+    await t.test('upgrade a pre-review schema and preserve registered users on restart', async () => {
+      // This test uses a dedicated disposable schema.
+      await pool.query('ALTER TABLE clients DROP COLUMN review');
+      await prepareSchema(pool);
+      await pool.query('SELECT review FROM clients LIMIT 0');
       await prepareSchema(pool);
       const { rows } = await pool.query('SELECT email FROM users WHERE id = $1', [alice.user.id]);
       assert.equal(rows[0].email, 'alice@example.test');
@@ -134,8 +138,10 @@ test('API and SQL work against PostgreSQL', { timeout: 60000 }, async t => {
     });
 
     await t.test('comparison saves JSONB with registered client impact', async () => {
-      ({ client } = await request('POST', `${base}/clients`, alice.token, details, 201));
+      ({ client } = await request('POST', `${base}/clients`, alice.token, { ...details, reviewed_version: "1.0" }, 201));
       ({ comparison } = await request('POST', `${base}/comparisons`, alice.token, { from: from.id, to: to.id }, 201));
+      assert.equal(comparison.result.coverage[0].revision, '1.0');
+      assert.equal(comparison.result.coverage[0].fresh, true);
       assert.equal(comparison.from_version, 'v1');
       assert.equal(comparison.to_version, 'v2');
       assert.deepEqual(comparison.result.summary, { total: 2, breaking: 1, warning: 0, safe: 1 });
@@ -159,7 +165,9 @@ test('API and SQL work against PostgreSQL', { timeout: 60000 }, async t => {
       const url = '/api/shared/' + comparison.id;
       const shared = await request('POST', url, null, body);
       assert.equal(shared.comparison.project_id, undefined);
-      assert.deepEqual(shared.comparison.result, comparison.result);
+      const { coverage, ...publicResult } = comparison.result;
+      assert.ok(coverage);
+      assert.deepEqual(shared.comparison.result, publicResult);
       await request('POST', url + '0', null, body, 404);
       await request('DELETE', path, alice.token, undefined, 204);
       await request('POST', url, null, body, 404);
@@ -327,6 +335,7 @@ test('API and SQL work against PostgreSQL', { timeout: 60000 }, async t => {
       const saved = (await request('GET', `${base}/clients/${client.id}`, alice.token)).client;
       assert.deepEqual(saved.field_usage.map(u => u.field), ['userId', 'name']);
       assert.equal(saved.name, 'Mobile v2');
+      assert.equal(saved.review, null);
       const { saveClient } = await import('../../src/services/clients.js');
       // Bypass HTTP validation to force a real constraint error after UPDATE/DELETE.
       await assert.rejects(saveClient(project.id, alice.user.id, {

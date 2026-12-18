@@ -5,7 +5,7 @@ import { validateBody } from '../middleware/validateBody.js';
 let active = 0;
 export const sandbox = [
   rateLimit({limit:15, windowMs:60000, message:{error:'Please wait a minute and try again.'}}),
-  validateBody({properties:{from:'string',to:'string'}, required:['from','to']}),
+  validateBody({properties:{from:'string', to:'string', usage:'string', rollout:'object'}, required:['from','to']}),
   async (req,res) => {
     if (active >= 3) return res.status(429).json({error:'Sandbox busy. Try again soon.'});
     // Bound public comparisons independently of the API event loop.

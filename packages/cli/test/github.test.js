@@ -132,7 +132,7 @@ test('JSON report-only mode changes the exit code and preserves the comparison',
 
   const invalid = run('affected');
   assert.equal(invalid.status, 2, invalid.stderr || invalid.error?.message);
-  assert.match(invalid.stderr, /fail-on must be breaking, warning or never/);
+  assert.match(invalid.stderr, /Impact policies require --usage/);
   assert.equal(invalid.stdout, '');
 });
 

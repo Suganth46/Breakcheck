@@ -21,7 +21,18 @@ function matchesUsage(change, usage) {
   return containsField(change.field, field) || containsField(field, change.field);
 }
 
-export function addImpactReport(report, clients) {
+// The caller supplies the comparison clock so historical reports never age in place.
+function evidence(client, matched, now) {
+  const { revision = null, verified_at = null } = client.review ?? {};
+  const age = now - Date.parse(verified_at);
+  const fresh = Boolean(revision && client.field_usage.length && age >= 0 && age <= 30 * 86400000);
+  return {
+    name: client.name, source: client.source ?? 'manual', revision, verified_at, fresh,
+    state: matched ? 'matched' : fresh ? 'reviewed' : 'unknown',
+  };
+}
+
+export function addImpactReport(report, clients, now) {
   const affectedIds = new Set();
   const changes = report.changes.map(change => {
     const affectedClients = [];
@@ -45,6 +56,9 @@ export function addImpactReport(report, clients) {
     ...report,
     summary: { ...report.summary, warning },
     changes,
+    ...(now !== undefined && {
+      coverage: clients.map(client => evidence(client, affectedIds.has(client.id), now)),
+    }),
     impact: {
       affected_clients: affectedIds.size,
       warning_changes: warning,

@@ -107,3 +107,19 @@ test('spec text cannot start a new Markdown line or close its code span', async 
   assert.equal(status, 1);
   assert.match(stdout, /`` GET \/a` ::warning::text endpoint was removed ``/);
 });
+
+test('policy follows response guarantees, nullability and effective bounds', async t => {
+  async function spec(field, required = true) {
+    const schema = { properties: { id: field }, required: required ? ['id'] : [] };
+    const response = { content: { 'application/json': { schema } } };
+    return tempFile(t, 'users.json', JSON.stringify({
+      openapi: '3.1.0', paths: { '/users': { get: { responses: { 200: response } } } },
+    }));
+  }
+  const a = await spec({ type:'string' });
+  const b = await spec({ type:['null','string'] });
+  assert.equal(run('compare', a, b).status, 1);
+  assert.equal(run('compare', b, a, '--fail-on','warning').status, 0);
+  assert.equal(run('compare', a, await spec({ type:'string' }, false)).status, 1);
+  assert.equal(run('compare', a, await spec({ type:'string', minLength:0 })).status, 0);
+});

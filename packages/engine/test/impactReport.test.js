@@ -68,3 +68,22 @@ test('warnings match usage, deduplicate apps and stay separate from unmatched br
   assert.equal(result.changes[0].affected_clients[0].name, client.name);
   assert.deepEqual(result.changes[1].affected_clients, []);
 });
+
+test('snapshot reviewed, unknown and stale matched usage at comparison time', () => {
+  const now = Date.parse('2026-02-01T00:00:00Z');
+  const review = { revision:'v1', verified_at:'2026-01-31T00:00:00Z' };
+  const nonmatch = { ...client, field_usage: [{ ...usage, field: 'name' }] };
+  const apps = [
+    { ...client, review:{ ...review, verified_at:'2025-01-01T00:00:00Z' } },
+    { ...nonmatch, id:2, review }, { ...nonmatch, id:3 },
+    { ...nonmatch, id:4, review:{...review, verified_at:'2026-03-01T00:00:00Z'} },
+  ];
+  const base = { changes:[removed], summary:{ total:1, breaking:1 } };
+  const result = addImpactReport(base, apps, now);
+  review.revision = 'v2';
+  assert.equal(result.coverage[1].revision, 'v1');
+  assert.deepEqual(result.coverage.map(r => [r.state,r.fresh]),
+    [['matched',false],['reviewed',true],['unknown',false],['unknown',false]]);
+  assert.deepEqual(addImpactReport(base, [], now).coverage, []);
+  assert.equal(result.impact.affected_clients, 1);
+});

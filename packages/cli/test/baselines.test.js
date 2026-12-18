@@ -232,3 +232,33 @@ test('waits for a newly uploaded artifact in this run to become visible', async 
   await compareFiles('artifact:spec', current, { ...options, runId: '101' });
   assert.equal(attempts, 2);
 });
+
+test('retries delayed ZIPs in this run only, with a bounded deadline', async t => {
+  const oldId = process.env.GITHUB_RUN_ID;
+  process.env.GITHUB_RUN_ID = '102';
+  t.after(() => {
+    if (oldId === undefined) delete process.env.GITHUB_RUN_ID;
+    else process.env.GITHUB_RUN_ID = oldId;
+  });
+  let requests = 0;
+  let status = 404;
+  const options = withNetwork(url => {
+    if (!url.pathname.endsWith('/zip')) return response({ artifacts: [{ name: 'spec', id: 8 }] });
+    return ++requests === 2 ? response(archive) : response({}, status);
+  });
+  const compare = (runId = '102', extra = {}) => compareFiles('artifact:spec', current, {
+    ...options, runId, sleep: async () => {}, ...extra,
+  });
+  await compare();
+  assert.equal(requests, 2);
+  await assert.rejects(compare(), MissingBaseline);
+  assert.equal(requests, 7);
+  await assert.rejects(compare('99'), MissingBaseline);
+  assert.equal(requests, 8);
+  const controller = new AbortController();
+  await assert.rejects(compare('102', { signal: controller.signal, sleep: () => controller.abort() }), { name: 'AbortError' });
+  assert.equal(requests, 9);
+  status = 403;
+  await assert.rejects(compare(), /403/);
+  assert.equal(requests, 10);
+});

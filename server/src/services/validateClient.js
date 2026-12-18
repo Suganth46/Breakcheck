@@ -45,5 +45,8 @@ export function validateClient(body, requireFieldUsage = false) {
     return { method, path, location, field };
   });
 
-  return { name, owner_name: ownerName, owner_contact: ownerContact, field_usage: fieldUsage };
+  const version = body.reviewed_version === undefined ? null : text(body.reviewed_version, 'reviewed_version', 100);
+  if (version && !fieldUsage.length) throw invalid('Review requires at least one usage entry');
+  const review = version && { revision: version, verified_at: new Date().toISOString() };
+  return { ...(review && { review }), name, owner_name: ownerName, owner_contact: ownerContact, field_usage: fieldUsage };
 }

@@ -1,4 +1,4 @@
-import { annotations, escapeMarkdown, failsPolicy, renderSummary } from '../packages/cli/src/github.mjs';
+import { annotations, escapeMarkdown, effectivePolicy, failsPolicy, renderSummary } from '../packages/cli/src/github.mjs';
 import { validateOpenApi } from '../packages/engine/src/openapi.mjs';
 import { readFile, appendFile, stat } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
@@ -6,8 +6,8 @@ import { pathToFileURL } from 'node:url';
 function invalidReport() { throw new Error('BreakCheck returned an invalid report.'); }
 
 function validatePolicy(failOn) {
-  if (!['breaking', 'warning', 'affected'].includes(failOn)) {
-    throw new Error('fail-on must be breaking, warning or affected.');
+  if (!['breaking', 'warning', 'affected', 'review'].includes(failOn)) {
+    throw new Error('fail-on must be breaking, warning, affected or review.');
   }
   return failOn;
 }
@@ -34,7 +34,8 @@ export function evaluateReport(report, failOn = 'breaking') {
   for (const name of Object.keys(counts)) {
     if (summary[name] !== counts[name]) invalidReport();
   }
-  const failed = result.changes.some(change => failsPolicy(change, failOn));
+  const policy = effectivePolicy(result, failOn);
+  const failed = result.changes.some(change => failsPolicy(change, policy));
   return { counts, clients: [...affected.values()], failOn, failed };
 }
 
@@ -129,7 +130,7 @@ export async function runCheck(env = process.env, args = [], fetchImpl = fetch) 
   }
   try {
     if (args.length && (args.length !== 2 || args[0] !== '--fail-on')) {
-      throw new Error('Usage: node scripts/check-api.mjs [--fail-on breaking|warning|affected]');
+      throw new Error('Usage: node scripts/check-api.mjs [--fail-on breaking|warning|affected|review]');
     }
     const failOn = validatePolicy(args.length ? args[1] : (env.BREAKCHECK_FAIL_ON ?? 'breaking'));
     if (!key || !/^bc_[a-f0-9]{64}$/.test(key)) throw new Error('Set BREAKCHECK_API_KEY to a project API key in GitHub Secrets.');

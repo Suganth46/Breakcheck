@@ -222,6 +222,9 @@ export function ClientRegistry({ project, token, specRevision, role = project.ro
                     <span className="resource-meta">
                       {client.owner_name} · {client.owner_contact}
                     </span>
+                    <span className="resource-meta">{client.review
+                      ? `Reviewed ${client.review.revision} · ${new Date(client.review.verified_at).toLocaleDateString()}`
+                      : "Usage review pending"}</span>
                     <span className="resource-meta">{client.field_usage.length} registered usage {pluralize(client.field_usage.length, "entry", "entries")}</span>
                   </div>
                   {canEdit && (
@@ -265,6 +268,13 @@ export function ClientRegistry({ project, token, specRevision, role = project.ro
                       [field.name]: validateField(value, field.label, field.maxLength) }));
                   }} />
               ))}
+              <label>Reviewed client version (optional)
+                <input maxLength={100} value={draft.reviewed_version ?? ""} onChange={event => {
+                  const { value } = event.target;
+                  setDraft(current => ({ ...current, reviewed_version: value.trim() ? value : undefined }));
+                }} />
+              </label>
+              <p className="help">Enter the version after verifying its selected fields. Saving without a version marks usage unverified.</p>
               <section className="panel har-import" aria-label="Import HAR request logs">
                 <h4>Suggest request usage from HAR</h4>
                 <p className="help">

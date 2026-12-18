@@ -28,5 +28,8 @@ export async function readShare(req, res) {
     'SELECT from_version, to_version, result, created_at FROM comparisons WHERE id = $1 AND share_hash = $2',
     [reportId(req), hash(token)]);
   if (!rows.length) return res.status(404).json({error:'Not Found'});
+  // A shared report should not enumerate unrelated project members or apps.
+  const result = rows[0].result;
+  if (result.coverage) delete result.coverage;
   res.json({comparison:rows[0]});
 }

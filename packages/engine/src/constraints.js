@@ -12,6 +12,7 @@ export function constraints(source) {
   const limits = {};
   for (const key of keys) {
     const value = source[key];
+    if (value === 0 && (key === 'minItems' || key === 'minLength')) continue;
     const flag = key === 'minimum' ? source.exclusiveMinimum : key === 'maximum' ? source.exclusiveMaximum : undefined;
     if (value !== undefined) limits[key] = { value, exclusive: flag === true };
     if (typeof flag === 'number') {

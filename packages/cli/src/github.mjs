@@ -1,6 +1,4 @@
 // Both the standalone CLI and the dependency-free hosted runner use this file.
-const maxChanges = 20;
-const maxApps = 10;
 const maxAnnotations = 10;
 
 function shorten(text) {
@@ -17,6 +15,12 @@ export function formatCounts({ breaking, warning = 0, safe }) {
 }
 
 // A warning can match registered usage without being a breaking change.
+export function effectivePolicy(report, policy) {
+  if (policy !== 'review') return policy;
+  return report.coverage?.length && report.coverage.every(row => row.fresh === true)
+    ? 'affected' : 'breaking';
+}
+
 export function failsPolicy(change, failOn) {
   if (failOn === 'never' || change.severity === 'safe') return false;
   if (change.severity === 'warning') return failOn === 'warning';
@@ -40,14 +44,37 @@ function groupChanges(changes, failOn) {
   return { errors, warnings: warnings.concat(advisory), safe };
 }
 
-export function renderSummary({ result }, decision) {
+function testLinks(change, full) {
+  const links = new Set();
+  for (const client of change.affected_clients ?? []) {
+    for (const { source } of client.field_usage ?? []) {
+      if (!source) continue;
+      const { repository, commit, file, line, test } = source;
+      const label = escapeMarkdown(test + ' (' + file + ':' + line + ')');
+      const link = repository && commit
+        ? `[${label}](https://github.com/${repository}/blob/${commit}/${file}#L${line})`
+        : label + ' (revision unavailable)';
+      links.add(link);
+      if (!full && links.size === 2) break;
+    }
+    if (!full && links.size === 2) break;
+  }
+  return links.size ? ' · Test coverage — ' + [...links].join(', ') : '';
+}
+
+export function renderSummary({ result }, decision, { full = false } = {}) {
+  const maxChanges = full ? Infinity : 20;
+  const maxApps = full ? Infinity : 10;
   const { failOn, failed, clients } = decision;
-  const { errors, warnings, safe } = groupChanges(result.changes, failOn);
+  const { errors, warnings, safe } = groupChanges(result.changes, effectivePolicy(result, failOn));
   let outcome;
   if (failOn === 'never') {
     outcome = 'Report only: changes do not fail this check.';
   } else if (failOn === 'warning') {
     outcome = failed ? 'Failed: warnings or breaking changes detected.' : 'Passed: no warnings or breaking changes detected.';
+  } else if (failOn === 'review') {
+    outcome = failed ? 'Review required: a breaking change matched usage or coverage is incomplete.'
+      : 'Passed: no breaking change requires review.';
   } else if (failOn === 'breaking') {
     outcome = failed ? 'Failed: breaking changes detected.' : 'Passed: no breaking changes detected.';
   } else {
@@ -58,6 +85,22 @@ export function renderSummary({ result }, decision) {
     `Changes: ${formatCounts(result.summary)}.`, ''];
   if (failOn === 'affected' && warnings.some(change => change.severity === 'breaking')) {
     lines.push('Breaking changes exist without matched app usage. This is not proof of compatibility.', '');
+  }
+  if (result.coverage) {
+    lines.push('### Client coverage (30-day review window)', '');
+    if (!result.coverage.length) lines.push('Unknown coverage — no registered clients.');
+    for (const row of result.coverage.slice(0, maxApps)) {
+      const state = row.state === 'reviewed' ? 'reviewed, no match' : row.state;
+      const label = row.state === 'matched' && !row.fresh ? 'matched, stale or unverified' : state;
+      lines.push('- ' + escapeMarkdown(row.name) + ' — ' + label + ' · ' +
+        escapeMarkdown([row.source, row.revision, row.verified_at].filter(Boolean).join(' ')));
+    }
+    if (result.coverage.length > maxApps) lines.push('Further clients omitted. Check the full report.');
+    lines.push('');
+  }
+  if (result.usage?.base) {
+    lines.push('Enforced usage from PR base `' + result.usage.base + '`.', '');
+    if (result.usage.proposedChanges) lines.push('**Usage edits proposed.** Review them separately. They did not affect this decision.', '');
   }
   if (result.changes.length) {
     lines.push('| Severity | Operation | Change |', '| --- | --- | --- |');
@@ -73,12 +116,12 @@ export function renderSummary({ result }, decision) {
         const more = extra ? ` and ${extra} more` : '';
         impact = names.length ? ` (${escapeMarkdown(names.join(', '))}${more})` : ' (No matched app usage)';
       }
-      lines.push(`| ${change.severity} | ${escapeMarkdown(operation)} | ${escapeMarkdown(detail)}${impact} |`);
+      lines.push(`| ${change.severity} | ${escapeMarkdown(operation)} | ${escapeMarkdown(detail)}${impact}${testLinks(change, full)} |`);
     }
     lines.push('');
     if (result.changes.length > maxChanges) lines.push(`Change rows omitted: ${result.changes.length - maxChanges}.`, '');
     const omitted = errors.length + warnings.length - maxAnnotations;
-    if (omitted > 0) lines.push(`Annotations omitted: ${omitted}.`, '');
+    if (!full && omitted > 0) lines.push(`Annotations omitted: ${omitted}.`, '');
   }
   if (clients.length) {
     lines.push('### Affected apps', '', '| App | Owner | Contact |', '| --- | --- | --- |');
@@ -119,7 +162,7 @@ function operationLine(lines, { path, method }) {
 }
 
 export function annotations(result, failOn, file, source) {
-  const { errors, warnings } = groupChanges(result.changes, failOn);
+  const { errors, warnings } = groupChanges(result.changes, effectivePolicy(result, failOn));
   if (!errors.length && !warnings.length) return [];
   const lines = source.trimEnd().split(/\r\n?|\n/);
   const path = escapeCommand(file).replaceAll(':', '%3A').replaceAll(',', '%2C');

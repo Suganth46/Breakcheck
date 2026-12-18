@@ -67,7 +67,8 @@ CREATE TABLE clients (
   project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
   name TEXT NOT NULL,
   owner_name TEXT NOT NULL,
-  owner_contact TEXT NOT NULL
+  owner_contact TEXT NOT NULL,
+  review JSONB
 );
 
 CREATE INDEX clients_project_id_idx ON clients(project_id);
