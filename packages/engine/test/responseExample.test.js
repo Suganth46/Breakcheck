@@ -4,6 +4,7 @@ import { compareSpecs, responseExample } from '@breakcheck/engine';
 
 function spec(required) {
   const schema = { type: 'object', required, properties: {
+    nickname: { type: 'string' }, // Optional in both versions. Omit it from both fixtures.
     id: { type: 'integer', example: 9876 }, name: { type: 'string', default: 'private', examples: ['secret'] },
   } };
   return { openapi: '3.1.0', paths: { '/users': { get: { responses: {

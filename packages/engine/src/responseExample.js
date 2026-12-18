@@ -17,7 +17,7 @@ function shape(document, { path, method, status, mediaType }) {
   if (keys.length > 64 || keys.some(key => key.length > 100) || required.length > 64) {
     return { reason: 'Example exceeds 64 fields or 100 characters per key.' };
   }
-  if (!Array.isArray(required) || !required.every(key => keys.includes(key))) {
+  if (!Array.isArray(required) || new Set(required).size !== required.length || !required.every(key => keys.includes(key))) {
     return { reason: 'Unknown required property.' };
   }
   const types = [];
@@ -48,7 +48,9 @@ export function responseExample(before, after, change) {
       remaining.length !== next.required.length || !remaining.every(key => next.required.includes(key))) {
     return { reason: 'Expected only one required property to become optional.' };
   }
-  const baseline = Object.fromEntries(old.types.map(([key, type]) => [key, synthetic[type]]));
+  const baseline = Object.fromEntries(old.types
+    .filter(([key]) => old.required.includes(key))
+    .map(([key, type]) => [key, synthetic[type]]));
   const candidate = { ...baseline };
   delete candidate[field];
   return { method, path, status, mediaType, field, baseline, candidate,
