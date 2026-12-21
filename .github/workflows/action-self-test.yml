@@ -108,4 +108,4 @@ jobs:
       - name: Verify outcomes, exit codes, counts and JSON reports
         env:
           STEPS: ${{ toJSON(steps) }}
-        run: node scripts/assert-action.mjs
+        run: node scripts/action/assert-action.mjs

@@ -5,7 +5,7 @@ import { addImpactReport, compareSpecs } from '@breakcheck/engine';
 import { parseOpenApiInput } from '@breakcheck/input';
 
 test('sample rename removes id, adds userId, and affects the registered mobile app', async () => {
-  const specs = await Promise.all([1, 2].map(async version => JSON.parse(await readFile(new URL(`../samples/users-v${version}.json`, import.meta.url), 'utf8'))));
+  const specs = await Promise.all([1, 2].map(async version => JSON.parse(await readFile(new URL(`../../samples/users-v${version}.json`, import.meta.url), 'utf8'))));
   const result = addImpactReport(compareSpecs(...specs), [{ id: 1, name: 'Mobile App', owner_name: 'Alex Chen', owner_contact: 'alex@example.test', field_usage: [{ method: 'GET', path: '/users/{id}', location: 'response', field: 'id' }] }]);
   assert.deepEqual(result.summary, { total: 2, breaking: 1, warning: 0, safe: 1 });
   assert.equal(result.impact.affected_clients, 1);
@@ -15,7 +15,7 @@ test('sample rename removes id, adds userId, and affects the registered mobile a
 
 test('order enum sample matches only the apps using the changed side of the contract', async () => {
   const [from, to] = await Promise.all([1, 2].map(async version => {
-    const file = new URL(`../samples/enum-v${version}.yaml`, import.meta.url);
+    const file = new URL(`../../samples/enum-v${version}.yaml`, import.meta.url);
     return parseOpenApiInput(await readFile(file, 'utf8'));
   }));
   const app = (id, location, field) => ({

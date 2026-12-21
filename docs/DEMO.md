@@ -35,7 +35,7 @@ Use **Account settings** to delete your demo account when finished.
 
 ## Before presenting locally
 
-Follow the [Quick start](../README.md#quick-start) and [load the sample project](../README.md#4-prepare-the-demo).
+Follow the [Quick start](../README.md#quick-start) and [load the sample project](DEVELOPMENT.md#4-prepare-the-demo).
 Sign in, open the printed project, choose **Compare**, and select
 **1.0.0 to 2.0.0** from comparison history. Keep the setup
 terminal open with the CI rejection summary. The sample files are

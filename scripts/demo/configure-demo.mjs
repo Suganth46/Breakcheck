@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { pathToFileURL, fileURLToPath } from 'node:url';
-import { runCheck } from './check-api.mjs';
+import { runCheck } from '../check-api.mjs';
 import { connect, checkHealth, createSample } from './smoke.mjs';
 
 const repo = 'Suganth46/Breakcheck';
@@ -20,7 +20,7 @@ function github(args, input) {
 
 export async function checkPolicy(key, url = origin) {
   for (const version of [1, 2]) {
-    const spec = fileURLToPath(new URL(`../samples/users-v${version}.json`, import.meta.url));
+    const spec = fileURLToPath(new URL(`../../samples/users-v${version}.json`, import.meta.url));
     const result = await runCheck({ BREAKCHECK_URL: url, BREAKCHECK_API_KEY: key, BREAKCHECK_SPEC: spec });
     if (result !== version - 1) throw new Error(`Unexpected CI result for v${version}.`);
   }

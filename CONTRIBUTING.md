@@ -22,7 +22,7 @@ docker compose -f docker-compose.dev.yml up --build
 Open <http://127.0.0.1:8080> and register a test account. The development
 stack uses local-only credentials and initializes PostgreSQL on the first
 start. Rebuild after editing the app. To run the API and Vite separately
-while editing, follow [Run locally](README.md#run-locally).
+while editing, follow [Run locally](docs/DEVELOPMENT.md#run-locally).
 
 Stop the stack from a second terminal with the following command. It keeps
 your database volume.
@@ -38,13 +38,13 @@ Run the workspace, dashboard and script tests, then build the dashboard.
 ```sh
 npm test
 npm --prefix client test
-node --test scripts/*.test.mjs
+node --test "scripts/**/*.test.mjs"
 npm --prefix client run build
 ```
 
 The suites should finish with zero failures and the build should write
 `client/dist`. For API or database changes, also run the
-[PostgreSQL integration tests](README.md#postgresql-integration-tests).
+[PostgreSQL integration tests](docs/DEVELOPMENT.md#postgresql-integration-tests).
 Set `TEST_DATABASE_URL` to a disposable database as described there before
 running the command below. Never use a shared or production database.
 
@@ -57,7 +57,7 @@ npm --prefix server run test:integration
 After changing the CLI, input parser, engine or a bundled dependency,
 run `npm run build:action` after `npm ci`. Commit the generated files in
 `dist/` with the source changes. CI rebuilds them and rejects differences.
-Run `node --test scripts/action-self-test.test.mjs` to check the bundle.
+Run `node --test scripts/action/action-self-test.test.mjs` to check the bundle.
 See [release steps](docs/DEPLOY.md#tag-the-verified-release) for publishing.
 
 ## Submit a pull request

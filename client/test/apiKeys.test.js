@@ -102,7 +102,7 @@ test("list errors offer retry and the setup link is available", async () => {
   assert.match(text(), /Could not reach/);
   assert.equal(
     root.root.findByType("a").props.href,
-    "https://github.com/Suganth46/Breakcheck/blob/main/CI.md",
+    "https://github.com/Suganth46/Breakcheck/blob/main/docs/CI.md",
   );
   globalThis.fetch = async () => Response.json({ keys: [metadata] });
   await act(async () => button("Try again").props.onClick());

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
-import { createDemoProject } from '../client/src/demo.js';
+import { createDemoProject } from '../../client/src/demo.js';
 
 export function connect(origin) {
   const url = URL.parse(origin);
@@ -33,7 +33,7 @@ export async function checkHealth(request) {
 
 export async function createSample(request, token) {
   const samples = await Promise.all([1, 2].map(async version =>
-    JSON.parse(await readFile(new URL(`../samples/users-v${version}.json`, import.meta.url), 'utf8'))));
+    JSON.parse(await readFile(new URL(`../../samples/users-v${version}.json`, import.meta.url), 'utf8'))));
   const { project, comparison } = await createDemoProject(request, token, samples);
   const { comparisons } = await request(`/projects/${project.id}/comparisons`, { token });
   const report = comparisons.find(item => item.id === comparison.id)?.result;

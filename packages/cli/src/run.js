@@ -1,12 +1,12 @@
 import { addImpactReport } from '@breakcheck/engine';
 import { readReplay } from './replayEvidence.js';
-import { readUsage } from './usage.js';
+import { readUsage } from './readUsage.js';
 import { appendFile, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { annotations, effectivePolicy, failsPolicy, renderSummary } from './github.mjs';
-import { MissingBaseline } from './download.js';
+import { MissingBaseline } from '@breakcheck/input/download';
 import { compareFiles, formatMarkdown } from './compare.js';
 
 const usage = 'Usage: breakcheck compare <baseline> <current> [--usage FILE] [--replay FILE] [--examples] [--fail-on breaking|warning|affected|review|never] [--format json|markdown|github] [--run-id ID] [--on-missing-baseline fail|notice]';

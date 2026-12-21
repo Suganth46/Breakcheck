@@ -7,7 +7,7 @@ import { Readable } from 'node:stream';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { compareFiles } from '@breakcheck/cli';
-import { download, MissingBaseline } from '../src/download.js';
+import { download, MissingBaseline } from '@breakcheck/input/download';
 
 const cli = fileURLToPath(new URL('../bin/breakcheck.js', import.meta.url));
 const current = fileURLToPath(new URL('../../../samples/users-v2.json', import.meta.url));

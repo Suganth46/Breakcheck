@@ -64,7 +64,7 @@ The result uses the same comparison and impact logic as saved comparisons.
 Valid reports return 200 for all severities. Both warnings and breaking
 changes can match registered usage. The impact total counts each app once.
 GitHub Actions blocks breaking changes by default. Set `fail-on: warning`
-to block warnings too. See [CI policies](../CI.md#policy-and-exit-codes).
+to block warnings too. See [CI policies](../docs/CI.md#policy-and-exit-codes).
 The incoming spec and report are **not saved**. Baseline specs and client usage
 are read from the key's project only.
 

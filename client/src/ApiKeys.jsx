@@ -90,7 +90,7 @@ export function ApiKeys({ project, token }) {
           <code>BREAKCHECK_API_KEY</code> repository secret.
         </p>
         <a
-          href="https://github.com/Suganth46/Breakcheck/blob/main/CI.md"
+          href="https://github.com/Suganth46/Breakcheck/blob/main/docs/CI.md"
           target="_blank"
           rel="noreferrer"
         >

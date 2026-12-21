@@ -41,7 +41,7 @@ specs, send telemetry or contact the BreakCheck API.
 Use `pull_request` with read-only permissions for untrusted changes. Keep
 tokens out of spec files and inputs other than `github-token`. Pin the Action
 to a reviewed full commit SHA if you require a fixed version. The separate
-[hosted check](CI.md) sends the candidate spec to the configured API for
+[hosted check](docs/CI.md) sends the candidate spec to the configured API for
 client impact analysis.
 
 The Action compares files locally by default. Connected mode sends the candidate

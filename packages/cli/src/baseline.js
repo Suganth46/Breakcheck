@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { maxSpecBytes } from '@breakcheck/input';
-import { download, MissingBaseline } from './download.js';
+import { download, MissingBaseline } from '@breakcheck/input/download';
 import { githubBaseline } from './githubBaseline.js';
 
 const run = promisify(execFile);
