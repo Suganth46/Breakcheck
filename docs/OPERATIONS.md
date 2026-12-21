@@ -31,7 +31,7 @@ For an ingress controller, set `ingress.enabled=true`, `ingress.host` and
 ## Release images
 
 From the checkout of the matching version, set `POSTGRES_PASSWORD` and
-`JWT_SECRET` in your local ignored `.env` as described above. If a package is
+`JWT_SECRET` in your local ignored `.env`, as described in [Run with Docker Compose](DOCKER.md). If a package is
 private, authenticate with `docker login ghcr.io` using a token with
 `read:packages`. Pull and start the versioned images with PostgreSQL.
 

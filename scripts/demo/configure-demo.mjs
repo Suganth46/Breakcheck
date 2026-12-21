@@ -64,7 +64,7 @@ export async function configureDemo(gh, request, showLogin, verify = checkPolicy
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     if (process.argv[2] !== '--apply' || !process.stdout.isTTY) {
-      throw new Error('Run node scripts/configure-demo.mjs --apply in a private interactive terminal.');
+      throw new Error('Run node scripts/demo/configure-demo.mjs --apply in a private interactive terminal.');
     }
     await configureDemo(github, connect(origin), ({ email, password }) => {
       console.log('Save this private CI owner login in your password manager now.');
