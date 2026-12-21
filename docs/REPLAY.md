@@ -1,6 +1,6 @@
 # Test a response change offline
 
-From the checkout root on Node 22.12+, run `node samples/replay.mjs`. Mobile
+From the checkout root on Node 22.12+, run `node examples/replay.mjs`. Mobile
 passes on the original user and fails when `id` disappears. Admin and the
 fallback reader pass twice. A pass only describes these fixtures. It cannot
 override a contract change or a registered match.
@@ -22,7 +22,7 @@ The comparison returns 1 for the breaking change and still writes the report.
 ```sh
 node -e "const s=require('./samples/users-v1.json'); s.components.schemas.User.required=['name']; console.log(JSON.stringify(s))" > optional.json
 node packages/cli/bin/breakcheck.js compare samples/users-v1.json optional.json --examples --format json > report.json
-node samples/replay-example.mjs report.json
+node examples/replay-example.mjs report.json
 ```
 
 Mobile passes with the generated integer id and fails when it is omitted.
@@ -44,7 +44,7 @@ For a local simulation on a trusted checkout, use a POSIX shell at the
 repository root. The last command exits 1 because Mobile still matches.
 
 ```sh
-GITHUB_SHA=$(git rev-parse HEAD) GITHUB_REPOSITORY=Suganth46/Breakcheck node samples/replay-pr.mjs > simulation.json
+GITHUB_SHA=$(git rev-parse HEAD) GITHUB_REPOSITORY=Suganth46/Breakcheck node examples/replay-pr.mjs > simulation.json
 node -e "const s=require('./simulation.json'); console.log(JSON.stringify(s.manifest))" > usage.json
 node -e "const s=require('./simulation.json'); console.log(JSON.stringify(s.evidence))" > replay.json
 node packages/cli/bin/breakcheck.js compare samples/users-v1.json samples/users-v2.json --usage usage.json --replay replay.json --fail-on affected

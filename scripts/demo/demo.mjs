@@ -37,7 +37,7 @@ async function main() {
   const path = `/api/projects/${project.id}`;
   const versions = [];
   for (const version of [1, 2]) {
-    const content = JSON.parse(await readFile(new URL(`../samples/users-v${version}.json`, import.meta.url), 'utf8'));
+    const content = JSON.parse(await readFile(new URL(`../../samples/users-v${version}.json`, import.meta.url), 'utf8'));
     const { spec } = await request(`${path}/specs`, { token, method: 'POST', body: { version: `${version}.0.0`, content } });
     versions.push(spec);
   }
@@ -53,9 +53,9 @@ async function main() {
   const key = await request(`${path}/keys`, { token, method: 'POST' });
   try {
     const code = await new Promise((resolve, reject) => {
-      const child = spawn(process.execPath, [fileURLToPath(new URL('./check-api.mjs', import.meta.url))], {
+      const child = spawn(process.execPath, [fileURLToPath(new URL('../check-api.mjs', import.meta.url))], {
         env: { ...process.env, BREAKCHECK_URL: origin, BREAKCHECK_API_KEY: key.key,
-          BREAKCHECK_FROM: '', BREAKCHECK_SPEC: fileURLToPath(new URL('../samples/users-v2.json', import.meta.url)) },
+          BREAKCHECK_FROM: '', BREAKCHECK_SPEC: fileURLToPath(new URL('../../samples/users-v2.json', import.meta.url)) },
         stdio: 'inherit',
       });
       child.on('error', reject);

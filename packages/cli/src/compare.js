@@ -3,7 +3,7 @@ import { compareParsedSpecs, parseOpenApi, responseExample } from '@breakcheck/e
 import { maxSpecBytes, parseOpenApiInput } from '@breakcheck/input';
 import { correlate } from './replayEvidence.js';
 import { loadBaseline } from './baseline.js';
-import { MissingBaseline } from './download.js';
+import { MissingBaseline } from '@breakcheck/input/download';
 import { formatCounts } from './github.mjs';
 
 async function readSpec(path, label) {

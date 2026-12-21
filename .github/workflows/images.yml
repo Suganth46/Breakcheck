@@ -26,7 +26,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
       - name: Build or restore release images
-        run: node scripts/release-images.mjs prepare
+        run: node scripts/release/release-images.mjs prepare
       - name: Scan API
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
@@ -45,4 +45,4 @@ jobs:
       - name: Publish both verified images
         if: github.event_name == 'push' && github.ref_type == 'tag'
         id: push
-        run: node scripts/release-images.mjs publish
+        run: node scripts/release/release-images.mjs publish

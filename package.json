@@ -9,7 +9,7 @@
   ],
   "scripts": {
     "test": "npm test --workspaces",
-    "build:action": "node scripts/build-action.mjs"
+    "build:action": "node scripts/action/build-action.mjs"
   },
   "devDependencies": {
     "@actions/core": "3.0.1",

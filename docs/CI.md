@@ -2,7 +2,7 @@
 
 ## Protect BreakCheck's main branch
 
-The [CI workflow](.github/workflows/ci.yml) reports **Tests and Docker builds**.
+The [CI workflow](../.github/workflows/ci.yml) reports **Tests and Docker builds**.
 It runs on pull requests without a deployed BreakCheck service. The separate
 **API compatibility** job below is optional and can be skipped.
 
@@ -11,8 +11,8 @@ repository administration write access. Run the first command to preview
 the changes and the second to apply them and read back the active rules.
 
 ```sh
-node scripts/configure-repository.mjs
-node scripts/configure-repository.mjs --apply
+node scripts/repository/configure-repository.mjs
+node scripts/repository/configure-repository.mjs --apply
 ```
 
 The command adds missing topics, fills a blank description and requires
@@ -20,7 +20,7 @@ The command adds missing topics, fills a blank description and requires
 rules in place. Once active, the rule can also reject direct pushes that
 have no passing check. Use a pull request for those changes.
 
-For the hosted demo, follow [the deployment guide](docs/DEPLOY.md#connect-github-actions)
+For the hosted demo, follow [the deployment guide](DEPLOY.md#connect-github-actions)
 to publish the [dashboard](https://breakcheck.netlify.app) as the repository
 homepage, connect the live API and verify the release. The demo checks
 `samples/users-v1.json` against its pinned v1 baseline. The v2 sample is the
@@ -28,9 +28,9 @@ deliberately breaking test case.
 
 ## Local action self-test
 
-Use the [GitHub Action](README.md#github-action) in a consumer repository.
-[Action self-test](.github/workflows/action-self-test.yml) runs on pull
-requests and is called by the [release workflow](.github/workflows/release.yml)
+Use the [GitHub Action](../README.md#github-action) in a consumer repository.
+[Action self-test](../.github/workflows/action-self-test.yml) runs on pull
+requests and is called by the [release workflow](../.github/workflows/release.yml)
 for stable tags. It runs the committed JavaScript bundle on Node.js 24
 before installing any npm dependencies.
 
@@ -64,7 +64,7 @@ branch and enter paths relative to the root of that branch for both inputs.
 | `baseline` | `samples/users-v1.json` |
 | `spec` | `samples/users-v2.json` |
 
-The **Compare standalone specs** job runs the [standalone CLI](README.md#compare-two-files-without-a-server)
+The **Compare standalone specs** job runs the [standalone CLI](../README.md#compare-two-files-without-a-server)
 with `--fail-on breaking` by default. Select `warning` to fail on warnings too. It needs no BreakCheck credentials and sends
 neither file to the API. The sample rename prints one breaking change and
 one safe change in the log, then fails the job. Enter the v1 path in both
@@ -245,7 +245,7 @@ the PR workflow.
 | --- | --- |
 | `breaking` (default) | Any breaking change, including unmatched changes. |
 | `warning` | Any warning or breaking change. |
-| `affected` | A breaking change matches a registered client. Requires a connected project or [offline usage](docs/USAGE.md). |
+| `affected` | A breaking change matches a registered client. Requires a connected project or [offline usage](USAGE.md). |
 | `review` | A breaking change matches a client or coverage is incomplete. Requires the same setup as `affected`. |
 | `never` (standalone CLI and action only) | No change blocks the job. Invalid inputs still fail. |
 

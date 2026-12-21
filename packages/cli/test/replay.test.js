@@ -58,6 +58,6 @@ test('optional example export preserves the CLI decision and ordinary JSON', asy
   assert.deepEqual(rest, JSON.parse(compare().stdout));
   assert.deepEqual(example.candidate, {name:'sample'});
   await writeFile(join(cwd,'report.json'), full.stdout);
-  assert.match(execFileSync(process.execPath, [join(import.meta.dirname, '../../../samples/replay-example.mjs'),
+  assert.match(execFileSync(process.execPath, [join(import.meta.dirname, '../../../examples/replay-example.mjs'),
     'report.json'], {cwd, encoding:'utf8'}), /regression/);
 });

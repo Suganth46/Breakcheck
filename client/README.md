@@ -21,7 +21,7 @@ npm run build
 Tests check authentication, project creation, spec validation, upload errors,
 and list loading/retry states. A successful build writes
 `dist/`. Unit tests use React's deprecated test renderer for component state.
-See the [Playwright smoke test](../README.md#browser-smoke-test) to run the
+See the [Playwright smoke test](../docs/DEVELOPMENT.md#browser-smoke-test) to run the
 full demo in Chromium or regenerate the README screenshots.
 
 The JWT is kept in sessionStorage for this browser tab and cleared on sign-out,
@@ -38,7 +38,7 @@ after 75 seconds. It never retries form submissions.
 By default Vite proxies `/api` and `/health` to port 3000. Docker uses nginx for
 both routes. For a separate API host, set `VITE_API_URL` before building and
 allow the dashboard origin on the server.
-See [cross-origin browser access](../README.md#cross-origin-browser-access).
+See [cross-origin browser access](../docs/LIMITATIONS.md#cross-origin-browser-access).
 Production hosting must serve `index.html` for client routes.
 
 ## Netlify

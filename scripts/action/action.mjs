@@ -1,6 +1,6 @@
 import * as core from '@actions/core';
 import { appendFile, readFile, stat } from 'node:fs/promises';
-import { run } from '../packages/cli/src/run.js';
+import { run } from '../../packages/cli/src/run.js';
 
 async function connected(file) {
   const url = new URL(core.getInput('api-url'));

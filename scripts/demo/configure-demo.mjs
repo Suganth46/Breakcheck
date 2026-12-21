@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { pathToFileURL, fileURLToPath } from 'node:url';
-import { runCheck } from './check-api.mjs';
+import { runCheck } from '../check-api.mjs';
 import { connect, checkHealth, createSample } from './smoke.mjs';
 
 const repo = 'Suganth46/Breakcheck';
@@ -20,7 +20,7 @@ function github(args, input) {
 
 export async function checkPolicy(key, url = origin) {
   for (const version of [1, 2]) {
-    const spec = fileURLToPath(new URL(`../samples/users-v${version}.json`, import.meta.url));
+    const spec = fileURLToPath(new URL(`../../samples/users-v${version}.json`, import.meta.url));
     const result = await runCheck({ BREAKCHECK_URL: url, BREAKCHECK_API_KEY: key, BREAKCHECK_SPEC: spec });
     if (result !== version - 1) throw new Error(`Unexpected CI result for v${version}.`);
   }
@@ -64,7 +64,7 @@ export async function configureDemo(gh, request, showLogin, verify = checkPolicy
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     if (process.argv[2] !== '--apply' || !process.stdout.isTTY) {
-      throw new Error('Run node scripts/configure-demo.mjs --apply in a private interactive terminal.');
+      throw new Error('Run node scripts/demo/configure-demo.mjs --apply in a private interactive terminal.');
     }
     await configureDemo(github, connect(origin), ({ email, password }) => {
       console.log('Save this private CI owner login in your password manager now.');

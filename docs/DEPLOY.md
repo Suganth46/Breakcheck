@@ -35,7 +35,7 @@ A Netlify proxy would time out sooner, so keep the API connection direct.
    trailing slash. Apply the Blueprint and wait for the health check. For
    an existing service edit the value under **Environment** and redeploy.
 3. Copy the web service HTTPS origin into Netlify as described above.
-   [Verify proxy and rate-limit settings](../README.md#check-the-first-render-deploy).
+   [Verify proxy and rate-limit settings](#check-the-first-render-deploy).
    Keep database external access disabled and owner webhooks unset on the demo.
 
 | Where | Setting | Value or purpose |
@@ -51,8 +51,15 @@ A Netlify proxy would time out sooner, so keep the API connection direct.
 | Netlify production | `VITE_PUBLIC_DEMO` | `true` bundles the two samples and enables `/demo` |
 
 Keep credentials out of Netlify's public client bundle, logs and commits.
-For an existing database [apply missing migrations](../README.md#upgrade-an-older-database)
+For an existing database [apply missing migrations](DATABASE.md#upgrade-an-older-database)
 before deploying. The web service's local disk is temporary.
+
+On startup, `BREAKCHECK_INIT_SCHEMA=true` applies `server/schema.sql` only to an
+empty schema before the API listens. It leaves account creation and upgrades to
+you. External database connections are blocked by `ipAllowList: []`. For
+maintenance or seeding, temporarily allow only your own IP and restore the empty
+list afterward. The free web service can take about a minute to wake after 15
+minutes idle. The free database expires after 30 days and has no backups.
 
 ### Browser and infrastructure health checks
 
@@ -76,10 +83,10 @@ Run from the repository root with Node.js 22.12 or newer. Pass an API origin,
 including the port if needed. HTTPS works for any host. HTTP is allowed on loopback.
 
 ```sh
-node scripts/smoke.mjs https://breakcheck-api.onrender.com
+node scripts/demo/smoke.mjs https://breakcheck-api.onrender.com
 ```
 
-For local Compose use `node scripts/smoke.mjs http://127.0.0.1:8080`.
+For local Compose use `node scripts/demo/smoke.mjs http://127.0.0.1:8080`.
 Omit the argument to read `BREAKCHECK_URL`. A successful run exits 0 and prints
 
 ```text
@@ -101,6 +108,30 @@ available. Sign out and [sign back in](https://breakcheck.netlify.app/login)
 with the saved details. Follow **Users API → Compare → 1.0.0 to 2.0.0**.
 Delete your account in **Account settings** when finished. Use synthetic data only.
 
+### Check the first Render deploy
+
+Set `BREAKCHECK_URL` to the service's public HTTPS origin without a trailing
+slash. Run the health check, then check the login IP limit with an empty
+request body. No credentials are needed.
+
+```sh
+curl -fsS "$BREAKCHECK_URL/health"
+curl -i -H 'Content-Type: application/json' -d '{}' "$BREAKCHECK_URL/api/auth/login"
+```
+
+Expect HTTP 200 with `{"status":"ok","database":"connected"}` for health.
+The empty login returns HTTP 400 and a `RateLimit-Remaining` header. On a
+quiet, freshly started instance, send two empty logins from one network and
+one from another public IP (for example, Wi-Fi then mobile data). Within the
+same 15-minute window, expect **99, 98, 99**. Use separate /56 networks for
+IPv6. Send the requests directly to Render without adding forwarding headers.
+
+If the third request continues the first network's count, confirm the two
+public IPs differ and check the trusted proxy chain. Change `TRUST_PROXY_HOPS`
+from `1` only to match the verified number of trusted hops on every route.
+Redeploy and repeat the check. Trusting extra hops can let callers choose
+the address used for rate limiting.
+
 ## Connect GitHub Actions
 
 For `Suganth46/Breakcheck`, run this in a **private interactive terminal**
@@ -109,7 +140,7 @@ Actions variables and secrets, and run workflows. Save the generated **CI owner*
 Do not share it with demo visitors or send the terminal output to anyone.
 
 ```sh
-node scripts/configure-demo.mjs --apply
+node scripts/demo/configure-demo.mjs --apply
 ```
 
 This fills a blank About homepage with `https://breakcheck.netlify.app` and
@@ -120,7 +151,7 @@ It enables the URL last. Existing secrets are preserved. If a key upload
 fails, the script attempts to revoke the new key. Use the saved owner login
 to remove an incomplete project or account before retrying.
 
-For another repository use [manual configuration](../CI.md#configure-the-consuming-repository).
+For another repository use [manual configuration](CI.md#configure-the-consuming-repository).
 The equivalent settings for this demo under **Settings → Secrets and variables → Actions** are
 
 | Type | Name | Value |
@@ -139,7 +170,7 @@ choose **Run workflow** on `main` yourself. Verify the **API
 compatibility** job actually ran and passed. A skipped job means the check
 was not exercised. Check the job summary. For same-repository PRs,
 enable the optional report comment with `BREAKCHECK_PR_COMMENT=true`.
-See [CI.md](../CI.md) for secret restrictions on forks and branch rules.
+See [CI.md](CI.md) for secret restrictions on forks and branch rules.
 
 ## Replace the free database before expiry
 
@@ -151,7 +182,7 @@ deletion. Set a reminder for day 25. Record the actual expiry shown by Render.
 1. Decide whether you need the data. Upgrade before expiry for continuity.
    To migrate, stop writes, allow only your own IP temporarily and export
    using PostgreSQL 17 or newer. Set `DATABASE_URL` privately to the external
-   URL [with certificate verification](../README.md#set-up-a-postgresql-database).
+   URL [with certificate verification](DATABASE.md#set-up-a-postgresql-database).
    Store the dump outside the checkout in a protected location.
    ```sh
    pg_dump --format=custom --no-owner --no-acl --file=breakcheck.dump "$DATABASE_URL"
@@ -175,7 +206,7 @@ deletion. Set a reminder for day 25. Record the actual expiry shown by Render.
    string. On a fresh reset rotate `JWT_SECRET` so old sessions cannot match
    reused user IDs. Resume and redeploy the API. On an empty database startup
    creates the schema. Visitors can then create new demos. For a private
-   seeded account see [the seed command](../README.md#fresh-database).
+   seeded account see [the seed command](DATABASE.md#fresh-database).
 5. After a reset, remove the obsolete `BREAKCHECK_API_KEY` from Actions and
    rerun the setup command to provision a fresh CI owner and key. With a
    restored database verify the existing key first. Repeat the smoke test,

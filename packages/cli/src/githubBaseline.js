@@ -1,7 +1,7 @@
 import { setTimeout as wait } from 'node:timers/promises';
 import { fromBufferPromise } from 'yauzl';
 import { maxSpecBytes } from '@breakcheck/input';
-import { download, MissingBaseline, readLimited } from './download.js';
+import { download, MissingBaseline, readLimited } from '@breakcheck/input/download';
 
 async function extractSpec(bytes) {
   let archive;

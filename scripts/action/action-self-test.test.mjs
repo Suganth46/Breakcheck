@@ -7,7 +7,7 @@ import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parse } from 'yaml';
 
-const root = fileURLToPath(new URL('../', import.meta.url));
+const root = fileURLToPath(new URL('../../', import.meta.url));
 const v1 = 'samples/users-v1.json';
 const v2 = 'samples/users-v2.json';
 const missingSpec = 'samples/missing.json';
@@ -20,7 +20,7 @@ async function scratch(t) {
 
 test('the JavaScript action preserves statuses and keeps each comparison report available', async t => {
   const directory = await scratch(t);
-  const action = parse(await readFile(new URL('../action.yml', import.meta.url), 'utf8'));
+  const action = parse(await readFile(new URL('../../action.yml', import.meta.url), 'utf8'));
   assert.equal(action.runs.using, 'node24');
 
   async function compare(name, baseline, spec, status, inputs = {}) {
@@ -124,7 +124,7 @@ test('the workflow verifier rejects masked failures and reports with incorrect c
     missing: { outcome: 'failure', conclusion: 'success', outputs: { 'exit-code': '2' } },
     first_run: { outcome: 'success', outputs: { 'exit-code': '0', 'report-path': skipPath } },
   };
-  const run = overrides => spawnSync(process.execPath, ['scripts/assert-action.mjs'], {
+  const run = overrides => spawnSync(process.execPath, ['scripts/action/assert-action.mjs'], {
     cwd: root,
     encoding: 'utf8',
     timeout: 5000,
@@ -224,7 +224,7 @@ test('consumer PR cannot remove a match by changing its usage file', async t => 
   await cp(join(root,'samples'), join(cwd,'samples'), {recursive:true});
   const usage = join(cwd, 'samples/usage.yaml');
   const revision = process.env.TESTED_COMMIT || process.env.GITHUB_SHA || 'b'.repeat(40);
-  const sample = spawnSync(process.execPath, ['samples/replay-pr.mjs'], {
+  const sample = spawnSync(process.execPath, ['examples/replay-pr.mjs'], {
     cwd:root, encoding:'utf8', env:{ GITHUB_SHA:revision, GITHUB_REPOSITORY:process.env.GITHUB_REPOSITORY || 'example/mobile' },
   });
   assert.equal(sample.status, 0, sample.stderr);
@@ -250,7 +250,7 @@ test('consumer PR cannot remove a match by changing its usage file', async t => 
   assert.match(result.stdout, /Usage edits proposed/);
   assert.match(result.stdout, /Mobile team/);
   const markdown = await readFile(summary, 'utf8');
-  assert.ok(markdown.includes('/blob/' + revision + '/samples/replay-pr.mjs#L'));
+  assert.ok(markdown.includes('/blob/' + revision + '/examples/replay-pr.mjs#L'));
   assert.match(markdown, /unverified · advisory only/);
   assert.match(markdown, /Mobile .*pass .*fail .*New failure/);
   assert.match(markdown, /Admin .*pass .*pass .*Both passed/);

@@ -80,7 +80,7 @@ file produces an input error even when a missing baseline would otherwise be ski
 ## Capture explicit test reads
 
 After installing the CLI dependencies above, run
-`node samples/consumer.mjs > observed.json` from the repository root.
+`node examples/consumer.mjs > observed.json` from the repository root.
 Review the proposed additions and unobserved declarations printed
 on stderr. Merge selected rows manually. A test missing a read cannot safely
 remove a declaration. Use one recorder per test and operation.
